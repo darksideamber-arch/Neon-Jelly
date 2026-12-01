@@ -5,7 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ASCII JELLYFISH / 字符水母 · 单手手势控制</title>
   <style>
-    @font-face{font-family:'Press Start 2P';font-style:normal;font-weight:400;font-display:swap;src:url('./vendor/press-start-2p.woff2') format('woff2');}
+    /* Press Start 2P — 本地像素字体，离线可用（原 Google Fonts 远程 import 已移除） */
+    @font-face {
+      font-family: "Press Start 2P";
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url("./vendor/press-start-2p.woff2") format("woff2");
+    }
     /* Are You Serious — Robert Leuschke, OFL 许可，内嵌离线可用；下方用点阵遮罩做像素化处理 */
     @font-face {
       font-family: 'Are You Serious';
@@ -319,9 +326,39 @@
       color: var(--px-pink);
       text-shadow: 0 0 6px rgba(255, 64, 160, 0.75), 0 0 12px rgba(255, 64, 160, 0.35);
     }
-    #gh-time { letter-spacing: 1px; }
-    #gh-time.urgent { color: var(--px-pink); text-shadow: 0 0 6px rgba(255, 64, 160, 0.75); }
+    /* 剩余时间是 60 秒短局唯一硬约束：置顶并放大加粗，扫一眼就读到 */
+    .gh-time-line { align-items: baseline; margin-bottom: 3px; }
+    .gh-time-line span:first-child { font-size: 14px; font-weight: 900; letter-spacing: 1px; }
+    /* 秒数：像素字体 + 整像素四向投影加粗（Press Start 2P 只有单一字重， fontWeight 无效） */
+    #gh-time {
+      font-family: "Press Start 2P", "Courier New", monospace;
+      font-size: 22px;
+      font-weight: 400;
+      line-height: 1.2;
+      letter-spacing: 0;
+      text-shadow: 1px 0 0 currentColor, -1px 0 0 currentColor, 0 1px 0 currentColor, 0 -1px 0 currentColor;
+    }
+    #gh-time.urgent {
+      color: var(--px-pink);
+      text-shadow: 1px 0 0 rgba(255, 64, 160, 0.85), -1px 0 0 rgba(255, 64, 160, 0.85),
+                   0 1px 0 rgba(255, 64, 160, 0.85), 0 -1px 0 rgba(255, 64, 160, 0.85),
+                   0 0 6px rgba(255, 64, 160, 0.75);
+      animation: px-blink 0.6s steps(2, start) infinite;
+    }
     .gh-best { border-top: 2px dashed var(--px-line); margin-top: 5px; padding-top: 5px; }
+    /* 像素风珍珠小图标：白珠体 + 荧光粉高光 + 淡蓝反光，黑底可见 */
+    .px-pearl {
+      display: inline-block; width: 14px; height: 14px; vertical-align: -3px; margin-right: 4px;
+      background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%208%208%27%20shape-rendering%3D%27crispEdges%27%3E%3Crect%20x%3D%272%27%20y%3D%270%27%20width%3D%274%27%20height%3D%271%27%20fill%3D%27%235a5a66%27/%3E%3Crect%20x%3D%271%27%20y%3D%271%27%20width%3D%271%27%20height%3D%271%27%20fill%3D%27%235a5a66%27/%3E%3Crect%20x%3D%272%27%20y%3D%271%27%20width%3D%274%27%20height%3D%271%27%20fill%3D%27%23ffffff%27/%3E%3Crect%20x%3D%276%27%20y%3D%271%27%20width%3D%271%27%20height%3D%271%27%20fill%3D%27%235a5a66%27/%3E%3Crect%20x%3D%270%27%20y%3D%272%27%20width%3D%271%27%20height%3D%271%27%20fill%3D%27%235a5a66%27/%3E%3Crect%20x%3D%271%27%20y%3D%272%27%20width%3D%271%27%20height%3D%271%27%20fill%3D%27%23ffffff%27/%3E%3Crect%20x%3D%272%27%20y%3D%272%27%20width%3D%272%27%20height%3D%271%27%20fill%3D%27%23ff40a0%27/%3E%3Crect%20x%3D%274%27%20y%3D%272%27%20width%3D%273%27%20height%3D%271%27%20fill%3D%27%23ffffff%27/%3E%3Crect%20x%3D%277%27%20y%3D%272%27%20width%3D%271%27%20height%3D%271%27%20fill%3D%27%235a5a66%27/%3E%3Crect%20x%3D%270%27%20y%3D%273%27%20width%3D%271%27%20height%3D%271%27%20fill%3D%27%235a5a66%27/%3E%3Crect%20x%3D%271%27%20y%3D%273%27%20width%3D%271%27%20height%3D%271%27%20fill%3D%27%23ffffff%27/%3E%3Crect%20x%3D%272%27%20y%3D%273%27%20width%3D%271%27%20height%3D%271%27%20fill%3D%27%23ff40a0%27/%3E%3Crect%20x%3D%273%27%20y%3D%273%27%20width%3D%274%27%20height%3D%271%27%20fill%3D%27%23ffffff%27/%3E%3Crect%20x%3D%277%27%20y%3D%273%27%20width%3D%271%27%20height%3D%271%27%20fill%3D%27%235a5a66%27/%3E%3Crect%20x%3D%270%27%20y%3D%274%27%20width%3D%271%27%20height%3D%271%27%20fill%3D%27%235a5a66%27/%3E%3Crect%20x%3D%271%27%20y%3D%274%27%20width%3D%276%27%20height%3D%271%27%20fill%3D%27%23ffffff%27/%3E%3Crect%20x%3D%277%27%20y%3D%274%27%20width%3D%271%27%20height%3D%271%27%20fill%3D%27%235a5a66%27/%3E%3Crect%20x%3D%270%27%20y%3D%275%27%20width%3D%271%27%20height%3D%271%27%20fill%3D%27%235a5a66%27/%3E%3Crect%20x%3D%271%27%20y%3D%275%27%20width%3D%273%27%20height%3D%271%27%20fill%3D%27%23ffffff%27/%3E%3Crect%20x%3D%274%27%20y%3D%275%27%20width%3D%271%27%20height%3D%271%27%20fill%3D%27%23bfe9ff%27/%3E%3Crect%20x%3D%275%27%20y%3D%275%27%20width%3D%272%27%20height%3D%271%27%20fill%3D%27%23ffffff%27/%3E%3Crect%20x%3D%277%27%20y%3D%275%27%20width%3D%271%27%20height%3D%271%27%20fill%3D%27%235a5a66%27/%3E%3Crect%20x%3D%271%27%20y%3D%276%27%20width%3D%271%27%20height%3D%271%27%20fill%3D%27%235a5a66%27/%3E%3Crect%20x%3D%272%27%20y%3D%276%27%20width%3D%274%27%20height%3D%271%27%20fill%3D%27%23ffffff%27/%3E%3Crect%20x%3D%276%27%20y%3D%276%27%20width%3D%271%27%20height%3D%271%27%20fill%3D%27%235a5a66%27/%3E%3Crect%20x%3D%272%27%20y%3D%277%27%20width%3D%274%27%20height%3D%271%27%20fill%3D%27%235a5a66%27/%3E%3C/svg%3E");
+      background-size: 100% 100%; background-repeat: no-repeat; image-rendering: pixelated;
+    }
+    .px-pearl.lg { width: 20px; height: 20px; vertical-align: -5px; margin-right: 6px; }
+    /* 结算大珍珠：正中间展示，放大保持像素颗粒 + 荧光粉发光 */
+    .px-pearl.hero {
+      display: block; width: 52px; height: 52px; margin: 0 auto 14px;   /* 压扁：珍珠缩小、与 +X PEARLS 间距收紧 */
+      vertical-align: middle; filter: drop-shadow(0 0 10px rgba(255,64,160,.75));
+    }
+    #gh-pearls { color: var(--px-pink); text-shadow: 0 0 6px rgba(255,64,160,.55); }
     /* 游戏结束覆盖层 */
     #game-over {
       position: fixed;
@@ -345,12 +382,26 @@
       border: 3px solid #ffffff;
       border-radius: 0;
       box-shadow: none;
-      padding: 0 44px 32px;
+      padding: 0 44px 18px;
       text-align: center;
       min-width: 300px;
       transform: translateY(48px);   /* 整体下移，给上方跳舞水母留出空间 */
     }
-    .go-box .hud-title { margin: 0 -44px 18px; padding: 10px 70px 9px 44px; }
+    .go-box .hud-title { margin: 0 -44px 10px; padding: 7px 70px 6px 44px; }
+    /* 结算卡用 flex 排序：胜利时珍珠紧跟 RANK，失败时珍珠跟在 GAME OVER 后面 */
+    #game-over .go-box {
+      display: flex; flex-direction: column;
+      transform: translateY(48px) scale(0.7);   /* 结算框压扁 + 整体缩小到 70%，露出上方跳舞水母 */
+    }
+    #game-over .hud-title { order: 0; }
+    #game-over .go-title { order: 1; }
+    #game-over .go-rank { order: 2; }
+    #game-over .go-earn { order: 3; }
+    #game-over .go-sub { order: 4; }
+    #game-over .go-score { order: 5; }
+    #game-over .go-unlock { order: 6; }
+    #game-over .go-hint { order: 7; }
+    #game-over .go-again { order: 8; align-self: center; }
     .go-title {
       font-size: 30px;
       font-weight: 700;
@@ -361,18 +412,257 @@
       color: #a8a8a2;
       text-shadow: 0 0 8px rgba(168, 168, 162, 0.35);
     }
-    .go-sub { color: var(--px-dim); letter-spacing: 4px; margin-bottom: 14px; }
+    .go-sub { color: var(--px-dim); letter-spacing: 4px; margin-bottom: 8px; }
     .go-score {
       font-size: 16px;
       font-weight: 700;
       letter-spacing: 2px;
-      margin-bottom: 18px;
+      margin-bottom: 9px;
       color: #a8a8a2;
       text-shadow: 0 0 6px rgba(168, 168, 162, 0.3);
     }
     .go-hint { font-size: 11px; color: var(--px-dim); animation: px-blink 1.1s steps(2, start) infinite; }
+    /* ===== 通关奖励：局末三选一道具 ===== */
+    #reward-overlay {
+      position: fixed; inset: 0; z-index: 30;
+      display: none; align-items: center; justify-content: center;
+      background: rgba(0, 0, 0, 0.72); pointer-events: none;
+    }
+    #reward-overlay.show { display: flex; pointer-events: auto; }
+    .up-box {
+      background-color: var(--card-bot);
+      background-image: var(--ascii-texture), linear-gradient(160deg, var(--card-top), var(--card-bot));
+      background-size: 320px 200px, auto;
+      border: 3px solid #ffffff; border-radius: 0; box-shadow: none;
+      padding: 0 30px 24px; text-align: center; min-width: 620px;
+    }
+    .up-box .hud-title { margin: 0 -30px 16px; padding: 10px 16px; }
+    .up-head { font-size: 20px; font-weight: 700; letter-spacing: 4px; color: var(--px-pink); text-shadow: 0 0 10px rgba(255,64,160,.7); margin-bottom: 4px; }
+    .up-sub { font-size: 11px; color: var(--px-dim); letter-spacing: 2px; margin-bottom: 18px; }
+    .up-cards { display: flex; gap: 16px; justify-content: center; }
+    /* 构筑卡：竖版 2:3，黑白像素窗 + 荧光粉重点，沿用结算框纹理 */
+    .up-card {
+      width: 156px; height: 234px; padding: 0;
+      border: 2px solid rgba(255,255,255,.5);
+      background-color: var(--card-bot);
+      background-image: var(--ascii-texture), linear-gradient(160deg, var(--card-top), var(--card-bot));
+      background-size: 320px 200px, auto;
+      display: flex; flex-direction: column; position: relative;
+      transition: border-color .12s, transform .12s, box-shadow .12s;
+    }
+    .up-card.selected {
+      border-color: var(--px-pink); transform: translateY(-8px);
+      box-shadow: 0 0 0 2px rgba(255,64,160,.4), 0 0 20px rgba(255,64,160,.35);
+    }
+    /* 未解锁卡：卡面变暗 + 像素锁遮罩，点击花珍珠开锁后才显示内容 */
+    .up-card.locked { border-color: rgba(255,255,255,.22); }
+    .up-card.locked > :not(.uc-lock) { filter: grayscale(1) brightness(.32); }
+    .uc-lock {
+      position: absolute; inset: 0; z-index: 2;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: rgba(0,0,0,.5); pointer-events: none;
+    }
+    .uc-lock-icon { position: relative; width: 20px; height: 15px; margin: 0 auto 12px; background: var(--px-dim); }
+    .uc-lock-icon::before { content: ''; position: absolute; left: 4px; top: -12px; width: 8px; height: 10px; border: 2px solid var(--px-dim); border-bottom: 0; border-radius: 8px 8px 0 0; }
+    .uc-lock-cost { font-family: "Press Start 2P", monospace; font-size: 12px; color: var(--px-pink); letter-spacing: 1px; }
+    .uc-lock-tip { font-size: 9px; color: var(--px-fg); letter-spacing: 1px; margin-top: 8px; }
+    .up-notice { font-size: 11px; color: var(--px-pink); letter-spacing: 1px; min-height: 14px; margin-top: 8px; }
+    .uc-top { display: flex; justify-content: space-between; align-items: center; padding: 8px 8px 0; }
+    .uc-badge { font-size: 12px; font-weight: 700; color: var(--px-pink); border: 1px solid var(--px-pink); padding: 2px 5px; letter-spacing: 1px; }
+    .uc-no { font-size: 9px; color: var(--px-dim); letter-spacing: 1px; }
+    .uc-art {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      margin: 8px 8px 4px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.02);
+    }
+    .uc-icon { font-size: 54px; line-height: 1; color: var(--px-fg); transition: transform .12s, color .12s; }
+    .up-card.selected .uc-icon { color: var(--px-pink); transform: scale(1.14); }
+    .uc-name { font-size: 14px; font-weight: 700; color: var(--px-fg); letter-spacing: 1px; text-align: center; }
+    .uc-en { font-size: 9px; color: var(--px-dim); letter-spacing: 1px; text-align: center; margin-top: 2px; }
+    .uc-type { font-size: 9px; color: var(--px-blue); border: 1px solid var(--px-blue); align-self: center; padding: 1px 5px; margin: 6px 0; letter-spacing: 1px; }
+    .uc-desc { font-size: 10px; color: var(--px-fg); line-height: 1.5; text-align: center; padding: 0 8px; min-height: 30px; }
+    .uc-foot {
+      display: flex; justify-content: space-between; align-items: center; margin-top: auto;
+      padding: 7px 8px; border-top: 1px solid rgba(255,255,255,.18);
+      font-size: 9px; color: var(--px-dim); letter-spacing: 1px;
+    }
+    .uc-foot .rare { color: var(--px-pink); }
+    .uc-foot .lv { color: var(--px-blue); }
+    .up-hint { font-size: 11px; color: var(--px-dim); margin-top: 18px; animation: px-blink 1.1s steps(2, start) infinite; }
+    .up-next { font-size: 11px; color: var(--px-blue); letter-spacing: 1px; margin-top: 8px; }
+    /* 选卡挂机 5 分钟后的退出询问弹窗：盖在奖励面板之上 */
+    #quit-prompt {
+      position: fixed; inset: 0; z-index: 40;
+      display: none; align-items: center; justify-content: center;
+      background: rgba(0, 0, 0, 0.78); pointer-events: none;
+    }
+    #quit-prompt.show { display: flex; pointer-events: auto; }
+    .qp-box {
+      background-color: var(--card-bot);
+      background-image: var(--ascii-texture), linear-gradient(160deg, var(--card-top), var(--card-bot));
+      background-size: 320px 200px, auto;
+      border: 3px solid #fff; border-radius: 0; box-shadow: none;
+      padding: 0 34px 24px; text-align: center; min-width: 420px;
+    }
+    .qp-box .hud-title { margin: 0 -34px 16px; padding: 10px 16px; }
+    .qp-title { font-family: "Press Start 2P", monospace; font-size: 20px; color: var(--px-pink); letter-spacing: 2px; margin-bottom: 14px; text-shadow: 0 0 12px rgba(255,64,160,.7); }
+    .qp-msg { font-size: 13px; line-height: 1.8; color: var(--px-fg); letter-spacing: 1px; margin-bottom: 20px; }
+    .qp-btns { display: flex; gap: 14px; justify-content: center; }
+    .qp-btn {
+      font-family: "Press Start 2P", "PingFang SC", sans-serif; font-size: 11px; letter-spacing: 1px;
+      color: #fff; background: #2a2a33; border: 2px solid #fff; border-radius: 0;
+      padding: 12px 14px; cursor: pointer;
+    }
+    .qp-btn:hover { filter: brightness(1.15); }
+    .qp-btn:active { transform: translateY(2px); }
+    .qp-quit { background: #ff2f87; border-color: #4a1f4a; }
+    .qp-hint { font-size: 10px; color: var(--px-dim); letter-spacing: 1px; margin-top: 16px; }
+
+    /* 开局控制方式选择弹窗：先选鼠标还是手势，再进开始页 */
+    #mode-prompt {
+      position: fixed; inset: 0; z-index: 60;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(0, 0, 0, 0.85); pointer-events: auto;
+    }
+    #mode-prompt.hidden { display: none; }
+    .mp-box {
+      background-color: var(--card-bot);
+      background-image: var(--ascii-texture), linear-gradient(160deg, var(--card-top), var(--card-bot));
+      background-size: 320px 200px, auto;
+      border: 3px solid #fff; border-radius: 0; box-shadow: none;
+      padding: 0 40px 28px; text-align: center; min-width: 520px;
+    }
+    .mp-box .hud-title { margin: 0 -40px 18px; padding: 10px 16px; }
+    .mp-title { font-family: "Press Start 2P", monospace; font-size: 19px; color: var(--px-pink); letter-spacing: 2px; margin-bottom: 10px; text-shadow: 0 0 12px rgba(255,64,160,.7); }
+    .mp-msg { font-size: 12px; line-height: 1.7; color: var(--px-fg); letter-spacing: 1px; margin-bottom: 22px; }
+    .mp-btns { display: flex; gap: 16px; justify-content: center; }
+    .mp-btn {
+      font-family: "Press Start 2P", "PingFang SC", sans-serif; font-size: 12px; letter-spacing: 1px;
+      color: #fff; background: #2a2a33; border: 2px solid #fff; border-radius: 0;
+      padding: 18px 20px; cursor: pointer; min-width: 190px; line-height: 1.9;
+    }
+    .mp-btn small { display: block; font-size: 9px; color: var(--px-dim); letter-spacing: 0; }
+    .mp-btn:hover { filter: brightness(1.15); }
+    .mp-btn:active { transform: translateY(2px); }
+    .mp-mouse { background: #ff2f87; border-color: #4a1f4a; }
+    .mp-hint { font-size: 10px; color: var(--px-dim); letter-spacing: 1px; margin-top: 20px; line-height: 1.8; }
+
+    /* 关卡难度说明弹窗：选卡确认后点 NEXT 弹出，阅读后关闭才真正开始下一关 */
+    #level-intro {
+      position: fixed; inset: 0; z-index: 70;
+      display: none; align-items: center; justify-content: center;
+      background: rgba(0, 0, 0, 0.86); pointer-events: none;
+    }
+    #level-intro.show { display: flex; pointer-events: auto; }
+    .li-box {
+      background-color: var(--card-bot);
+      background-image: var(--ascii-texture), linear-gradient(160deg, var(--card-top), var(--card-bot));
+      background-size: 320px 200px, auto;
+      border: 3px solid #fff; border-radius: 0; box-shadow: none;
+      padding: 0 36px 26px; text-align: center; min-width: 500px; max-width: 600px;
+    }
+    .li-box .hud-title { margin: 0 -36px 16px; padding: 10px 16px; }
+    .li-round { font-family: "Press Start 2P", monospace; font-size: 13px; color: var(--px-dim); letter-spacing: 3px; margin-bottom: 8px; }
+    .li-title { font-family: "Press Start 2P", "PingFang SC", monospace; font-size: 19px; color: var(--px-pink); letter-spacing: 2px; margin-bottom: 18px; text-shadow: 0 0 12px rgba(255,64,160,.7); line-height: 1.6; }
+    .li-section { font-size: 10px; color: var(--px-dim); letter-spacing: 2px; text-align: left; margin: 0 0 8px; }
+    .li-changes { text-align: left; margin-bottom: 16px; }
+    .li-change { font-size: 12px; line-height: 2; color: var(--px-fg); letter-spacing: 1px; }
+    .li-change::before { content: '▸ '; color: var(--px-pink); }
+    .li-stats { text-align: left; font-size: 11px; line-height: 1.9; color: var(--px-blue); letter-spacing: 0; border-top: 1px dashed rgba(255,255,255,.25); padding-top: 12px; margin-bottom: 20px; }
+    .li-btn {
+      font-family: "Press Start 2P", "PingFang SC", sans-serif; font-size: 12px; letter-spacing: 1px;
+      color: #fff; background: #ff2f87; border: 2px solid #fff; border-radius: 0;
+      padding: 14px 24px; cursor: pointer;
+    }
+    .li-btn:hover { filter: brightness(1.15); }
+    .li-btn:active { transform: translateY(2px); }
+    .li-hint { font-size: 10px; color: var(--px-dim); letter-spacing: 1px; margin-top: 16px; line-height: 1.7; }
+
+    /* ===== 街机 ROUND 字幕：每局开场从中间弹出，加粗像素风 ===== */
+    #round-banner {
+      position: fixed; inset: 0; z-index: 35;
+      display: none; align-items: center; justify-content: center;
+      background: rgba(0, 0, 0, 0.32); pointer-events: none;
+    }
+    #round-banner.show { display: flex; }
+    .rb-inner {
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      transform-origin: center center;
+    }
+    #round-banner.show .rb-inner { animation: rb-pop var(--round-ms, 1400ms) steps(7, end) both; }
+    @keyframes rb-pop {
+      0%   { opacity: 0; transform: scale(0.35); }
+      14%  { opacity: 1; transform: scale(1.22); }
+      28%  { opacity: 1; transform: scale(1); }
+      72%  { opacity: 1; transform: scale(1); }
+      88%  { opacity: 1; transform: scale(1.06); }
+      100% { opacity: 0; transform: scale(1.18); }
+    }
+    .rb-round {
+      font-family: "Press Start 2P", monospace; font-size: 20px; letter-spacing: 8px;
+      color: #fff; -webkit-text-stroke: 2px currentColor; paint-order: stroke fill;
+      text-shadow: 4px 4px 0 #7a1b53;
+    }
+    .rb-num {
+      font-family: "Press Start 2P", monospace; font-size: 92px; line-height: 1;
+      color: var(--px-pink); -webkit-text-stroke: 4px currentColor; paint-order: stroke fill;
+      text-shadow: 8px 8px 0 #6d1646, 0 0 28px rgba(255, 64, 160, 0.85);
+    }
+    .rb-fight {
+      font-family: "Press Start 2P", monospace; font-size: 22px; letter-spacing: 6px;
+      color: #ffe14d; -webkit-text-stroke: 1.5px currentColor; paint-order: stroke fill;
+      text-shadow: 4px 4px 0 #8a5a00;
+      animation: rb-blink 280ms steps(2, start) infinite;
+    }
+    @keyframes rb-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+    /* ===== 通关过场：像素潜水员戴夫风格海底庆典 ===== */
+    #finale {
+      position: fixed; inset: 0; z-index: 10000;   /* 盖住 lil-gui（默认 ~1001）等所有 UI */
+      display: none; align-items: center; justify-content: center;
+      background: #030913; pointer-events: auto;
+    }
+    #finale.show { display: flex; }
+    #finale-canvas {
+      image-rendering: pixelated; display: block;
+      width: min(100vw, calc(100vh * 16 / 9)); height: auto;
+    }
+    .fin-text {
+      position: absolute; left: 0; right: 0; text-align: center;
+      font-family: "Press Start 2P", monospace; pointer-events: none;
+      -webkit-text-stroke: 1.5px currentColor; paint-order: stroke fill;
+    }
+    .fin-top { top: 18%; font-size: 14px; color: #ffe14d; letter-spacing: 4px; }
+    .fin-mid { top: 62%; font-size: 34px; color: #fff; letter-spacing: 4px; text-shadow: 5px 5px 0 #123a6b, 0 0 24px rgba(120, 200, 255, 0.8); }
+    .fin-bottom { bottom: 16%; font-size: 13px; color: #9ff0ff; letter-spacing: 3px; line-height: 2; }
+    .fin-skip {
+      position: absolute; right: 18px; bottom: 14px; font-size: 10px;
+      color: rgba(255, 255, 255, 0.65); letter-spacing: 1px; font-family: var(--card-font);
+      animation: rb-blink 900ms steps(2, start) infinite;
+    }
+    /* 结算珍珠：紧跟 RANK 下方，居中大珍珠 icon + 大号像素数字 */
+    .go-earn {
+      color: var(--px-pink); text-align: center;
+      margin: 14px auto 10px; padding-bottom: 9px;   /* 压扁：珍珠区与 RANK / 下方文字的间距收紧 */
+      border-bottom: 2px dashed var(--px-line);
+    }
+    .go-earn-amount {
+      font-family: "Press Start 2P", "Courier New", monospace;
+      font-size: 25px; font-weight: 400; line-height: 1.3; letter-spacing: 1px;  /* 缩小到原 60% */
+      color: var(--px-pink);
+      -webkit-text-stroke: 1.5px currentColor;        /* 同色描边把像素字加粗成粗体 */
+      paint-order: stroke fill;
+      text-shadow: 0 0 10px rgba(255,64,160,.85), 0 0 24px rgba(255,64,160,.45);
+    }
+    .go-earn-amount .unit {
+      font-size: 11px; color: #fff;
+      -webkit-text-stroke: 0.8px currentColor;
+      paint-order: stroke fill;
+      text-shadow: 0 0 8px rgba(255,64,160,.5);
+    }
+    .go-earn .dim { display: block; margin-top: 5px; font-size: 11px; color: var(--px-dim); font-weight: 400; letter-spacing: 1px; }
+    .go-unlock { font-size: 11px; color: var(--px-fg); margin: -1px 0 8px; letter-spacing: 1px; }
     /* 胜利评级 RANK：复古像素街机风，默认隐藏，胜利时由 JS 显示 */
-    .go-rank { display: none; align-items: center; justify-content: center; gap: 14px; margin-bottom: 30px; transform: scale(1.44); }
+    .go-rank { display: none; align-items: center; justify-content: center; gap: 12px; margin-bottom: 8px; transform: scale(1.28); }
     .go-rank.show { display: flex; }
     .go-rank .rank-label {
       font-family: "Press Start 2P", "Courier New", monospace;
@@ -390,19 +680,15 @@
     .go-rank .rank-title {
       display: flex; flex-direction: column; gap: 4px;
       font-family: "Courier New", monospace; font-size: 13px; font-weight: 900;
-      letter-spacing: 2px; text-align: left; line-height: 1.4;
+      letter-spacing: 2px; text-align: left; line-height: 1.35;
     }
     .go-rank .rank-title-cn { white-space: nowrap; -webkit-text-stroke: 0.5px currentColor; }
     .go-rank .rank-title-en { white-space: nowrap; font-size: 12px; font-weight: 900; -webkit-text-stroke: 0.4px currentColor; }
     .go-rank[data-grade="S"] .rank-title { color: #ffd45e; }
     .go-rank[data-grade="A"] .rank-title { color: var(--px-pink); }
     .go-rank[data-grade="B"] .rank-title { color: #6ff2ea; }
-    /* 仅胜利标题 YOU WIN：英文无衬线中粗体 + 逐字母荧光色（JS 内联上色） */
-    #game-over.win .go-title {
-      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-      font-weight: 600;
-      color: var(--px-pink);
-    }
+    /* 胜利结算不再显示 YOU WIN 行：评级 + 大珍珠奖励已表达结果；失败仍显示 GAME OVER */
+    #game-over.win .go-title { display: none; }
     #game-over.win .go-score { color: var(--px-pink); text-shadow: 0 0 6px rgba(255, 64, 160, 0.6); }
     /* 开始界面：复用结算卡风格，遮罩略淡让像素水母透出 */
     #game-start {
@@ -508,8 +794,8 @@
       background: #ff2f87;
       border: 3px solid #4a1f4a;
       border-radius: 3px;
-      padding: 12px 22px 10px;
-      margin: 18px 0 0;
+      padding: 10px 22px 8px;
+      margin: 10px 0 0;
       transform: scale(0.7);
       text-shadow: none;
       cursor: pointer;
@@ -738,7 +1024,7 @@
       <div class="hint">GOAL 目标：别让水母碰到小鱼 · 拖拽可旋转视角</div>
     </div>
 
-    <div id="cam-box">
+    <div id="cam-box" class="ui-hidden">
       <video id="cam-preview" playsinline muted></video>
       <canvas id="skeleton-canvas"></canvas>
       <div id="cam-placeholder">
@@ -755,16 +1041,16 @@
   </div>
 
   <div id="game-hud">
-    <div class="hud-title"><span>SCORE.EXE</span></div>
-    <div class="ui-controls" data-card="score">
-      <span class="ui-mini-label">SCORE</span>
+    <div class="hud-title"><span>HUD.EXE</span></div>
+    <div class="ui-controls" data-card="hud">
+      <span class="ui-mini-label">HUD</span>
       <button type="button" class="ui-btn ui-min" data-ui-action="min" title="缩小 / MINIMIZE">−</button>
       <button type="button" class="ui-btn ui-close" data-ui-action="close" title="关闭 / CLOSE">×</button>
     </div>
-    <div class="gh-line"><span>SCORE 得分</span><span id="gh-score">0000</span></div>
+    <div class="gh-line gh-time-line"><span id="gh-time-label">TIME 剩余</span><span id="gh-time">60s</span></div>
     <div class="gh-line"><span>AP 点数</span><span id="gh-life">♥♥♥</span></div>
-    <div class="gh-line"><span id="gh-time-label">TIME 剩余</span><span id="gh-time">60s</span></div>
-    <div class="gh-line gh-best"><span>BEST 最高</span><span id="gh-best">0000</span></div>
+    <div class="gh-line gh-best"><span>BEST 最高 AP</span><span id="gh-best">—</span></div>
+    <div class="gh-line"><span><i class="px-pearl"></i>PEARL 珍珠</span><span id="gh-pearls">0</span></div>
   </div>
 
   <div id="game-over">
@@ -778,9 +1064,11 @@
           <span class="rank-title-en" id="rank-title-en">QUEEN OF THE DEEP</span>
         </span>
       </div>
+      <div class="go-earn" id="go-earn" style="display:none"></div>
       <div class="go-title" id="go-title">GAME OVER</div>
       <div class="go-sub" id="go-sub">游戏结束</div>
-      <div class="go-score" id="go-score">SCORE 0000</div>
+      <div class="go-unlock" id="go-unlock" style="display:none"></div>
+      <div class="go-unlock" id="go-reward" style="display:none"></div>
       <div class="go-hint" id="go-hint">点击画面 或 张合手掌 / CLICK OR PINCH TO RESTART 重新开始</div>
       <button type="button" class="go-again" id="go-again">PLAY AGAIN?</button>
     </div>
@@ -804,21 +1092,90 @@
       <div class="go-title" id="start-title">START GAME</div>
       <div class="go-sub" id="start-sub">字符水母 · 手势控制 / HAND CONTROL</div>
       <div class="go-rules">
-        <div>移动手掌 → 带动水母上下游动躲避</div>
+        <div id="rule-move">移动手掌 → 带动水母上下游动躲避</div>
         <div>撞小鱼 −10 AP · 撞鲨鱼 −40 AP</div>
-        <div>吃到小猫 +5 AP · 小心章鱼定身 5 秒</div>
-        <div>存活 60 秒且 AP ≥ 65 即获胜</div>
+        <div>吃到小猫 +4 AP · 小心章鱼定身 5 秒</div>
+        <div id="rule-win">存活 60 秒且 AP ≥ 65% 上限即获胜</div>
         <div id="defense-rule">捏合手掌 → 举盾防御，伤害 −40%</div>
+        <div>通关后三选一道具 · 连胜提升难度 · GAME OVER 珍珠/道具全清零，回到 LV.1 初始数值</div>
+        <div id="start-pearls"><i class="px-pearl"></i>珍珠 0 · 累计 0 胜</div>
       </div>
       <div class="go-hint" id="start-hint">点击画面 或 张合手掌 / CLICK OR PINCH TO START</div>
     </div>
+  </div>
+
+  <div id="reward-overlay">
+    <div class="up-box">
+      <div class="hud-title"><span id="up-title">CLEAR BONUS! 通关奖励</span><b class="win-btns" aria-hidden="true"><i>−</i><i>□</i><i>×</i></b></div>
+      <div class="up-sub" id="up-sub">点击开锁花珍珠 · 已解锁卡三选一 · 下一局生效 · GAME OVER 全清零</div>
+      <div class="up-cards" id="up-cards"></div>
+      <div class="up-notice" id="up-notice"></div>
+      <div class="up-next" id="up-next">下一局关卡 LV.2 · 难度提升</div>
+      <div class="up-hint" id="up-hint">移动手掌选择 · 捏合手掌确认 / MOVE &amp; PINCH</div>
+    </div>
+  </div>
+
+  <div id="mode-prompt">
+    <div class="mp-box">
+      <div class="hud-title"><span>INPUT.EXE</span><b class="win-btns" aria-hidden="true"><i>−</i><i>□</i><i>×</i></b></div>
+      <div class="mp-title">CHOOSE CONTROL</div>
+      <div class="mp-msg">开始游戏前，先选一种操控方式<br>选鼠标则不启用摄像头；选手势则需允许摄像头访问</div>
+      <div class="mp-btns">
+        <button type="button" class="mp-btn mp-mouse" id="mp-mouse">鼠标控制 / MOUSE<small>移动鼠标躲避 · 按住左键举盾</small></button>
+        <button type="button" class="mp-btn mp-hand" id="mp-hand">手势控制 / HAND<small>移动手掌躲避 · 捏合举盾</small></button>
+      </div>
+      <div class="mp-hint">本轮生效 · 刷新页面或 NEW RUN 可重新选择</div>
+    </div>
+  </div>
+
+  <div id="level-intro">
+    <div class="li-box">
+      <div class="hud-title"><span>LEVEL.EXE / 关卡说明</span><b class="win-btns" aria-hidden="true"><i>−</i><i>□</i><i>×</i></b></div>
+      <div class="li-round" id="li-round">ROUND 2</div>
+      <div class="li-title" id="li-title">小鱼翻倍 · 取消冲刺</div>
+      <div class="li-section">本关变化 / WHAT'S NEW</div>
+      <div class="li-changes" id="li-changes"></div>
+      <div class="li-section">本关数值 / STATS</div>
+      <div class="li-stats" id="li-stats"></div>
+      <button type="button" class="li-btn" id="li-start">开始本关 / START ROUND</button>
+      <div class="li-hint" id="li-hint">点击按钮 · 按空格/回车 · 张合手掌 均可关闭并开始</div>
+    </div>
+  </div>
+
+  <div id="quit-prompt">
+    <div class="qp-box">
+      <div class="hud-title"><span>AFK.EXE</span><b class="win-btns" aria-hidden="true"><i>−</i><i>□</i><i>×</i></b></div>
+      <div class="qp-title">STILL THERE?</div>
+      <div class="qp-msg">已 5 分钟未选择道具<br>是否继续游戏？ / QUIT GAME?<br><small>退出将清空本轮珍珠 / 解锁 / 道具</small></div>
+      <div class="qp-btns">
+        <button type="button" class="qp-btn qp-stay" id="qp-stay">继续选卡 / STAY</button>
+        <button type="button" class="qp-btn qp-quit" id="qp-quit">退出游戏 / QUIT</button>
+      </div>
+      <div class="qp-hint">不选择道具不会开始下一局 / NO PICK, NO NEXT ROUND</div>
+    </div>
+  </div>
+
+  <div id="round-banner">
+    <div class="rb-inner">
+      <div class="rb-round">ROUND</div>
+      <div class="rb-num" id="round-num">2</div>
+      <div class="rb-fight" id="round-fight">FIGHT!</div>
+    </div>
+  </div>
+
+  <div id="finale">
+    <canvas id="finale-canvas" width="480" height="270"></canvas>
+    <div class="fin-text fin-top" id="fin-top">STAGE 9 CLEARED!</div>
+    <div class="fin-text fin-mid" id="fin-mid">ALL CLEAR!</div>
+    <div class="fin-text fin-bottom" id="fin-bottom">深海女王诞生 · QUEEN OF THE DEEP</div>
+    <div class="fin-skip">PRESS ANY KEY TO SKIP</div>
   </div>
 
   <div id="ui-dock" hidden>
     <span class="dock-label">恢复 UI / RESTORE</span>
     <button type="button" class="dock-btn" data-restore="info">INFO</button>
     <button type="button" class="dock-btn" data-restore="cam">CAM</button>
-    <button type="button" class="dock-btn" data-restore="score">SCORE</button>
+    <button type="button" class="dock-btn" data-restore="hud">HUD</button>
     <button type="button" class="dock-btn" data-restore="all">ALL</button>
   </div>
 
@@ -848,7 +1205,7 @@
       fishSpeed: 1.5,          // 小鱼速度倍率（默认 1.5，初始速度再提高一点）
       fishSize: 1.6,           // 小鱼大小倍率（调大，看得更清楚）
       flowerCount: 1,          // 同屏回血猫数量（默认 1 只）
-      flowerBonus: 5,          // 碰到回血猫加的点数（AP+5）
+      flowerBonus: 4,          // 碰到回血猫加的点数（AP+4，LV.1 基线）
       controlCount: 2,         // 同屏章鱼数量（默认 2 只，初始数量增加一点）
       heartCount: 3,           // 爱心数量（视觉血条分段数）
       maxPoints: 100,          // 满点数：3 颗爱心平分，撞鱼掉点直到归零
@@ -860,7 +1217,9 @@
       invincibleTime: 1.2,     // 被撞后无敌时间（秒）
       // --- 防御手势 DEFENSE（张合/捏合保持 = 举盾，受击减伤） ---
       defenseEnabled: true,    // 是否开启手势防御
+      defenseInvincible: false,// 金刚水母：举盾期间完全免伤（优先于 defenseReduction）
       defenseReduction: 0.4,   // 减伤比例：0.4 = 受到的 AP 伤害减少 40%
+      flatDefenseReduction: 0, // 大大防御魔法：举盾时额外固定少扣的 AP 点数（每层 +1）
       defenseCloseRatio: 0.55, // 捏合判定阈值（拇指尖-食指尖距离 / 掌长）
       defenseOpenRatio: 0.85,  // 张开判定阈值（>此值解除防御，做迟滞防抖）
       defenseHoldMs: 120,      // 端点姿态稳定时长，避免手抖误触防御
@@ -870,11 +1229,35 @@
       introEnabled: true,      // 开场动画开关：放大居中展示水母 + 周边冒 ASCII 字符泡泡
       introZoom: 3.0,          // 开场水母放大倍率（相对 jellyScale，3.0 = 300%）
       introCenterLift: 1.2,    // 开场居中上抬补偿（×放大后尺寸）：触须很长，按伞盖中心对齐会整体偏下，上抬让视觉重心居中
-      rushSeconds: 10,         // 最后多少秒进入冲刺（元素提速）
-      rushSpeedMul: 1.5,       // 冲刺期速度倍率（最后 10 秒 ×1.5）
+      rushSeconds: 15,         // 冲刺时长：仅 LV.1 最后 15 秒；难度表从 LV.2 起置 0 关闭冲刺
+      rushSpeedMul: 2,         // 冲刺期速度倍率（LV.1 最后 15 秒 ×2 = 速度提高 1 倍）
       gameDuration: 60,        // 单局时长（秒）：撑到时间到即胜利
-      winMinPoints: 65,        // 胜利所需最低点数：时间到时点数≥此值才算赢
-      showGameHud: true,       // 显示分数/生命 HUD
+      winMinPoints: 65,        // 胜利最低 AP，按「当前上限的百分比」算：满血100→65 AP；生命彩蛋叠满上限140→91 AP
+      rankSPercent: 95,        // S 级门槛：剩余 AP ÷ 当前上限 ≥95%
+      rankAPercent: 80,        // A 级门槛：≥80%；达标线以上但不足 A 为 B
+      // --- 通关奖励 REWARD（局末三选一，道具下一局生效） ---
+      rewardEnabled: true,        // 通关后是否弹出三选一道具
+      rewardChoiceCount: 3,       // 通关奖励候选卡数量
+      rewardHoldMs: 260,          // 捏合确认需保持的时长（毫秒，防误触）
+      rewardIdleQuitMs: 300000,   // 选卡面板挂机多久弹出「是否退出游戏」询问（默认 5 分钟）
+      // --- 过场演出 CINEMATICS ---
+      roundBannerEnabled: true,   // 每局开场是否弹 ROUND N 街机字幕（LV.1 也弹 ROUND 1）
+      roundBannerMs: 1400,        // ROUND 字幕停留时长（毫秒）
+      finaleEnabled: true,        // 通关 LV.9 是否播放像素庆祝过场
+      finaleMs: 3600,             // 通关过场时长（毫秒，约 3.6s）
+      // --- 肉鸽式难度 ROGUELIKE（一共 9 局，LV.1 → LV.9）---
+      difficultyEnabled: true,    // 每连胜一局，下一局难度提升；GAME OVER 则清零回到 LV.1
+      difficultyMax: 9,           // 总局数上限（9 = LV.9 封顶）
+      bossCount: 2,               // 同屏鲨鱼目标数量（依次登场，最后一条冲刺期加速）
+      bossSpeed: 1,               // 鲨鱼速度倍率
+      elementSpeed: 1,            // 全局元素速度倍率（鱼/章鱼/鲨鱼/回血猫统一）
+      // --- 局外成长 PROGRESS ---
+      progressEnabled: true,      // 是否开启珍珠与解锁
+      // 珍珠按评级直接发放（无分数系统，只看评级；可用 CONFIG 调）
+      pearlsRankS: 25,            // S 级珍珠（深海女王）
+      pearlsRankA: 20,            // A 级珍珠（灵动水母）
+      pearlsRankB: 15,            // B 级珍珠（幸存者）
+      showGameHud: true,       // 显示珍珠/生命/时间 HUD
       tentacleThickness: 1.0,  // 触须粗细倍率（1.0 为已加粗基准，可继续调大/调小）
       bubbleSpread: 1.25,      // 泡泡分散范围倍率
       bubbleSize: 0.8,         // 泡泡大小倍率（缩到 80%）
@@ -942,18 +1325,22 @@
     gameFolder.add(params, 'fishSpeed', 0.3, 2.5, 0.1).name('小鱼速度 SPEED');
     gameFolder.add(params, 'fishSize', 0.8, 2.8, 0.1).name('小鱼大小 FISH-SZ');
     gameFolder.add(params, 'flowerCount', 0, 4, 1).name('回血花数量 FLOWER');
-    gameFolder.add(params, 'flowerBonus', 5, 50, 1).name('回血加分 BONUS');
+    gameFolder.add(params, 'flowerBonus', 0, 50, 0.5).name('回血加分 BONUS');
     gameFolder.add(params, 'controlCount', 0, 5, 1).name('章鱼数量 OCTO');
     gameFolder.add(params, 'heartCount', 1, 5, 1).name('爱心数量 HEARTS');
     gameFolder.add(params, 'maxPoints', 30, 300, 10).name('总点数 TOTAL-AP');
     gameFolder.add(params, 'hitPenalty', 5, 50, 1).name('撞鱼扣点 HIT');
-    gameFolder.add(params, 'bossPenalty', 10, 80, 5).name('BOSS 扣点 BOSS');
+    gameFolder.add(params, 'bossPenalty', 10, 120, 5).name('BOSS 扣点 BOSS');
+    gameFolder.add(params, 'bossCount', 0, 10, 1).name('鲨鱼数量 BOSS-N');
+    gameFolder.add(params, 'bossSpeed', 0.5, 2, 0.1).name('鲨鱼速度 BOSS-SPD');
+    gameFolder.add(params, 'elementSpeed', 0.5, 2, 0.1).name('全场速度 ELEM-SPD');
     gameFolder.add(params, 'bossSize', 0.8, 2.0, 0.1).name('鲨鱼大小 BOSS-SZ');
     gameFolder.add(params, 'bossFrameMs', 50, 300, 10).name('鲨鱼帧速 FRAME-MS');
     gameFolder.add(params, 'controlSeconds', 1, 10, 1).name('定身秒数 FREEZE');
     gameFolder.add(params, 'invincibleTime', 0.3, 3.0, 0.1).name('无敌时长 INVINC');
     const defenseFolder = gui.addFolder('手势防御 DEFENSE');
     defenseFolder.add(params, 'defenseEnabled').name('开启防御 ON/OFF');
+    defenseFolder.add(params, 'defenseInvincible').name('举盾免伤 IMMUNE');
     defenseFolder.add(params, 'defenseReduction', 0, 0.8, 0.05).name('减伤比例 REDUCE');
     defenseFolder.add(params, 'defenseCloseRatio', 0.3, 0.9, 0.05).name('捏合阈值 CLOSE');
     defenseFolder.add(params, 'defenseOpenRatio', 0.5, 1.3, 0.05).name('张开阈值 OPEN');
@@ -969,8 +1356,33 @@
     gameFolder.add(params, 'rushSeconds', 0, 30, 1).name('冲刺时长 RUSH-S');
     gameFolder.add(params, 'rushSpeedMul', 1, 3, 0.1).name('冲刺倍率 RUSH-X');
     gameFolder.add(params, 'gameDuration', 10, 120, 5).name('单局秒数 TIME');
-    gameFolder.add(params, 'winMinPoints', 0, 100, 5).name('胜利最低点 WIN-AP');
+    gameFolder.add(params, 'winMinPoints', 0, 100, 5).name('胜利最低点 WIN-%');
+    gameFolder.add(params, 'rankSPercent', 50, 100, 5).name('S 级门槛 S-%');
+    gameFolder.add(params, 'rankAPercent', 40, 100, 5).name('A 级门槛 A-%');
     gameFolder.add(params, 'showGameHud').name('游戏信息 HUD');
+    const rewardFolder = gui.addFolder('通关奖励 REWARD');
+    rewardFolder.add(params, 'rewardEnabled').name('通关选卡 ON/OFF');
+    rewardFolder.add(params, 'rewardChoiceCount', 2, 5, 1).name('候选卡数 CARDS');
+    rewardFolder.add(params, 'rewardHoldMs', 100, 700, 20).name('捏合确认 HOLD-MS');
+    rewardFolder.add(params, 'rewardIdleQuitMs', 30000, 600000, 10000).name('挂机询问 IDLE-MS');
+    rewardFolder.close();
+    const cineFolder = gui.addFolder('过场演出 CINEMATIC');
+    cineFolder.add(params, 'roundBannerEnabled').name('ROUND 字幕 ON/OFF');
+    cineFolder.add(params, 'roundBannerMs', 600, 3000, 100).name('字幕时长 ROUND-MS');
+    cineFolder.add(params, 'finaleEnabled').name('通关动画 ON/OFF');
+    cineFolder.add(params, 'finaleMs', 2000, 8000, 200).name('通关时长 FINALE-MS');
+    cineFolder.close();
+    const difficultyFolder = gui.addFolder('肉鸽难度 DIFFICULTY');
+    difficultyFolder.add(params, 'difficultyEnabled').name('逐关提升 ON/OFF');
+    difficultyFolder.add(params, 'difficultyMax', 1, 9, 1).name('总局数 LV-COUNT');
+    difficultyFolder.close();
+    const progressFolder = gui.addFolder('局外成长 PROGRESS');
+    progressFolder.add(params, 'progressEnabled').name('开启成长 ON/OFF');
+    progressFolder.add(params, 'pearlsRankS', 0, 40, 1).name('珍珠 S 级');
+    progressFolder.add(params, 'pearlsRankA', 0, 40, 1).name('珍珠 A 级');
+    progressFolder.add(params, 'pearlsRankB', 0, 40, 1).name('珍珠 B 级');
+    progressFolder.add({ reset: () => resetProgress(true) }, 'reset').name('清空存档 RESET');
+    progressFolder.close();
 
     gui.add(params, 'bubbleCount', 0, 45, 1).name('立体泡泡 BUBBLES');
     gui.add(params, 'showSkeleton').name('骨架连线 SKELETON').onChange((v) => {
@@ -1173,7 +1585,13 @@
       });
     }
 
-    // ==================== 3. 单手手势与鼠标备用状态 ====================
+    // ==================== 3. 单手手势 / 鼠标操控状态 ====================
+    // 控制方式在开局弹窗里二选一：'hand' | 'mouse'。选定后本轮不切换。
+    let inputMode = null;
+    let mouseActive = false;      // 鼠标模式已接管（位置跟随 + 左键举盾）
+    let mouseDefenseArmed = true; // 鼠标举盾是否武装：松开左键后才重新武装（对应手势「张开手」）
+    let lastMouseTime = 0;
+
     let leftDetected = false;
     let lastLeftTime = 0;
 
@@ -1185,6 +1603,8 @@
     let lastFollowY = 0;
     let smoothFollowX = 0;
     let smoothFollowY = 0;
+    // 最近一次「非捏合」的指尖参考点（原始摄像头归一化坐标），捏合防御时冻结位置用
+    let lastFollowRaw = null;
 
     // 上一帧手位置（用于计算移动速度，让水母跟随移动时有自然的轻微前倾/侧倾）
     let prevFollowX = 0;
@@ -1199,13 +1619,25 @@
     const statusDot = document.getElementById('status-dot');
     const statusText = document.getElementById('status-text');
     const metricsText = document.getElementById('metrics-text');
+    const startSubEl = document.getElementById('start-sub');
+    const defenseRuleEl = document.getElementById('defense-rule');
+    const ruleMoveEl = document.getElementById('rule-move');
+    const ruleWinEl = document.getElementById('rule-win');
+    const startHintEl = document.getElementById('start-hint');
     const camBoxEl = document.getElementById('cam-box');
     const videoEl = document.getElementById('cam-preview');
+    let activeCamStream = null;   // 摄像头流句柄，鼠标模式可真正关闭（熄灭摄像头指示灯）
     const camPlaceTitleEl = document.getElementById('cam-place-title');
     const camPlaceDetailEl = document.getElementById('cam-place-detail');
     const camRetryEl = document.getElementById('cam-retry');
     const skeletonCanvas = document.getElementById('skeleton-canvas');
     const skeletonCtx = skeletonCanvas.getContext('2d');
+    const levelIntroEl = document.getElementById('level-intro');
+    const liRoundEl = document.getElementById('li-round');
+    const liTitleEl = document.getElementById('li-title');
+    const liChangesEl = document.getElementById('li-changes');
+    const liStatsEl = document.getElementById('li-stats');
+    const liHintEl = document.getElementById('li-hint');
 
     const HAND_CONNECTIONS = [
       [0, 1], [1, 2], [2, 3], [3, 4],
@@ -1263,13 +1695,58 @@
       });
     }
 
+    // 鼠标模式：鼠标移动 = 水母跟随位置（不镜像，屏幕右=水母右）
+    // 映射范围与手势一致：整幅画面映射到 ±1，再乘 2.0 让边缘可达极值（手势用 2.8）
+    function updateMouseFollow(e) {
+      if (inputMode !== 'mouse' || !mouseActive) return;
+      const rect = asciiCanvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const nx = (e.clientX - rect.left) / rect.width;
+      const ny = (e.clientY - rect.top) / rect.height;
+      const normX = Math.max(-1, Math.min(1, (nx - 0.5) * 2.0));
+      const normY = Math.max(-1, Math.min(1, (0.5 - ny) * 2.0));
+      targetFollowX = normX;
+      targetFollowY = normY;
+      lastFollowX = normX;
+      lastFollowY = normY;
+      leftDetected = true;
+      lastMouseTime = performance.now();
+      lastLeftTime = lastMouseTime;   // 复用宽限计时，鼠标停下不会回弹
+    }
+    window.addEventListener('pointermove', updateMouseFollow, { passive: true });
+
     asciiCanvas.addEventListener('pointerdown', (e) => {
+      if (inputMode === 'mouse') {
+        if (e.button === 0) {
+          // 左键按住 = 举盾（需先武装松开过）；与手势共享 setDefending / 1 秒自动收盾
+          if (params.defenseEnabled && game.started && !game.over && !introIsActive()
+              && !game.rewardOpen && !game.quitPromptOpen && mouseDefenseArmed) {
+            setDefending(true, performance.now());
+            const now = performance.now();
+            if (game.defending) {
+              mouseDefenseArmed = false;
+              // 超时收盾由 animate 里的统一超时检查处理（两种模式共用）
+            }
+          }
+          e.preventDefault();
+        }
+        return; // 鼠标模式不启用 OrbitControls 旋转（见 chooseControl）
+      }
+      // 手势模式：左键拖拽 = 旋转视角（原行为）
       if (e.button === 0) {
         isDragging = true;
         document.body.classList.add('dragging');
       }
     });
-    window.addEventListener('pointerup', () => {
+    window.addEventListener('pointerup', (e) => {
+      if (inputMode === 'mouse') {
+        // 松开左键 = 重新武装，可再次举盾（对应手势张开手）
+        if (e.button === 0) {
+          mouseDefenseArmed = true;
+          if (game.defending) setDefending(false, performance.now());
+        }
+        return;
+      }
       if (isDragging) {
         isDragging = false;
         document.body.classList.remove('dragging');
@@ -1295,12 +1772,10 @@
       camPlaceDetailEl.textContent = '正在加载 AI 模型与摄像头…';
       camRetryEl.style.display = 'none';
 
-      // 阶段一：加载 MediaPipe 模型（走网络 CDN，失败多半是网络/跨域问题，与摄像头无关）
+      // 阶段一：加载 MediaPipe 模型（wasm 走本地 vendor/，模型已内嵌；失败多为 file:// 跨域或文件缺失）
       try {
         if (!handLandmarker) {
-          const vision = await FilesetResolver.forVisionTasks(
-            './vendor/mediapipe/wasm'
-          );
+          const vision = await FilesetResolver.forVisionTasks('./vendor/mediapipe/wasm');
           const ONLINE_MODEL_URL =
             'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
           // 内嵌模型解码为 Uint8Array，走官方 modelAssetBuffer 通道：完全不依赖网络/fetch。
@@ -1348,6 +1823,7 @@
           video: { width: 640, height: 480, facingMode: 'user' },
           audio: false
         });
+        activeCamStream = stream;
         videoEl.srcObject = stream;
         await videoEl.play();
         camBoxEl.classList.add('ready');
@@ -1384,12 +1860,31 @@
       }
     }
 
+    // 真正关闭摄像头：停止所有轨道（熄灭指示灯）+ 清空 video 画面 + 隐藏预览框。
+    // 鼠标模式调用；手势模式 NEW RUN 重选时也会先关掉旧流再重新申请。
+    function stopCameraStream() {
+      try {
+        if (activeCamStream) {
+          activeCamStream.getTracks().forEach((t) => t.stop());
+          activeCamStream = null;
+        }
+        if (videoEl.srcObject) {
+          videoEl.srcObject.getTracks().forEach((t) => t.stop());
+          videoEl.srcObject = null;
+        }
+      } catch (e) { console.warn('关闭摄像头流失败:', e); }
+      camBoxEl.classList.remove('ready');
+      camBoxEl.classList.add('ui-hidden');
+    }
+
     camRetryEl.addEventListener('click', (e) => {
       e.stopPropagation();
-      initHandTracking();
+      if (inputMode === 'hand') initHandTracking();
     });
 
-    initHandTracking();
+    // 控制方式由开局弹窗决定（函数体在下方事件区定义，此处只留声明引用）
+    // initHandTracking() 不再自动执行：鼠标模式下完全不加载 AI 模型 / 不请求摄像头
+
 
     // ==================== 5. 黑白两色渐变 / 可选彩色 + ASCII 渲染 ====================
     // 水母与尾迹气泡共用的 ASCII 配色逻辑：明暗 shaded + 渐变位置 gradT → 最终 rgb 字符串。
@@ -1535,7 +2030,7 @@
     const HEAL_FLOWER_IMG = "data:image/webp;base64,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";
 
     // ==================== 5.5 小游戏：躲避小鱼 ====================
-    const ghScore = document.getElementById('gh-score');
+    const ghPearls = document.getElementById('gh-pearls');
     const ghLife = document.getElementById('gh-life');
     const ghTime = document.getElementById('gh-time');
     const ghBest = document.getElementById('gh-best');
@@ -1544,12 +2039,31 @@
     const startTitleEl = document.getElementById('start-title');
     const goTitleEl = document.getElementById('go-title');
     const goSubEl = document.getElementById('go-sub');
-    const goScoreEl = document.getElementById('go-score');
     const goHintEl = document.getElementById('go-hint');
     const goRankEl = document.getElementById('go-rank');
     const rankLetterEl = document.getElementById('rank-letter');
     const rankTitleCnEl = document.getElementById('rank-title-cn');
     const rankTitleEnEl = document.getElementById('rank-title-en');
+    const goEarnEl = document.getElementById('go-earn');
+    const goUnlockEl = document.getElementById('go-unlock');
+    const goRewardEl = document.getElementById('go-reward');
+    const goAgainEl = document.getElementById('go-again');
+    const rewardOverlayEl = document.getElementById('reward-overlay');
+    const upCardsEl = document.getElementById('up-cards');
+    const upNoticeEl = document.getElementById('up-notice');
+    const upHintEl = document.getElementById('up-hint');
+    const upNextEl = document.getElementById('up-next');
+    const quitPromptEl = document.getElementById('quit-prompt');
+    const qpStayEl = document.getElementById('qp-stay');
+    const qpQuitEl = document.getElementById('qp-quit');
+    const startPearlsEl = document.getElementById('start-pearls');
+    const roundBannerEl = document.getElementById('round-banner');
+    const roundNumEl = document.getElementById('round-num');
+    const finaleEl = document.getElementById('finale');
+    const finaleCanvasEl = document.getElementById('finale-canvas');
+    const finTopEl = document.getElementById('fin-top');
+    const finMidEl = document.getElementById('fin-mid');
+    const finBottomEl = document.getElementById('fin-bottom');
 
     // 预加载 5 种鱼的图片（data URL，无需外部文件）
     const fishImages = FISH_IMAGES.map((src) => {
@@ -1569,14 +2083,189 @@
     const controlImg = new Image();
     controlImg.src = CONTROL_IMG;
 
+    // ===== 通关奖励道具池（局末三选一，本轮内保留、下一局生效；GAME OVER 清零） =====
+    // apply 直接修改 params；开局抓基线快照，重开先恢复基线再重新套用道具与难度，
+    // 避免跨局叠加失控。max = 同一道具最多叠加次数。
+    // 9 张道具卡（用户 2026-11-30 定稿）：badge=卡面数值徽章，type=类型标签，max=叠加上限
+    const RELIC_POOL = [
+      { id:'reduce', icon:'◈', name:'大大防御魔法', en:'MEGA DEFENSE',   badge:'−1',   type:'防御', desc:'举盾时固定少扣 1 AP（可叠 5 层）', unlocked:true,  need:0,   max:5, apply:()=>{ params.flatDefenseReduction += 1; } },
+      { id:'slim',   icon:'◇', name:'瑜伽水母',     en:'YOGA JELLY',    badge:'−5%',  type:'身形', desc:'体型缩小 5%，更难被撞',       unlocked:false, need:30,  max:4, apply:()=>{ params.jellyScale = Math.max(0.22, params.jellyScale * 0.95); } },
+      { id:'cat',    icon:'♥', name:'猫咪热线',     en:'CAT HOTLINE',   badge:'+1',   type:'回血', desc:'同屏回血猫 +1 只',            unlocked:true,  need:0,   max:2, apply:()=>{ params.flowerCount += 1; } },
+      { id:'evade',  icon:'✦', name:'金刚水母',     en:'DIAMOND JELLY', badge:'1s',   type:'无敌', desc:'开启防御后 1 秒完全免伤',     unlocked:false, need:35,  max:1, apply:()=>{ params.defenseInvincible = true; } },
+      { id:'heal',   icon:'✿', name:'猫薄荷',       en:'CATNIP',        badge:'+1.5', type:'回血', desc:'吃到小猫回血 +1.5 AP',       unlocked:false, need:15,  max:4, apply:()=>{ params.flowerBonus += 1.5; } },
+      { id:'freeze', icon:'➤', name:'加热中',       en:'HEATING UP',    badge:'−15%', type:'控制', desc:'章鱼定身时间 −15%（下限 1s）', unlocked:false, need:10,  max:3, apply:()=>{ params.controlSeconds = Math.max(1, +(params.controlSeconds * 0.85).toFixed(2)); } },
+      { id:'soft',   icon:'◌', name:'柔软触手',     en:'SOFT TENTACLE', badge:'−2',   type:'减伤', desc:'撞小鱼伤害 −2 AP，最低 2',    unlocked:false, need:20,  max:3, apply:()=>{ params.hitPenalty = Math.max(2, params.hitPenalty - 2); } },
+      { id:'armor',  icon:'▤', name:'鲨鱼护甲',     en:'SHARK ARMOR',   badge:'−10',  type:'减伤', desc:'撞鲨鱼伤害 −10 AP，最低 8',   unlocked:false, need:40,  max:3, apply:()=>{ params.bossPenalty = Math.max(8, params.bossPenalty - 10); } },
+      { id:'time',   icon:'◷', name:'生命彩蛋',     en:'LIFE EGG',      badge:'+10 AP',type:'生命', desc:'起始 AP 上限 +10（满血 110）',  unlocked:false, need:45,  max:4, apply:()=>{ params.maxPoints += 10; } }
+    ];
+    // 本局会改写的基线参数：道具 + 逐关难度都写在这里，重开时统一恢复
+    const RUN_PARAM_KEYS = [
+      'maxPoints','defenseDuration','defenseReduction','defenseInvincible','flatDefenseReduction','jellyScale','flowerCount','invincibleTime',
+      'flowerBonus','smoothness','hitPenalty','bossPenalty','gameDuration',
+      'fishCount','fishSpeed','rushSeconds','controlSeconds',
+      'controlCount','bossCount','bossSpeed','elementSpeed','followRangeX','followRangeY'
+    ];
+    let runParamSnapshot = null;
+
+    // ===== 局外成长：珍珠货币 + 道具存档 + 解锁存档（localStorage） =====
+    const SAVE_KEY = 'neonjelly_progress_v1';
+    const progress = {
+      pearls: 0,
+      wins: 0,
+      runs: 0,
+      streak: 0,      // 当前肉鸽轮次的连胜数：决定难度；GAME OVER 清零回到 LV.1
+      unlocked: {},   // id -> true（珍珠解锁）
+      relics: {},     // id -> 叠加层数（本轮内道具，GAME OVER 清零）
+      relicScope: 'run-v7'  // 存档标记：卡牌数值按新版清单重做、防御改固定减点、金刚/生命彩蛋改名
+    };
+    function loadProgress() {
+      // 肉鸽规则：连胜(难度)/珍珠/解锁/道具都是「本轮资产」，GAME OVER 全清零。
+      // 刷新或重新打开页面等同开启全新一轮 → 一律从 LV.1 / ROUND 1 裸装开始，
+      // 不恢复上一轮的 streak（否则刷新会直接跳到 ROUND 2）。只有历史最高 AP 跨轮保留（独立 key）。
+      progress.pearls = 0;
+      progress.wins = 0;
+      progress.runs = 0;
+      progress.streak = 0;
+      progress.unlocked = {};
+      progress.relics = {};
+    }
+    function saveProgress() {
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(progress)); } catch (e) {}
+    }
+    function isCardUnlocked(c) { return c.unlocked || !!progress.unlocked[c.id]; }
+    function relicLevel(c) { return progress.relics[c.id] || 0; }
+    function canOfferRelic(c) { return relicLevel(c) < c.max; }  // 锁卡也进池：在选卡面板现场花珍珠开锁
+    // ===== 肉鸽 9 局难度表（用户定稿 2026-11-30）=====
+    // 每一项是「在上一局数值基础上」的变化量，逐局累积应用；
+    // 道具先应用、难度后应用，所以道具加成在高难度局依然保留。
+    // LV.1 基线 → LV.2 小鱼更多更快 → LV.3 章鱼×3（初始 2 只 → 6 只） → LV.4 小鱼提速0.5倍+伤害+2
+    // → LV.5 鲨鱼×3 → LV.6 无回血猫 → LV.7 活动范围−40%+全场提速0.5倍
+    // → LV.8 定身更久+鲨鱼提速 → LV.9 终局围攻
+    // 冲刺期只在 LV.1 出现：LV.2 的 rushMul=0 把 rushSeconds 归零，之后各档保持 1（0×1=0）
+    const DIFFICULTY_STEPS = [
+      // desc            fishAdd fishMul octoMul bossMul bossSpd catMul hitAdd bossHitMul freezeMul rangeMul speedMul rushMul
+      { desc:'标准难度',      fishAdd:0, fishMul:1,   octoMul:1, bossMul:1, bossSpd:1,   catMul:1, hitAdd:0, bossHitMul:1, freezeMul:1,   rangeMul:1,   speedMul:1,   rushMul:1 },
+      { desc:'小鱼数量/速度×2·无冲刺', fishAdd:4, fishMul:2, octoMul:1, bossMul:1, bossSpd:1, catMul:1, hitAdd:0, bossHitMul:1, freezeMul:1, rangeMul:1, speedMul:1, rushMul:0 },
+      { desc:'章鱼×3',        fishAdd:0, fishMul:1,   octoMul:3, bossMul:1, bossSpd:1,   catMul:1, hitAdd:0, bossHitMul:1, freezeMul:1,   rangeMul:1,   speedMul:1,   rushMul:1 },
+      { desc:'章鱼累计×4·伤害+2', fishAdd:0, fishMul:1.5, octoMul:1.333, bossMul:1, bossSpd:1, catMul:1, hitAdd:2, bossHitMul:1, freezeMul:1, rangeMul:1, speedMul:1, rushMul:1 },
+      { desc:'鲨鱼×3',        fishAdd:0, fishMul:1,   octoMul:1, bossMul:3, bossSpd:1,   catMul:1, hitAdd:0, bossHitMul:1, freezeMul:1,   rangeMul:1,   speedMul:1,   rushMul:1 },
+      { desc:'无回血小猫',    fishAdd:0, fishMul:1,   octoMul:1, bossMul:1, bossSpd:1,   catMul:0, hitAdd:0, bossHitMul:1, freezeMul:1,   rangeMul:1,   speedMul:1,   rushMul:1 },
+      { desc:'范围−30%·回血猫恢复·全场提速', fishAdd:0, fishMul:1, octoMul:1, bossMul:1, bossSpd:1, catMul:1, hitAdd:0, bossHitMul:1, freezeMul:1, rangeMul:0.7, speedMul:1.5, rushMul:1 },
+      { desc:'定身更久·鲨鱼提速', fishAdd:0, fishMul:1, octoMul:1, bossMul:1, bossSpd:1.5, catMul:1, hitAdd:0, bossHitMul:1, freezeMul:1.5, rangeMul:1, speedMul:1, rushMul:1 },
+      { desc:'终局围攻',      fishAdd:2, fishMul:1,   octoMul:1, bossMul:1, bossSpd:1,   catMul:1, hitAdd:2, bossHitMul:2, freezeMul:1,   rangeMul:1,   speedMul:1,   rushMul:1 }
+    ];
+    // 把 LV.1~LV.n 的变化逐局应用到当前（已含道具加成）的 params 上
+    function applyDifficulty(lv) {
+      // LV.6 的 catMul=0 只在该关禁用回血猫，下一关自动恢复禁用前的值（含道具加成），
+      // 不能走累积乘法：0 乘任何数都是 0，会让 LV.7～9 永远没有猫。
+      let suppressedCatCount = null;
+      for (let i = 1; i <= lv; i++) {
+        const d = DIFFICULTY_STEPS[i];
+        if (!d) break;
+        params.fishCount = Math.max(0, Math.round(params.fishCount + d.fishAdd));
+        params.fishSpeed = +(params.fishSpeed * d.fishMul).toFixed(3);
+        params.controlCount = Math.max(0, Math.round(params.controlCount * d.octoMul));
+        params.bossCount = Math.max(0, Math.round(params.bossCount * d.bossMul));
+        params.bossSpeed = +(params.bossSpeed * d.bossSpd).toFixed(3);
+        if (d.catMul === 0) {
+          if (suppressedCatCount === null) suppressedCatCount = params.flowerCount;
+          params.flowerCount = 0;
+        } else {
+          if (suppressedCatCount !== null) {
+            params.flowerCount = suppressedCatCount;
+            suppressedCatCount = null;
+          }
+          params.flowerCount = Math.max(0, Math.round(params.flowerCount * d.catMul));
+        }
+        params.hitPenalty = Math.max(1, params.hitPenalty + d.hitAdd);
+        params.bossPenalty = Math.max(1, Math.round(params.bossPenalty * d.bossHitMul));
+        params.controlSeconds = +(params.controlSeconds * d.freezeMul).toFixed(2);
+        params.followRangeX = +(params.followRangeX * d.rangeMul).toFixed(3);
+        params.followRangeY = +(params.followRangeY * d.rangeMul).toFixed(3);
+        params.elementSpeed = +(params.elementSpeed * d.speedMul).toFixed(3);
+        // rushMul=0 表示本局关闭冲刺（LV.2 起）：rushSeconds 归零后冲刺判定恒不成立
+        params.rushSeconds = Math.max(0, Math.round(params.rushSeconds * d.rushMul));
+      }
+    }
+    function difficultyLevel() {
+      if (!params.difficultyEnabled) return 0;
+      // 肉鸽式：难度只取决于当前轮次的连胜数；GAME OVER 清零后回到 LV.1
+      return Math.max(0, Math.min(params.difficultyMax - 1, progress.streak));
+    }
+    function difficultyTitle(lv) { return 'LV.' + (lv + 1); }
+    function difficultySummary(lv) {
+      if (!lv) return '标准难度';
+      // 从基线推算本局数值（不含道具），让玩家一眼看清难度构成
+      const c = { fish:4, fishSpd:1.5, octo:2, boss:2, bossSpd:1, cat:1, hit:10, freeze:5, range:1, spd:1 };
+      for (let i = 1; i <= lv; i++) {
+        const d = DIFFICULTY_STEPS[i]; if (!d) break;
+        c.fish += d.fishAdd;
+        c.fishSpd = +(c.fishSpd * d.fishMul).toFixed(1);
+        c.octo = Math.round(c.octo * d.octoMul);
+        c.boss = Math.round(c.boss * d.bossMul);
+        c.bossSpd = +(c.bossSpd * d.bossSpd).toFixed(1);
+        c.cat = Math.round(c.cat * d.catMul);
+        c.hit += d.hitAdd;
+        c.freeze = +(c.freeze * d.freezeMul).toFixed(1);
+        c.range = +(c.range * d.rangeMul).toFixed(2);
+        c.spd = +(c.spd * d.speedMul).toFixed(1);
+      }
+      return `小鱼${c.fish}×${c.fishSpd} · 章鱼${c.octo} · 鲨鱼${c.boss}×${c.bossSpd} · 猫${c.cat} · 伤害${c.hit} · 定身${c.freeze}s · 范围${Math.round(c.range * 100)}% · 全场×${c.spd}`;
+    }
+
+    // 关卡难度说明文案：index = 难度等级 lv（0 = LV.1）。进入下一关前弹窗展示。
+    const LEVEL_BRIEFS = [
+      { title:'标准难度 · 热身局', changes:['4 条小鱼 / 2 只章鱼 / 2 条鲨鱼','吃到小猫回血 +4 AP，撞小鱼 −10 AP','开场最后 15 秒全场加速冲刺'] },
+      { title:'小鱼翻倍 · 取消冲刺', changes:['小鱼数量 ×2（4→8 条）、速度 ×2（1.5→3.0）','本关取消开场冲刺加速，节奏更稳但鱼更多'] },
+      { title:'章鱼 ×3', changes:['章鱼数量 ×3（2→6 只）','定身 5 秒，被缠上很难躲'] },
+      { title:'章鱼 ×4 · 撞击更痛', changes:['章鱼累计 ×4（2→8 只）','撞小鱼伤害 +2（10→12 AP）','小鱼速度再 ×1.5'] },
+      { title:'鲨鱼 ×3', changes:['鲨鱼数量 ×3（2→6 条）','撞鲨鱼 −40 AP，两下就残血'] },
+      { title:'无回血小猫', changes:['本关唯一没有回血小猫的一关','只能靠走位和护盾减少损失'] },
+      { title:'空间压缩 · 全场提速', changes:['水母活动范围 −30%','全场元素速度 ×1.5','回血小猫从本关起恢复'] },
+      { title:'定身更久 · 鲨鱼提速', changes:['章鱼定身 5s → 7.5s','鲨鱼速度 ×1.5'] },
+      { title:'终局围攻', changes:['小鱼 +2 条','撞小鱼伤害 +2（12→14 AP）','撞鲨鱼伤害 ×2（40→80 AP）'] }
+    ];
+    // 关卡说明数值：与 applyDifficulty 完全同源（含 LV.6 禁用猫、LV.7 恢复），保证说明=实际。
+    function computeLevelStats(lv) {
+      const c = { fish:4, fishSpd:1.5, octo:2, boss:2, bossSpd:1, cat:1, hit:10, bossHit:40, freeze:5, range:1, spd:1, rush:15 };
+      let suppressedCat = null;
+      for (let i = 1; i <= lv; i++) {
+        const d = DIFFICULTY_STEPS[i]; if (!d) break;
+        c.fish = Math.max(0, Math.round(c.fish + d.fishAdd));
+        c.fishSpd = +(c.fishSpd * d.fishMul).toFixed(3);
+        c.octo = Math.max(0, Math.round(c.octo * d.octoMul));
+        c.boss = Math.max(0, Math.round(c.boss * d.bossMul));
+        c.bossSpd = +(c.bossSpd * d.bossSpd).toFixed(3);
+        if (d.catMul === 0) {
+          if (suppressedCat === null) suppressedCat = c.cat;
+          c.cat = 0;
+        } else {
+          if (suppressedCat !== null) { c.cat = suppressedCat; suppressedCat = null; }
+          c.cat = Math.max(0, Math.round(c.cat * d.catMul));
+        }
+        c.hit = Math.max(1, c.hit + d.hitAdd);
+        c.bossHit = Math.max(1, Math.round(c.bossHit * d.bossHitMul));
+        c.freeze = +(c.freeze * d.freezeMul).toFixed(2);
+        c.range = +(c.range * d.rangeMul).toFixed(3);
+        c.spd = +(c.spd * d.speedMul).toFixed(3);
+        c.rush = Math.max(0, Math.round(c.rush * d.rushMul));
+      }
+      return c;
+    }
+    function resetProgress(alsoClearBest) {
+      progress.pearls = 0; progress.wins = 0; progress.runs = 0; progress.streak = 0; progress.unlocked = {}; progress.relics = {};
+      saveProgress();
+      if (alsoClearBest) { try { localStorage.removeItem('neonjelly_best_ap'); } catch (e) {} game.best = 0; updateGameHud(); }
+    }
+    loadProgress();
+
     const game = {
-      score: 0,
       points: params.maxPoints,   // 当前点数（满 = maxPoints），归零则 GAME OVER
       timeLeft: params.gameDuration, // 剩余秒数，归零且还有点数则胜利
       won: false,                 // 是否胜利结算
       winStart: 0,                // 胜利结算时刻，驱动水母舞蹈 loop
       lastCelebrate: 0,           // 上次补充庆祝彩纸的时间
-      best: Number(localStorage.getItem('jellyfish_best') || 0),
+      best: Number(localStorage.getItem('neonjelly_best_ap') || 0),  // 历史最高剩余 AP
       started: false,             // 是否已经开始（开始框显示期间暂停游戏）
       over: false,
       invincibleUntil: 0,
@@ -1588,7 +2277,6 @@
       flashUntil: 0,
       jellyFlashUntil: 0,  // 水母本体受击闪烁结束时刻（比白闪更长，闪烁更明显）
       healFlashUntil: 0,   // 吃到猫的高亮提示
-      scoreClock: 0,
       spawnDelayLeft: params.spawnDelay,  // 开局入场延迟剩余秒数（>0 时不生成任何目标）
       targetsSpawned: false,              // 本局目标是否已生成（保证 spawnDelay=0 时也能生成一次）
       introStart: 0,                      // 开场动画开始时刻（performance.now 毫秒），由 beginSpawnDelay 设置
@@ -1602,7 +2290,22 @@
       controlUntil: 0,     // 定身结束时刻（performance.now 毫秒）
       frozenFollowX: 0,    // 定身瞬间锁住的位置
       frozenFollowY: 0,
-      healEffects: []      // 爱心/骷髅/庆祝粒子 + AP 飘字特效
+      healEffects: [],     // 爱心/骷髅/庆祝粒子 + AP 飘字特效
+      // --- 通关奖励状态（仅在结算界面出现） ---
+      rewardPending: false,   // 胜利结算已显示、等待玩家进入三选一
+      rewardOpen: false,      // 通关三选一面板是否打开
+      rewardCards: [],        // 本局通关抽出的候选道具
+      rewardPick: 0,          // 当前选中的卡索引
+      rewardPickSince: 0,     // 当前指向稳定起始时刻（切卡需稳定才确认）
+      rewardArmed: false,     // 是否已张开手武装（张开过，捏合才算数）
+      rewardIdleSince: 0,     // 选卡面板打开时刻（挂机计时锚点）
+      quitPromptOpen: false,  // 挂机退出询问弹窗是否打开
+      levelIntroOpen: false,  // 关卡难度说明弹窗是否打开（选卡确认后、下一关开始前）
+      runComplete: false,     // 第 9 局通关：本轮已结束，等待 NEW RUN
+      roundBannerUntil: 0,    // ROUND 字幕结束时刻（performance.now 毫秒）
+      finaleActive: false,    // 通关庆祝过场是否正在播放
+      finaleStart: 0,         // 通关过场开始时刻（毫秒）
+      difficulty: 0           // 本局难度等级（0 = LV.1）
     };
 
     // 开场展示期：这段时间内水母只播放居中动画，不响应任何手势（位置/防御都不生效）
@@ -1727,7 +2430,7 @@
         baseY,
         drawW,
         drawH,
-        speed: rush ? baseSpeed * 1.6 : baseSpeed,   // 冲刺期鲨鱼明显更快
+        speed: (rush ? baseSpeed * 1.6 : baseSpeed) * params.bossSpeed,   // 冲刺期鲨鱼更快；难度倍率可再提速
         rush,                                        // 是否为末尾加速登场的那条
         frameMs: rush ? Math.max(70, params.bossFrameMs * 0.6) : params.bossFrameMs,  // 帧动画更快
         phase: Math.random() * Math.PI * 2,
@@ -1762,7 +2465,7 @@
       };
     }
 
-    // 吃到猫：在碰撞点爆出一组放大的爱心 + 一条上浮的 AP+5 飘字
+    // 吃到猫：在碰撞点爆出一组放大的爱心 + 一条上浮的 AP+ 飘字（数值取当前 flowerBonus）
     function spawnHealEffects(x, y) {
       const nowMs = performance.now();
       for (let i = 0; i < 6; i++) {
@@ -1784,7 +2487,7 @@
         vy: -0.055,
         born: nowMs,
         life: 1100,
-        label: `AP+${Math.round(params.flowerBonus)}`
+        label: 'AP+' + Number(params.flowerBonus.toFixed(1))
       });
     }
 
@@ -1792,7 +2495,8 @@
     function spawnDamageEffects(x, y, amount = params.hitPenalty, opts = {}) {
       const nowMs = performance.now();
       const defended = !!opts.defended;
-      game.healEffects.push({
+      const immune = defended && amount <= 0;
+      if (!immune) game.healEffects.push({
         kind: 'skull',
         x, y: y - 8,
         born: nowMs,
@@ -1804,8 +2508,9 @@
         vy: -0.05,
         born: nowMs,
         life: 1000,
-        label: `AP-${Math.round(amount)}`,
+        label: immune ? 'IMMUNE' : `AP-${Math.round(amount)}`,
         defended,
+        immune,
         base: opts.base ?? amount
       });
       if (defended) {
@@ -1822,7 +2527,8 @@
     function spawnBossHitEffects(x, y, amount = params.bossPenalty, opts = {}) {
       const nowMs = performance.now();
       const defended = !!opts.defended;
-      game.healEffects.push({
+      const immune = defended && amount <= 0;
+      if (!immune) game.healEffects.push({
         kind: 'bloodDrop',
         x: x - 34,
         y: y - 12,
@@ -1837,8 +2543,9 @@
         vy: -0.035,
         born: nowMs,
         life: 1400,
-        label: `KILLING！AP-${Math.round(amount)}`,
+        label: immune ? 'IMMUNE!' : `KILLING！AP-${Math.round(amount)}`,
         defended,
+        immune,
         base: opts.base ?? amount
       });
       if (defended) {
@@ -2005,15 +2712,548 @@
       game.bossTimer = params.spawnDelay + 6;      // 第一条 boss 出场相对入场后再 +6 秒
       game.controlTimer = params.spawnDelay + 4;   // 章鱼首次出场相对入场后再 +4 秒
       game.controlUntil = 0;
+      showRoundBanner();   // 每局开场弹 ROUND N 街机字幕（LV.1 也弹 ROUND 1）
+    }
+
+    // ===== 过场演出：ROUND 字幕 + 通关像素庆祝动画 =====
+    function showRoundBanner() {
+      if (!params.roundBannerEnabled) return;
+      const n = game.difficulty + 1;   // difficulty 0 → 第 1 局 → ROUND 1
+      roundNumEl.textContent = String(n);
+      roundBannerEl.style.setProperty('--round-ms', params.roundBannerMs + 'ms');
+      roundBannerEl.classList.remove('show');
+      void roundBannerEl.offsetWidth;  // 强制回流以重启动画
+      roundBannerEl.classList.add('show');
+      game.roundBannerUntil = performance.now() + params.roundBannerMs;
+    }
+    function hideRoundBanner() {
+      if (!game.roundBannerUntil) return;
+      game.roundBannerUntil = 0;
+      roundBannerEl.classList.remove('show');
+    }
+    // 通关 LV.9：播放像素庆祝过场（潜水员戴夫式海底寻宝定格）
+    function playFinale() {
+      if (!params.finaleEnabled || game.finaleActive) return;
+      hideRoundBanner();
+      game.finaleActive = true;
+      game.finaleStart = performance.now();
+      finaleEl.classList.add('show');
+      finMidEl.textContent = 'ALL CLEAR!';
+      finTopEl.textContent = 'STAGE ' + params.difficultyMax + ' CLEARED!';
+      finBottomEl.innerHTML = '深海女王诞生 · QUEEN OF THE DEEP';
+      resetGesture();   // 过场期间不吃手势
+    }
+    function endFinale() {
+      if (!game.finaleActive) return;
+      game.finaleActive = false;
+      finaleEl.classList.remove('show');
+      armGestureCooldown(performance.now());
+    }
+    // 低分辨率像素画布 + 近邻放大，模拟 DAVE THE DIVER 的复古点阵海底
+    const finaleCtx = finaleCanvasEl.getContext('2d');
+    finaleCtx.imageSmoothingEnabled = false;
+    const FIN_W = finaleCanvasEl.width, FIN_H = finaleCanvasEl.height;
+    const finBubbles = Array.from({ length: 30 }, (_, i) => ({
+      x: (i * 61) % FIN_W, y: (i * 43) % FIN_H, r: 1 + (i % 3), sp: 7 + (i % 5) * 3, ph: (i % 7)
+    }));
+    const finFish = Array.from({ length: 8 }, (_, i) => ({
+      x: (i * 97) % FIN_W, y: 70 + (i * 53) % 150, sp: 22 + (i % 4) * 9, sz: 2 + (i % 3), dir: i % 2 ? 1 : -1
+    }));
+    // 结算画面同款「粉色跳舞水母」：抽取为通用函数，通关过场复用同一形象
+    function drawCuteJelly(ctx, cx, cy, cell, t) {
+      const C = { edge:'#c94f87', fill:'#f6a8c6', light:'#ffd3e4', shine:'#fff4f9',
+        eye:'#b02a5e', spark:'#ffffff', blush:'#f076a4', mouth:'#b02a5e', bubble:'rgba(244,118,164,0.7)' };
+      const px = (n) => Math.round(n * cell);
+      const block = (gx, gy, color, cw, ch) => {
+        ctx.fillStyle = color;
+        ctx.fillRect(Math.round(cx) + px(gx), Math.round(cy) + px(gy), px(cw || 1), px(ch || 1));
+      };
+      ctx.save();
+      // 粉色泡泡：方块描边，绕转 + 上浮
+      ctx.lineWidth = Math.max(2, cell * 0.5);
+      ctx.strokeStyle = C.bubble;
+      for (let b = 0; b < 6; b++) {
+        const a = b / 6 * Math.PI * 2 + t * 0.35;
+        const bx = Math.round(cx) + px(Math.cos(a) * 11);
+        const by = Math.round(cy) + px(Math.sin(a) * 7) - ((t * 16 + b * 22) % 90);
+        const s = px(1 + (b % 2));
+        ctx.strokeRect(bx, by, s, s);
+      }
+      // 触须：胜利狂挥
+      const roots = [-6, -3, 0, 3, 6];
+      for (let i = 0; i < roots.length; i++) {
+        for (let seg = 0; seg < 9; seg++) {
+          const off = Math.round(Math.sin(t * 4.4 + i * 1.4 + seg * 0.55) * (0.5 + seg * 0.25));
+          block(roots[i] + off, 1 + seg, seg % 3 === 0 ? C.light : C.fill, 2, 1);
+        }
+      }
+      // 伞盖：像素半圆 + 描边 + 左上高光
+      for (let gx = -9; gx <= 9; gx++) {
+        for (let gy = -9; gy <= 0; gy++) {
+          const nx = gx / 9.2, ny = gy / 8.6, d = nx * nx + ny * ny;
+          if (d > 1) continue;
+          let color = (gy === 0 || d > 0.76) ? C.edge : C.fill;
+          if (gx >= -5 && gx <= -2 && gy >= -8 && gy <= -6) color = C.shine;
+          else if (gx === -6 && gy >= -7 && gy <= -5) color = C.light;
+          block(gx, gy, color, 1, 1);
+        }
+      }
+      block(-7, -3, C.blush, 2, 1); block(6, -3, C.blush, 2, 1);  // 腮红
+      const blink = (t % 3.6) > 3.42;
+      for (const ex of [-4, 3]) {
+        if (blink) block(ex - 1, -4, C.eye, 2, 1);
+        else { block(ex - 1, -5, C.eye, 2, 2); block(ex - 1, -5, C.spark, 1, 1); }
+      }
+      block(-2, -2, C.mouth, 1, 1); block(2, -2, C.mouth, 1, 1); block(-1, -1, C.mouth, 3, 1); // 微笑
+      for (let k = 0; k < 3; k++) {   // 星星闪光
+        const a = t * 0.6 + k * 2.1, sx = Math.round(Math.cos(a) * 13), sy = Math.round(Math.sin(a) * 8);
+        block(sx, sy, C.spark, 1, 1); block(sx - 1, sy, C.light, 1, 1);
+        block(sx + 1, sy, C.light, 1, 1); block(sx, sy - 1, C.light, 1, 1); block(sx, sy + 1, C.light, 1, 1);
+      }
+      ctx.restore();
+    }
+
+    function drawFinale(nowMs) {
+      if (!game.finaleActive) return;
+      const t = Math.min(params.finaleMs, nowMs - game.finaleStart) / 1000;
+      const ctx = finaleCtx;
+      // 海底渐变（深蓝→青蓝），分 3 段硬边模拟像素色带
+      ctx.fillStyle = '#06213f'; ctx.fillRect(0, 0, FIN_W, FIN_H);
+      ctx.fillStyle = '#0a3660'; ctx.fillRect(0, 60, FIN_W, 110);
+      ctx.fillStyle = '#0d4c73'; ctx.fillRect(0, 170, FIN_W, 100);
+      // 水面光束
+      ctx.fillStyle = 'rgba(120,220,255,0.10)';
+      for (let i = 0; i < 4; i++) {
+        const bx = 40 + i * 120 + Math.sin(t * 0.8 + i) * 12;
+        ctx.beginPath(); ctx.moveTo(bx, 0); ctx.lineTo(bx + 26, 0);
+        ctx.lineTo(bx + 74, FIN_H); ctx.lineTo(bx + 20, FIN_H); ctx.fill();
+      }
+      // 海床与珊瑚
+      ctx.fillStyle = '#123a5a'; ctx.fillRect(0, FIN_H - 34, FIN_W, 34);
+      ctx.fillStyle = '#1d5a72';
+      for (let x = 6; x < FIN_W; x += 26) ctx.fillRect(x, FIN_H - 34 - ((x * 7) % 16), 10, 16 + ((x * 7) % 16));
+      // 上浮气泡
+      ctx.fillStyle = 'rgba(190,240,255,0.75)';
+      for (const b of finBubbles) {
+        const by = ((b.y - t * b.sp * 6) % (FIN_H + 20) + FIN_H + 20) % (FIN_H + 20) - 10;
+        ctx.fillRect(b.x, by, b.r * 2, b.r * 2);
+      }
+      // 游过的鱼群
+      for (const f of finFish) {
+        const fx = ((f.x + t * f.sp * f.dir) % (FIN_W + 40) + FIN_W + 40) % (FIN_W + 40) - 20;
+        const fy = f.y + Math.sin(t * 2 + f.x) * 6;
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(fx, fy, f.sz * 4, f.sz * 2);
+        ctx.fillRect(fx - f.dir * f.sz * 2, fy - f.sz, f.sz * 2, f.sz * 4); // 尾
+        ctx.fillStyle = '#10253a'; ctx.fillRect(fx + (f.dir > 0 ? f.sz * 3 : 0), fy, f.sz, f.sz); // 眼
+      }
+      // 中央玩家水母：直接复用结算画面的粉色跳舞水母同款形象
+      const cx = FIN_W / 2, cy = 112 + Math.sin(t * 1.8) * 6;
+      drawCuteJelly(ctx, cx, cy, 3, t);
+      // 皇冠（t>1.1 后降下），戴在水母伞盖顶上
+      if (t > 1.1) {
+        const crownY = cy - 27 + Math.min(0, (1.1 - t) * 40);
+        ctx.fillStyle = '#ffd94a';
+        ctx.fillRect(cx - 20, crownY + 7, 40, 10);
+        ctx.fillRect(cx - 20, crownY, 7, 9);
+        ctx.fillRect(cx - 6, crownY - 5, 12, 14);
+        ctx.fillRect(cx + 13, crownY, 7, 9);
+        ctx.fillStyle = '#ff5fa2'; ctx.fillRect(cx - 3, crownY + 10, 6, 5);
+      }
+      // 宝箱（t>1.8 打开，蹦出珍珠）
+      if (t > 1.8) {
+        const bx = cx - 26, by = FIN_H - 58;
+        ctx.fillStyle = '#7a4a22'; ctx.fillRect(bx, by, 52, 30);
+        ctx.fillStyle = '#a3692f'; ctx.fillRect(bx - 4, by - 12, 60, 14);       // 箱盖
+        ctx.fillStyle = '#ffd94a'; ctx.fillRect(bx - 4, by + 2, 60, 4);
+        ctx.fillRect(bx + 22, by + 8, 8, 12);
+        const pop = (t - 1.8) * 42;
+        ctx.fillStyle = '#ffffff';
+        for (let i = 0; i < 7; i++) {
+          const px2 = bx + 6 + i * 7, py2 = by - ((pop + i * 9) % 68);
+          ctx.fillRect(px2, py2, 5, 5);
+          ctx.fillStyle = '#bfefff'; ctx.fillRect(px2 + 1, py2 + 1, 2, 2); ctx.fillStyle = '#ffffff';
+        }
+      }
+      // 收尾彩带（t>2.6）
+      if (t > 2.6) {
+        const cols = ['#ff40a0', '#ffd94a', '#5b6ee1', '#9ff0ff', '#fff'];
+        for (let i = 0; i < 40; i++) {
+          const rx = (i * 53 + t * 30) % FIN_W;
+          const ry = ((i * 29 + (t - 2.6) * 60) % (FIN_H + 20)) - 10;
+          ctx.fillStyle = cols[i % cols.length];
+          ctx.fillRect(rx, ry, 4, 6);
+        }
+      }
+      // 文字阶段切换
+      finTopEl.style.opacity = t < 0.9 ? '1' : '0.9';
+      if (t > 2.3) { finMidEl.style.opacity = '1'; finBottomEl.style.opacity = '1'; }
+      else { finMidEl.style.opacity = '0'; finBottomEl.style.opacity = '0'; }
+    }
+
+    // ===== 通关奖励：参数快照 / 道具与难度套用 / 局末三选一 =====
+    function snapshotRunParams() {
+      runParamSnapshot = {};
+      for (const k of RUN_PARAM_KEYS) runParamSnapshot[k] = params[k];
+    }
+    function restoreRunParams() {
+      if (!runParamSnapshot) return;
+      for (const k of RUN_PARAM_KEYS) params[k] = runParamSnapshot[k];
+      runParamSnapshot = null;
+    }
+    // 每局开局：恢复 GUI 基线 → 重放已拥有的道具 → 按通关数提高难度
+    function prepareRun() {
+      restoreRunParams();
+      snapshotRunParams();
+      lastFollowRaw = null;
+      game.difficulty = difficultyLevel();
+      for (const c of RELIC_POOL) {
+        const n = relicLevel(c);
+        for (let i = 0; i < n; i++) c.apply();
+      }
+      applyDifficulty(game.difficulty);
+      if (gui) gui.controllersRecursive().forEach((c) => c.updateDisplay());
+    }
+    // 结算框「下一步」按钮/提示统一文案：
+    // 胜利且非终局 = NEXT ROUND（进入下一关）；GAME OVER = PLAY AGAIN（从 LV.1 重开）；九局通关 = NEW RUN。
+    // 操作提示按当前输入模式切换：鼠标模式不再出现「张合手掌 / PINCH」误导文案
+    function howToAdvance() {
+      return inputMode === 'mouse'
+        ? '点击画面 或 按空格 / CLICK OR PRESS SPACE'
+        : '点击画面 或 张合手掌 / CLICK OR PINCH';
+    }
+    function updateGoAction(won) {
+      if (!goHintEl || !goAgainEl) return;
+      const how = howToAdvance();
+      if (game.runComplete) {
+        goHintEl.textContent = how + ' 开启新一轮 / START NEW RUN';
+        goAgainEl.textContent = 'NEW RUN?';
+      } else if (game.rewardOpen) {
+        goHintEl.textContent = '选择一张道具 / SELECT ONE CARD';
+        goAgainEl.textContent = 'NEXT ROUND?';
+      } else if (game.rewardPending) {
+        goHintEl.textContent = how + ' 查看道具 / PICK REWARD';
+        goAgainEl.textContent = 'PICK REWARD?';
+      } else if (won) {
+        goHintEl.textContent = how + ' 进入下一局 / NEXT ROUND';
+        goAgainEl.textContent = 'NEXT ROUND?';
+      } else {
+        goHintEl.textContent = how + ' 重新开始 / RESTART';
+        goAgainEl.textContent = 'PLAY AGAIN?';
+      }
+    }
+    function resetRewardRun() {
+      game.rewardPending = false;
+      game.rewardOpen = false;
+      game.rewardCards = [];
+      game.rewardPick = 0;
+      game.rewardPickSince = 0;
+      game.rewardArmed = false;
+      game.rewardIdleSince = 0;
+      game.quitPromptOpen = false;
+      rewardOverlayEl.classList.remove('show');
+      quitPromptEl.classList.remove('show');
+      if (goAgainEl) goAgainEl.textContent = 'PLAY AGAIN?';
+    }
+    function drawRewardCards() {
+      upCardsEl.innerHTML = '';
+      if (upNoticeEl) upNoticeEl.textContent = '';
+      game.rewardCards.forEach((c, i) => {
+        const lv = relicLevel(c);
+        const locked = !isCardUnlocked(c);
+        const no = String(RELIC_POOL.indexOf(c) + 1).padStart(2, '0');
+        const card = document.createElement('div');
+        card.className = 'up-card' + (locked ? ' locked' : '') + (i === game.rewardPick ? ' selected' : '');
+        card.innerHTML =
+          '<div class="uc-top"><span class="uc-badge">' + c.badge + '</span><span class="uc-no">' + no + '/' + String(RELIC_POOL.length).padStart(2, '0') + '</span></div>' +
+          '<div class="uc-art"><span class="uc-icon">' + c.icon + '</span></div>' +
+          '<div class="uc-name">' + c.name + '</div>' +
+          '<div class="uc-en">' + c.en + '</div>' +
+          '<div class="uc-type">' + c.type + '</div>' +
+          '<div class="uc-desc">' + c.desc + '</div>' +
+          '<div class="uc-foot"><span class="rare">' + (c.need ? (locked ? '◈' + c.need : '已解锁') : '初始') + '</span>' +
+          '<span class="lv">' + (lv > 0 ? 'LV.' + (lv + 1) + '/' + c.max : 'NEW · MAX ' + c.max) + '</span></div>';
+        if (locked) {
+          card.innerHTML += '<div class="uc-lock"><span class="uc-lock-icon"></span>'
+            + '<span class="uc-lock-cost">◈' + c.need + '</span>'
+            + '<span class="uc-lock-tip">' + (progress.pearls >= c.need ? '点击开锁 / UNLOCK' : '还差 ' + (c.need - progress.pearls) + ' 珍珠') + '</span></div>';
+        }
+        card.addEventListener('click', (e) => {
+          e.stopPropagation();
+          game.rewardPick = i;
+          if (locked) unlockCardInReward(c, i);
+          else confirmReward(performance.now());
+        });
+        upCardsEl.appendChild(card);
+      });
+    }
+    // 选卡面板内花珍珠开锁：够则扣费解锁、翻开卡面（不自动选中）；不够只提示不扣费
+    function unlockCardInReward(c, i) {
+      if (!game.rewardOpen || game.quitPromptOpen || isCardUnlocked(c)) return;
+      if (progress.pearls < c.need) {
+        if (upNoticeEl) upNoticeEl.textContent = '珍珠不足 · 还差 ' + (c.need - progress.pearls) + ' 颗 / NEED MORE PEARLS';
+        return;
+      }
+      progress.pearls -= c.need;
+      progress.unlocked[c.id] = true;
+      saveProgress();
+      game.rewardPick = i;
+      drawRewardCards();   // 重绘：锁遮罩消失，卡面内容显示
+      if (upNoticeEl) upNoticeEl.textContent = '★ 已解锁「' + c.name + '」· 扣 ' + c.need + ' 珍珠 · 再次点击选中';
+      updateGameHud();
+    }
+    function openReward() {
+      if (!params.rewardEnabled || !game.over || !game.won || game.rewardOpen) return;
+      const pool = RELIC_POOL.filter(canOfferRelic);
+      if (!pool.length) return;
+      const n = Math.min(params.rewardChoiceCount, pool.length);
+      // Fisher-Yates：sort(() => Math.random()-0.5) 的分布不均匀，三选一必须等概率
+      const shuffled = pool.slice();
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      game.rewardCards = shuffled.slice(0, n);
+      // 前三局教学局：固定「2 张初始牌 + 1 张特殊牌」，绝不出现超高 need 买不起的卡。
+      // 特殊牌优先级：买得起的最低价锁卡 → 已解锁可叠加卡 → 池里 need 最低的卡（兜底）。
+      if (progress.wins <= 3 && n >= 3) {
+        const byNeed = (a, b) => a.need - b.need;
+        const starters = shuffled.filter(c => c.need === 0);
+        const affordableLocks = shuffled.filter(c => c.need > 0 && !isCardUnlocked(c) && progress.pearls >= c.need).sort(byNeed);
+        const unlockedSpare = shuffled.filter(c => isCardUnlocked(c) && c.need > 0 && relicLevel(c) < c.max).sort(byNeed);
+        const firstCards = starters.slice(0, 2);
+        const special = affordableLocks[0] || unlockedSpare[0] || shuffled.slice().sort(byNeed)[0];
+        if (special && !firstCards.includes(special)) firstCards.push(special);
+        // 初始牌若已叠满导致不足 n 张：先补可确认的卡（已解锁/买得起），再按 need 升序兜底
+        const usable = c => isCardUnlocked(c) || progress.pearls >= c.need;
+        if (firstCards.length < n) {
+          for (const c of shuffled.filter(usable).sort(byNeed)) {
+            if (firstCards.length >= n) break;
+            if (!firstCards.includes(c)) firstCards.push(c);
+          }
+        }
+        if (firstCards.length < n) {
+          for (const c of shuffled.slice().sort(byNeed)) {
+            if (firstCards.length >= n) break;
+            if (!firstCards.includes(c)) firstCards.push(c);
+          }
+        }
+        game.rewardCards = firstCards.slice(0, n);
+      }
+      // 防卡死：若抽出的全是「未解锁且买不起」的卡，替换成一张当前可确认的卡
+      const usable = c => isCardUnlocked(c) || progress.pearls >= c.need;
+      if (!game.rewardCards.some(usable)) {
+        const fallback = shuffled.find(usable);
+        if (fallback) game.rewardCards[n - 1] = fallback;
+      }
+      game.rewardPick = 0;
+      game.rewardPickSince = 0;
+      game.rewardArmed = false;   // 必须先张开手才允许捏合确认，防误触
+      game.rewardOpen = true;
+      game.rewardIdleSince = performance.now();   // 挂机计时起点：只选卡不算完成
+      game.quitPromptOpen = false;
+      const lv = difficultyLevel();
+      upNextEl.textContent = '下一局 ' + difficultyTitle(lv) + ' · ' + difficultySummary(lv);
+      resetGesture();
+      resetDefense();
+      drawRewardCards();
+      rewardOverlayEl.classList.add('show');
+    }
+    function confirmReward(nowMs) {
+      if (!game.rewardOpen || game.quitPromptOpen) return;
+      const card = game.rewardCards[game.rewardPick];
+      if (!card) return;
+      // 手势/键盘确认若选中锁卡：先当场开锁（不拿卡），和点击行为一致
+      if (!isCardUnlocked(card)) { unlockCardInReward(card, game.rewardPick); return; }
+      progress.relics[card.id] = relicLevel(card) + 1;
+      saveProgress();
+      game.rewardOpen = false;
+      game.rewardPending = false;
+      rewardOverlayEl.classList.remove('show');
+      updateGoAction(game.won);
+      game.rewardArmed = false;
+      game.rewardPickSince = 0;
+      game.rewardPick = 0;
+      game.rewardCards = [];
+      armGestureCooldown(nowMs);   // 确认时的捏合不能顺手触发重开
+      const lv = difficultyLevel();
+      goRewardEl.style.display = 'block';
+      goRewardEl.textContent = '★ 已获得道具：' + card.name + ' · 下局生效 · 下局 ' + difficultyTitle(lv);
+      spawnRewardEffect(card, nowMs);
+      updateGameHud();
+    }
+    function spawnRewardEffect(card, nowMs) {
+      const sc = jellyScreenCenter(params.jellyScale);
+      game.healEffects.push({
+        kind: 'text', x: sc.x, y: sc.y - 46, vy: -0.045,
+        born: nowMs, life: 1250, label: card.icon + ' ' + card.name + ' 已获得!'
+      });
+      for (let i = 0; i < 10; i++) {
+        const a = Math.random() * Math.PI * 2;
+        game.healEffects.push({
+          kind: 'heart', x: sc.x, y: sc.y, vx: Math.cos(a) * 0.14, vy: Math.sin(a) * 0.14 - 0.03,
+          born: nowMs, life: 700 + Math.random() * 400, r: 5 + Math.random() * 4,
+          ch: ['✦', '♥', '+'][(Math.random() * 3) | 0]
+        });
+      }
+    }
+    // 奖励面板期间：手左右位置选卡，张开武装 → 捏合保持确认
+    function updateRewardGesture(lm, nowMs) {
+      if (!game.rewardOpen || game.quitPromptOpen || !lm || lm.length < 21) return;
+      const vw = videoEl.videoWidth || 640;
+      const vh = videoEl.videoHeight || 480;
+      const palm = lmDist(lm, 0, 9, vw, vh);
+      if (palm < 1) return;
+      const ratio = lmDist(lm, 4, 8, vw, vh) / palm;
+      const n = game.rewardCards.length;
+      if (!n) return;
+      const px = 1 - (lm[0].x + lm[9].x) * 0.5;
+      const pick = Math.max(0, Math.min(n - 1, Math.floor(px * n)));
+      if (pick !== game.rewardPick) {
+        game.rewardPick = pick;
+        game.rewardPickSince = 0;
+        drawRewardCards();
+        return;
+      }
+      const open = Math.max(params.defenseOpenRatio, 0.85);
+      const close = Math.min(params.defenseCloseRatio, 0.6);
+      if (ratio > open) {
+        game.rewardArmed = true;
+        game.rewardPickSince = 0;
+        return;
+      }
+      if (ratio < close && game.rewardArmed && !isPointing(lm, vw, vh, palm)) {
+        if (!game.rewardPickSince) game.rewardPickSince = nowMs;
+        if (nowMs - game.rewardPickSince >= params.rewardHoldMs) confirmReward(nowMs);
+      } else {
+        game.rewardPickSince = 0;
+      }
+    }
+    // 关卡难度说明：选卡确认后点 NEXT 弹出，玩家点「开始本关」才真正 restartGame。
+    function openLevelIntro(nowMs) {
+      if (game.levelIntroOpen) return;
+      game.levelIntroOpen = true;
+      const lv = Math.max(0, Math.min(params.difficultyMax - 1, difficultyLevel()));
+      const brief = LEVEL_BRIEFS[lv] || LEVEL_BRIEFS[0];
+      const s = computeLevelStats(lv);
+      liRoundEl.textContent = 'ROUND ' + (lv + 1) + ' / ' + difficultyTitle(lv);
+      liTitleEl.textContent = brief.title;
+      liChangesEl.innerHTML = brief.changes.map(t => '<div class="li-change">' + t + '</div>').join('');
+      const rushTxt = s.rush > 0 ? '开场 ' + s.rush + 's 冲刺' : '无冲刺';
+      liStatsEl.innerHTML = '小鱼 ' + s.fish + ' 条 ×' + s.fishSpd
+        + ' · 章鱼 ' + s.octo + ' 只 · 鲨鱼 ' + s.boss + ' 条 ×' + s.bossSpd
+        + '<br>回血猫 ' + s.cat + ' 只 · 撞鱼 −' + s.hit + ' AP · 撞鲨 −' + s.bossHit + ' AP'
+        + '<br>定身 ' + s.freeze + 's · 活动范围 ' + Math.round(s.range * 100) + '% · 全场 ×' + s.spd + ' · ' + rushTxt;
+      levelIntroEl.classList.add('show');
+      resetGesture();
+      armGestureCooldown(nowMs);   // 防止打开瞬间的手势误触发关闭
+    }
+    function closeLevelIntro(nowMs) {
+      if (!game.levelIntroOpen) return;
+      game.levelIntroOpen = false;
+      levelIntroEl.classList.remove('show');
+      armGestureCooldown(nowMs);   // 关闭瞬间的手势不带进新一局
+      restartGame();
+    }
+
+    // 结算框统一「下一步」：胜利先看结果，再进入三选一；选完确认后先看关卡说明，再重开。
+    // 硬门禁：选卡面板未确认前、退出询问未处理前，任何点击/手势/按键都不会开下一局。
+    function advanceAfterResult(nowMs) {
+      if (!game.over) return;
+      if (game.finaleActive) { endFinale(); return; }   // 通关过场期间点击 = 跳过，不推进结算
+      if (game.runComplete) { newRun(); return; }       // 九局通关：开启全新一轮
+      if (game.quitPromptOpen) return;
+      if (game.rewardOpen) return;                 // 选卡中：必须先确认一张卡
+      if (game.rewardPending && !game.rewardOpen) {
+        openReward();
+        armGestureCooldown(nowMs);   // 结算手势切到奖励面板后不残留
+        return;
+      }
+      // 选卡已确认：进入下一关前先看关卡难度说明（失败重开 PLAY AGAIN 不弹）
+      if (game.won) { openLevelIntro(nowMs); return; }
+      restartGame();
+    }
+
+    // 挂机超时：弹出「是否退出游戏」询问；继续选卡则重置计时，退出则回开始页并结束本轮
+    function openQuitPrompt() {
+      if (!game.rewardOpen || game.quitPromptOpen) return;
+      game.quitPromptOpen = true;
+      quitPromptEl.classList.add('show');
+      resetGesture();   // 防止询问期间残留手势误确认
+    }
+    function stayForReward() {
+      if (!game.quitPromptOpen) return;
+      game.quitPromptOpen = false;
+      quitPromptEl.classList.remove('show');
+      game.rewardIdleSince = performance.now();   // 重新计 5 分钟
+      armGestureCooldown(performance.now());
+    }
+    function quitToStart() {
+      if (!game.quitPromptOpen) return;
+      // 退出等同放弃本轮：与 GAME OVER 一致，珍珠/解锁/道具/连胜全部清零（回到初始）
+      if (params.progressEnabled) resetProgress(false);
+      restoreRunParams();   // 撤掉道具加成，数值回到 CONFIG 初始设置
+      if (gui) gui.controllersRecursive().forEach((c) => c.updateDisplay());
+      game.quitPromptOpen = false;
+      quitPromptEl.classList.remove('show');
+      resetRewardRun();
+      game.points = params.maxPoints;
+      game.timeLeft = params.gameDuration;
+      game.won = false;
+      game.over = false;
+      game.started = false;
+      gameOverEl.classList.remove('show');
+      gameStartEl.classList.remove('hidden');
+      resetGesture();
+      resetDefense();
+      armGestureCooldown(performance.now());
+      updateGameHud();
+    }
+    function checkRewardIdle(nowMs) {
+      if (!game.rewardOpen || game.quitPromptOpen || params.rewardIdleQuitMs <= 0) return;
+      if (nowMs - game.rewardIdleSince >= params.rewardIdleQuitMs) openQuitPrompt();
     }
 
     function startGame() {
       if (game.started) return;
       game.started = true;
+      prepareRun();                        // 套用已拥有道具 + 本局难度
+      resetRewardRun();                    // 奖励面板只在结算出现，开局先收起
       resetDefense();                      // 开局不继承开始手势的捏合状态
       game.winStart = performance.now();   // 开始框像素水母动画起点
       beginSpawnDelay();                   // 开局延迟入场，避免一开局就撞上目标掉分
       gameStartEl.classList.add('hidden');
+      updateGameHud();
+    }
+
+    // 第 9 局通关后的全新一轮：清零本轮全部资产，回 LV.1 开始页
+    function newRun() {
+      if (!game.runComplete) return;
+      if (params.progressEnabled) resetProgress(false);
+      restoreRunParams();
+      if (gui) gui.controllersRecursive().forEach((c) => c.updateDisplay());
+      game.runComplete = false;
+      game.difficulty = 0;
+      resetRewardRun();
+      game.points = params.maxPoints;
+      game.timeLeft = params.gameDuration;
+      game.won = false;
+      game.over = false;
+      game.started = false;
+      game.levelIntroOpen = false;
+      levelIntroEl.classList.remove('show');
+      gameOverEl.classList.remove('show');
+      gameStartEl.classList.remove('hidden');
+      // NEW RUN 重新弹出控制方式选择，允许从鼠标换成手势或反之
+      inputMode = null;
+      mouseActive = false;
+      mouseDefenseArmed = true;
+      leftDetected = false;
+      modePromptEl.classList.remove('hidden');
+      resetGesture();
+      resetDefense();
+      armGestureCooldown(performance.now());
+      if (startPearlsEl) startPearlsEl.innerHTML = '<i class="px-pearl"></i>珍珠 ' + progress.pearls + ' · ' + progress.wins + '胜/' + progress.runs;
       updateGameHud();
     }
 
@@ -2023,33 +3263,37 @@
       game.won = won;
       resetGesture();   // 结算瞬间清空手势状态，避免上一局的姿态误触发重开
       resetDefense();   // 结算时撤掉护盾
+      resetRewardRun(); // 结算先只显示结果，奖励面板等玩家确认后再出现
+      goRewardEl.style.display = 'none';   // 清掉上一局选到的道具提示
       gCooldownUntil = performance.now() + G_COOLDOWN_MS;   // 结算后冷却期内手势不生效，防误触重开
-      if (game.score > game.best) {
-        game.best = game.score;
-        localStorage.setItem('jellyfish_best', String(Math.floor(game.best)));
+      if (game.points > game.best) {
+        game.best = game.points;
+        localStorage.setItem('neonjelly_best_ap', String(Math.round(game.best)));
+        updateGameHud();   // BEST（最高 AP）立即刷新
       }
-      const title = won ? 'YOU WIN' : 'GAME OVER';
+      // 第 9 局通关 = 本轮完成：不再发珍珠/不进奖励，点击 NEW RUN 开启全新一轮
+      game.runComplete = won && game.difficulty >= params.difficultyMax - 1;
+      const title = game.runComplete ? 'RUN COMPLETE' : (won ? 'YOU WIN' : 'GAME OVER');
       // 失败分两种：时间到但点数不足达标线 / 点数被打光
-      const sub = won
-        ? `生存成功 / SURVIVED · AP≥${Math.round(params.winMinPoints)}`
-        : (game.timeLeft <= 0
-            ? `点数不足 / AP<${Math.round(params.winMinPoints)} 未达标`
-            : '点数耗尽 / NO AP LEFT');
-      const score = `SCORE ${String(Math.floor(game.score)).padStart(4, '0')}`;
-      // 只有 YOU WIN 标题逐字母荧光色（英文无衬线中粗），其他文字保持原样
-      if (won) {
-        setRainbowText(goTitleEl, title);
-      } else {
-        goTitleEl.textContent = title;
-      }
+      const sub = game.runComplete
+        ? '九局通关 / ALL 9 ROUNDS CLEARED'
+        : (won
+          ? `生存成功 / SURVIVED · AP≥${Math.round(params.maxPoints * params.winMinPoints / 100)}`
+          : (game.timeLeft <= 0
+              ? `点数不足 / AP<${Math.round(params.maxPoints * params.winMinPoints / 100)} 未达标`
+              : '点数耗尽 / NO AP LEFT'));
+      // 胜利隐藏 YOU WIN 行（CSS 控制），失败保留 GAME OVER
+      goTitleEl.textContent = title;
       goSubEl.textContent = sub;
-      goScoreEl.textContent = score;
-      // 胜利评级：按剩余 AP 划分 S≥95 / A≥80 / B≥65（达标线），失败不显示评级
+      // 胜利评级：按「剩余 AP ÷ 当前上限」的百分比划分，生命彩蛋抬高上限后阈值同比缩放。
+      // 默认上限 100 时等价于原来的 S≥95 / A≥80 / B≥65；叠到 140 时对应 133 / 112 / 91。
+      let grade = 'B';
       if (won) {
         const ap = Math.max(0, game.points);
-        let grade, titleCn, titleEn;
-        if (ap >= 95) { grade = 'S'; titleCn = '深海女王'; titleEn = 'QUEEN OF THE DEEP'; }
-        else if (ap >= 80) { grade = 'A'; titleCn = '灵动水母'; titleEn = 'NIMBLE JELLYFISH'; }
+        const apPercent = ap / Math.max(1, params.maxPoints) * 100;
+        let titleCn, titleEn;
+        if (apPercent >= params.rankSPercent) { grade = 'S'; titleCn = '深海女王'; titleEn = 'QUEEN OF THE DEEP'; }
+        else if (apPercent >= params.rankAPercent) { grade = 'A'; titleCn = '灵动水母'; titleEn = 'NIMBLE JELLYFISH'; }
         else { grade = 'B'; titleCn = '幸存者'; titleEn = 'SURVIVOR'; }
         goRankEl.dataset.grade = grade;
         rankLetterEl.textContent = grade;
@@ -2059,20 +3303,71 @@
       } else {
         goRankEl.classList.remove('show');
       }
-      goHintEl.textContent = won
-        ? '点击画面 或 张合手掌 / CLICK OR PINCH TO RESTART 再玩一次'
-        : '点击画面 或 张合手掌 / CLICK OR PINCH TO RESTART 重新开始';
+      // ===== 肉鸽式局内成长 =====
+      // 胜利：连胜 +1、难度提升、按评级发珍珠；GAME OVER：珍珠 / 解锁 / 道具 / 连胜全部清零，回到初始设置。
+      // 珍珠与增益均为本轮资产，失败重开即裸装 LV.1；仅历史最高 AP 保留。
+      if (params.progressEnabled) {
+        progress.runs += 1;
+        if (won) {
+          progress.wins += 1;
+          progress.streak = Math.min(params.difficultyMax - 1, progress.streak + 1);
+        } else {
+          progress.streak = 0;   // 肉鸽式：本轮结束，下一局从 LV.1 重新开始
+        }
+        if (game.runComplete) {
+          // 本轮通关：珍珠/解锁/道具留到 NEW RUN 时一并清零，这里只展示成绩
+          saveProgress();
+          goEarnEl.style.display = 'none';
+          goUnlockEl.style.display = 'block';
+          goUnlockEl.textContent = '本轮完成 · 点击 NEW RUN 开启新一轮（珍珠/解锁/道具清零 · 回到 LV.1）';
+        } else if (won) {
+          // 珍珠按评级直接发放：S 25 / A 20 / B 15（CONFIG 可调），不再挂分数；失败/终局不发
+          const rankPearl = grade === 'S' ? params.pearlsRankS
+            : grade === 'A' ? params.pearlsRankA
+            : params.pearlsRankB;
+          const earn = Math.max(1, Math.round(rankPearl));
+          progress.pearls += earn;
+          saveProgress();
+          goUnlockEl.style.display = 'block';
+          goUnlockEl.textContent = '★ 点击 NEXT ROUND 进入三选一 · 暗卡花珍珠开锁后可选';
+          goEarnEl.style.display = 'block';
+          goEarnEl.innerHTML = '<i class="px-pearl hero"></i>'
+            + '<div class="go-earn-amount">+' + earn + '<span class="unit"> PEARLS</span></div>'
+            + '<div class="dim">RANK ' + grade + ' 奖励 · 累计 ' + progress.pearls + ' · ' + progress.streak + ' 连胜 · ' + progress.wins + '胜/' + progress.runs + '局</div>';
+        } else {
+          // GAME OVER：珍珠 / 解锁 / 道具 / 连胜全部清零，下局从 LV.1 初始设置裸装重开
+          resetProgress(false);
+          restoreRunParams();   // 已选道具的加成立即撤掉，数值回到 CONFIG 初始设置
+          if (gui) gui.controllersRecursive().forEach((c) => c.updateDisplay());
+          goEarnEl.style.display = 'none';
+          goUnlockEl.style.display = 'block';
+          goUnlockEl.textContent = '本轮结束 · 珍珠/解锁/道具全部清零 · 下局从 LV.1 初始数值重新开始';
+          updateGameHud();   // HUD 珍珠数立即归零
+        }
+      } else {
+        goEarnEl.style.display = 'none';
+        goUnlockEl.style.display = 'none';
+      }
+      // 胜利时先停留在本结算界面；买卡/跳过后才进入三选一奖励面板
+      game.rewardPending = won && !game.runComplete && params.rewardEnabled && RELIC_POOL.some(canOfferRelic);
+      updateGoAction(won);
       gameOverEl.classList.add('show');
       gameOverEl.classList.toggle('win', won);
       game.winStart = performance.now();   // 结算水母动画起点（胜负都驱动）
       if (won) {
         game.lastCelebrate = 0;
-        spawnVictoryEffects();
+        spawnVictoryEffects();             // 结算庆祝；三选一由玩家确认后再打开
+        // 通关最后一局（LV.9）：播放像素庆祝过场，覆盖在结算页之上
+        if (game.difficulty >= params.difficultyMax - 1) playFinale();
       }
     }
 
     function restartGame() {
-      game.score = 0;
+      // 双保险：选卡未确认 / 退出询问未处理时，绝不重开下一局
+      if (game.quitPromptOpen || game.rewardOpen || game.rewardPending) return;
+      prepareRun();                        // 撤掉上一局加成，重放道具并提高难度
+      resetRewardRun();
+      goRewardEl.style.display = 'none';
       game.points = params.maxPoints;
       game.timeLeft = params.gameDuration;
       game.won = false;
@@ -2082,7 +3377,6 @@
       game.flashUntil = 0;
       game.jellyFlashUntil = 0;
       game.healFlashUntil = 0;
-      game.scoreClock = 0;
       gameOverEl.classList.remove('show');
       game.healEffects.length = 0;
       beginSpawnDelay();   // 重开同样走延迟入场，清空目标并计时
@@ -2090,16 +3384,27 @@
     }
 
     function updateGameHud() {
-      const defenseRule = document.getElementById('defense-rule');
-      if (defenseRule) defenseRule.textContent = `捏合手掌 → 举盾防御，伤害 −${defensePercent()}%`;
-      ghScore.textContent = String(Math.floor(game.score)).padStart(4, '0');
+      // 防御提示跟随输入模式，并显示「大大防御魔法」累计的固定减伤，避免叠卡后 UI 看不出效果
+      const extra = params.flatDefenseReduction > 0 ? ` + 固定 −${params.flatDefenseReduction} AP` : '';
+      if (defenseRuleEl) defenseRuleEl.textContent = inputMode === 'mouse'
+        ? `按住鼠标左键 → 举盾防御，伤害 −${defensePercent()}%${extra}（松手再按可再举）`
+        : `捏合手掌 → 举盾防御，伤害 −${defensePercent()}%${extra}`;
+      if (ruleWinEl) ruleWinEl.textContent = `存活 ${params.gameDuration} 秒且 AP ≥ ${Math.round(params.maxPoints * params.winMinPoints / 100)} 即获胜`;
+      if (ghPearls) ghPearls.textContent = String(progress.pearls);
       const hearts = Math.max(1, Math.round(params.heartCount));
       const fullHearts = Math.max(0, Math.min(hearts, Math.ceil((game.points / params.maxPoints) * hearts)));
       ghLife.textContent = '♥'.repeat(fullHearts) + '♡'.repeat(hearts - fullHearts) + ' ' + Math.max(0, Math.round(game.points));
       const secs = Math.max(0, Math.ceil(game.timeLeft));
       ghTime.textContent = secs + 's';
       ghTime.classList.toggle('urgent', secs <= 10);
-      ghBest.textContent = String(Math.floor(game.best)).padStart(4, '0');
+      ghBest.textContent = game.best > 0 ? String(Math.round(game.best)) + ' AP' : '—';
+      if (startPearlsEl) {
+        const unlockedCount = RELIC_POOL.filter(isCardUnlocked).length;
+        const relicCount = Object.keys(progress.relics).reduce((s, k) => s + progress.relics[k], 0);
+        startPearlsEl.innerHTML = '<i class="px-pearl"></i>珍珠 ' + progress.pearls + ' · ' + progress.wins + '胜/' + progress.runs
+          + '局 · 道具 ' + relicCount + ' · 解锁 ' + unlockedCount + '/' + RELIC_POOL.length
+          + ' · 下局 ' + difficultyTitle(difficultyLevel());
+      }
     }
 
     // 计算水母伞盖中心与屏幕碰撞半径（把 3D 世界坐标投影到屏幕像素）
@@ -2183,20 +3488,15 @@
         return;
       }
 
-      // 存活计分：每 0.5 秒 +1，躲得越久分越高
-      game.scoreClock += dt;
-      while (game.scoreClock >= 0.5) {
-        game.scoreClock -= 0.5;
-        game.score += 1;
-      }
-
       // 倒计时：时间到时点数≥达标线 → 胜利；否则点数不足判失败
       game.timeLeft = Math.max(0, game.timeLeft - dt);
       if (game.timeLeft <= 0) {
-        settleGame(game.points >= params.winMinPoints);
+        settleGame(game.points >= params.maxPoints * params.winMinPoints / 100);
         updateGameHud();
         return;
       }
+
+      // 局内不再弹道具卡：三选一只在通关结算界面出现，不打断游戏
 
       // 开局入场延迟：期内不生成/更新/碰撞任何目标，画面只有水母（倒计时与计分照常）
       if (!game.targetsSpawned) {
@@ -2247,8 +3547,8 @@
       const h = asciiCanvas.height;
       const center = jellyScreenCenter(scale);
       const invincible = nowMs < game.invincibleUntil;
-      // 冲刺期：最后 rushSeconds 秒所有元素提速 rushSpeedMul 倍，加大收尾难度
-      const speedMul = game.timeLeft <= params.rushSeconds ? params.rushSpeedMul : 1;
+      // 冲刺期（仅 LV.1）：最后 rushSeconds 秒所有元素提速 rushSpeedMul 倍；LV.2 起 rushSeconds=0 恒不触发
+      const speedMul = (game.timeLeft <= params.rushSeconds ? params.rushSpeedMul : 1) * params.elementSpeed;
 
       // 移动爱心尾迹：移动够快时，偶尔从伞盖下缘飘出 1 颗 ASCII 爱心，缓缓上浮淡出。
       // 刻意保持稀疏——同屏最多 3 颗，避免一长串喧宾夺主。
@@ -2304,19 +3604,20 @@
           }
         }
       }
-      // 大 boss：一局恰好两条 —— 第一条常规出场；第二条仅末尾冲刺期登场且加速。
-      const inRush = game.timeLeft <= params.rushSeconds;
-      if (game.bossSpawned === 0) {
-        // 第一条：按出场延迟登场
+    // 大 boss：按 bossCount 依次登场；LV.1 最后一条留到冲刺期加速登场，LV.2 起无冲刺则按间隔正常登场。
+    // LV.1 默认 2 条；LV.5 起鲨鱼数量 ×3。
+      const rushOn = params.rushSeconds > 0;
+      const inRush = rushOn && game.timeLeft <= params.rushSeconds;
+      const bossTarget = Math.max(0, Math.round(params.bossCount));
+      if (game.bossSpawned < bossTarget && game.bosses.length === 0) {
         game.bossTimer -= dt;
-        if (game.bossTimer <= 0 && game.bosses.length === 0) {
-          game.bosses.push(makeBoss(false));
-          game.bossSpawned = 1;
+        const isLast = game.bossSpawned === bossTarget - 1;
+        // 有冲刺时最后一条留到冲刺期加速登场；LV.2 起无冲刺则按正常间隔登场并取消额外加速，避免鲨鱼少一条
+        if (game.bossTimer <= 0 && (!isLast || inRush || !rushOn)) {
+          game.bosses.push(makeBoss(isLast && rushOn));
+          game.bossSpawned++;
+          if (!isLast) game.bossTimer = Math.max(3, (params.gameDuration * 0.6) / Math.max(1, bossTarget - 1));
         }
-      } else if (game.bossSpawned === 1 && inRush && game.bosses.length === 0) {
-        // 第二条：进入最后 rushSeconds 秒且场上无鲨鱼时，加速登场
-        game.bosses.push(makeBoss(true));
-        game.bossSpawned = 2;
       }
       for (let i = game.bosses.length - 1; i >= 0; i--) {
         const b = game.bosses[i];
@@ -2366,7 +3667,7 @@
         }
       }
 
-      // 回血猫：漂浮移动，碰到 +5 分（不扣命），随后从右侧重新出现
+      // 回血猫：漂浮移动，碰到 +flowerBonus 分（不扣命），随后从右侧重新出现
       for (const fl of game.healFlowers) {
         fl.x -= fl.speed * dt * speedMul;
         fl.y = clampY(fl.baseY + Math.sin(nowMs * 0.001 * fl.bobSpeed + fl.phase) * fl.bobAmp * 0.35, h, fl.drawH);
@@ -2376,11 +3677,10 @@
         const dx = fl.x - center.x;
         const dy = fl.y - center.y;
         if (Math.hypot(dx, dy) < center.r + fr) {
-          game.score += params.flowerBonus;
-          // 回血：AP 同步 +5（不超过满点数），HUD 的 LIFE/爱心随之恢复
+          // 回血：AP 同步 +flowerBonus（不超过满点数），HUD 的 LIFE/爱心随之恢复
           game.points = Math.min(params.maxPoints, game.points + params.flowerBonus);
           game.healFlashUntil = nowMs + 400;
-          spawnHealEffects(fl.x, fl.y);   // 爱心放大 + AP+5 飘字
+          spawnHealEffects(fl.x, fl.y);   // 爱心放大 + AP+ 飘字
           // 吃到后从右侧重新进场
           Object.assign(fl, makeHealFlower());
         }
@@ -2849,11 +4149,99 @@
       }
     }
 
-    gameStartEl.addEventListener('click', startGame);
-    gameOverEl.addEventListener('click', restartGame);
+    // ===== 开局控制方式选择：鼠标 / 手势，本轮生效 =====
+    const modePromptEl = document.getElementById('mode-prompt');
+    function chooseControl(mode) {
+      if (inputMode) return;   // 已选择，忽略重复点击
+      inputMode = mode;
+      modePromptEl.classList.add('hidden');
+      if (mode === 'mouse') {
+        mouseActive = true;
+        controls.enableRotate = false;   // 左键改作举盾，禁用拖拽旋转视角
+        controls.enableZoom = false;     // 鼠标滚轮也不改视角，专注躲避
+        stopCameraStream();              // 真正关闭摄像头：停流 + 黑屏 + 隐藏预览框
+        statusDot.classList.remove('active');
+        statusDot.classList.add('manual');
+        statusText.textContent = 'MOUSE MODE / 鼠标操控 — 移动躲避，按住左键举盾';
+        if (metricsText) metricsText.textContent = 'POS 位置: -- · 移动鼠标躲避 · 按住左键举盾';
+      } else {
+        controls.enableRotate = true;    // 手势模式保留拖拽旋转视角
+        controls.enableZoom = true;
+        camBoxEl.classList.remove('ui-hidden');
+        // 摄像头已就绪则不重复请求（NEW RUN 重新选手势时）
+        if (handLandmarker && videoEl.srcObject) {
+          statusDot.classList.remove('manual');
+          statusDot.classList.add('active');
+          statusText.textContent = 'CAM READY / 摄像头已就绪 — 移动手躲避小鱼';
+        } else {
+          statusText.textContent = 'INITIALIZING CAMERA... / 正在初始化摄像头...';
+          initHandTracking();
+        }
+      }
+      if (startSubEl) startSubEl.textContent = mode === 'mouse'
+        ? '字符水母 · 鼠标控制 / MOUSE CONTROL'
+        : '字符水母 · 手势控制 / HAND CONTROL';
+      if (ruleMoveEl) ruleMoveEl.textContent = mode === 'mouse'
+        ? '移动鼠标 → 带动水母上下游动躲避'
+        : '移动手掌 → 带动水母上下游动躲避';
+      if (startHintEl) startHintEl.textContent = mode === 'mouse'
+        ? '点击画面 或 按空格 / CLICK OR PRESS SPACE TO START'
+        : '点击画面 或 张合手掌 / CLICK OR PINCH TO START';
+      if (liHintEl) liHintEl.textContent = mode === 'mouse'
+        ? '点击按钮 · 按空格/回车 均可关闭并开始'
+        : '点击按钮 · 按空格/回车 · 张合手掌 均可关闭并开始';
+      if (upHintEl) upHintEl.textContent = mode === 'mouse'
+        ? '点击卡片选择道具 / CLICK A CARD'
+        : '移动手掌选择 · 捏合手掌确认 / MOVE & PINCH';
+      // 统一由 updateGameHud 刷新防御文案（含固定减伤层数），避免开局后被覆盖回手势版
+      updateGameHud();
+    }
+    document.getElementById('mp-mouse').addEventListener('click', (e) => { e.stopPropagation(); chooseControl('mouse'); });
+    document.getElementById('mp-hand').addEventListener('click', (e) => { e.stopPropagation(); chooseControl('hand'); });
+
+    gameStartEl.addEventListener('click', () => { if (inputMode) startGame(); });
+    gameOverEl.addEventListener('click', () => advanceAfterResult(performance.now()));
+    document.getElementById('li-start').addEventListener('click', (e) => { e.stopPropagation(); closeLevelIntro(performance.now()); });
+    finaleEl.addEventListener('click', () => endFinale());   // 点击过场任意处 = 跳过
+    qpStayEl.addEventListener('click', (e) => { e.stopPropagation(); stayForReward(); });
+    qpQuitEl.addEventListener('click', (e) => { e.stopPropagation(); quitToStart(); });
     window.addEventListener('keydown', (e) => {
+      // 通关过场：任意按键跳过，且屏蔽其它操作
+      if (game.finaleActive) { endFinale(); return; }
+      // 关卡难度说明：空格/回车关闭并开始本关；此时屏蔽其它操作
+      if (game.levelIntroOpen) {
+        if (e.code === 'Space' || e.code === 'Enter') closeLevelIntro(performance.now());
+        return;
+      }
+      // 挂机退出询问：Esc / 1 = 继续选卡，2 = 退出游戏；此时屏蔽其它所有操作
+      if (game.quitPromptOpen) {
+        if (e.code === 'Escape' || e.code === 'Digit1' || e.code === 'Numpad1') stayForReward();
+        else if (e.code === 'Digit2' || e.code === 'Numpad2') quitToStart();
+        return;
+      }
+      // 通关奖励面板：数字键 1/2/3 直接选道具确认，左右键切换选中
+      if (game.rewardOpen) {
+        const n = game.rewardCards.length;
+        if (/^Digit[1-9]$/.test(e.code)) {
+          const idx = Number(e.code.slice(5)) - 1;
+          if (idx >= 0 && idx < n) { game.rewardPick = idx; confirmReward(performance.now()); }
+        } else if (e.code === 'ArrowLeft') {
+          game.rewardPick = (game.rewardPick - 1 + n) % n; drawRewardCards();
+        } else if (e.code === 'ArrowRight') {
+          game.rewardPick = (game.rewardPick + 1) % n; drawRewardCards();
+        } else if (e.code === 'Enter' || e.code === 'Space') {
+          confirmReward(performance.now());
+        }
+        return;
+      }
+      // 未选控制方式前，空格/回车不开局；弹窗按钮支持键盘 1=鼠标 2=手势
+      if (!inputMode) {
+        if (e.code === 'Digit1' || e.code === 'Numpad1') chooseControl('mouse');
+        else if (e.code === 'Digit2' || e.code === 'Numpad2') chooseControl('hand');
+        return;
+      }
       if (!game.started && (e.code === 'Space' || e.code === 'Enter')) startGame();
-      else if (game.started && game.over && (e.code === 'Space' || e.code === 'Enter')) restartGame();
+      else if (game.started && game.over && (e.code === 'Space' || e.code === 'Enter')) advanceAfterResult(performance.now());
     });
     game.winStart = performance.now();   // 开始框像素水母动画起点
     // 目标不在初始化生成：点击开始后由 beginSpawnDelay + updateGame 延迟入场
@@ -2902,6 +4290,16 @@
     // 归一化手势几何：把像素坐标下的一段距离除以掌长，远近镜头都适用
     function lmDist(lm, a, b, vw, vh) {
       return Math.hypot((lm[a].x - lm[b].x) * vw, (lm[a].y - lm[b].y) * vh);
+    }
+    // 跟随参考点：以食指指尖(8)为主。之前用「腕(0)+中指根(9)中点」，
+    // 手指伸到画面边缘时中点几乎不动，水母只能走到屏幕中间一段。
+    // 混 12% 手腕是为了捏合时位置不至于瞬间跳到拇指上。
+    function handFollowPoint(lm) {
+      const w = 0.12;
+      return {
+        x: lm[0].x * w + lm[8].x * (1 - w),
+        y: lm[0].y * w + lm[8].y * (1 - w)
+      };
     }
     // 伸出判定：只看中指/无名指/小指(12/16/20)指尖到腕(0)的距离 ÷ 掌长。
     // 关键：绝不能把食指(8)算进来——捏合时食指本来就是弯着贴拇指的，
@@ -2986,8 +4384,10 @@
     }
     function defenseAdjustedDamage(base) {
       if (!game.defending) return base;
+      if (params.defenseInvincible) return 0;   // 金刚水母：举盾期间完全免伤
       const keep = Math.max(0, 1 - params.defenseReduction);
-      return Math.max(1, Math.round(base * keep));
+      // 先按比例减伤，再减去固定点数；最低仍扣 1 AP，避免完全免伤（免伤由金刚水母负责）
+      return Math.max(1, Math.round(base * keep) - params.flatDefenseReduction);
     }
     function defensePercent() { return Math.round(params.defenseReduction * 100); }
 
@@ -3061,8 +4461,9 @@
       } else if (gPassedNeutral && pose !== gArmedPose) {
         // 完成一次完整「开合」：稳定 A → 中性 → 稳定反向 B
         armGestureCooldown(nowMs);
-        if (!game.started) startGame();           // 开始框 → 开始
-        else if (game.over) restartGame();        // 结算框 → 重新开始
+        if (game.levelIntroOpen) closeLevelIntro(nowMs);   // 关卡说明 → 关闭并开始本关
+        else if (!game.started) startGame();               // 开始框 → 开始
+        else if (game.over) advanceAfterResult(nowMs);     // 结算框 → 先看结果再选道具/重开
       }
     }
 
@@ -3071,6 +4472,7 @@
     let lastCellSize = params.charCellSize;
 
     function updateHands(nowMs) {
+      if (inputMode === 'mouse') return;   // 鼠标模式：不跑手势检测
       if (!handLandmarker || videoEl.readyState < 2) return;
 
       if (videoEl.currentTime !== lastVideoTime) {
@@ -3082,36 +4484,47 @@
         }
 
         if (result.landmarks && result.landmarks.length > 0) {
-          const hands = result.landmarks.map((lm) => {
-            const palmX = (lm[0].x + lm[9].x) * 0.5;
-            const palmY = (lm[0].y + lm[9].y) * 0.5;
-            const mirrorX = 1 - palmX;
-            // 归一化到 [-1, 1]：镜像后 mirrorX=0 为最左，1 为最右；y=0 为最上，1 为最下
-            // 系数 2.8 让手小幅移动就能覆盖更大范围（方向：手左→水母左，手上→水母上）
-            const normX = Math.max(-1, Math.min(1, (mirrorX - 0.5) * 2.8));
-            const normY = Math.max(-1, Math.min(1, (0.5 - palmY) * 2.8));
-            return { lm, normX, normY };
-          });
+          const hands = result.landmarks.map((lm) => ({ lm, raw: handFollowPoint(lm) }));
 
-          // 不分左右：若同时出现多只手，选面积最大（离镜头最近）的一只作为主控手
+          // 主控手选择：优先延续上一次跟随位置，避免两只手都在画面里时目标跳来跳去
           let ctrl = hands[0];
-          let bestPalm = -1;
+          let bestScore = -Infinity;
           for (const h of hands) {
             const area = Math.abs(h.lm[9].x - h.lm[0].x) * Math.abs(h.lm[5].y - h.lm[17].y);
-            if (area > bestPalm) { bestPalm = area; ctrl = h; }
+            let score = area;
+            if (lastFollowRaw) {
+              const d = Math.hypot(h.raw.x - lastFollowRaw.x, h.raw.y - lastFollowRaw.y);
+              score = area - d * 8;   // 位置连续性优先于面积
+            }
+            if (score > bestScore) { bestScore = score; ctrl = h; }
           }
+
+          // 捏合防御时冻结跟随点：食指指尖会贴向拇指，不冻结会让水母突然跳一下
+          const pinch = handPinchRatio(ctrl.lm);
+          const pinching = pinch !== null && pinch < params.defenseCloseRatio;
+          if (!pinching || !lastFollowRaw) lastFollowRaw = ctrl.raw;
+          const raw = pinching ? lastFollowRaw : ctrl.raw;
+          const mirrorX = 1 - raw.x;
+          // 镜像后 x：左→0 右→1；y：上→0 下→1。指尖到画面边缘即可映射到 ±1。
+          const normX = Math.max(-1, Math.min(1, (mirrorX - 0.5) * 2.8));
+          const normY = Math.max(-1, Math.min(1, (0.5 - raw.y) * 2.8));
 
           leftDetected = true;
           lastLeftTime = nowMs;
-          targetFollowX = ctrl.normX;       // 手只控制位置，不再控制大小
-          targetFollowY = ctrl.normY;
-          lastFollowX = ctrl.normX;         // 记住最后位置，漏检时停在此处不回弹
-          lastFollowY = ctrl.normY;
+          targetFollowX = normX;       // 手只控制位置，不再控制大小
+          targetFollowY = normY;
+          lastFollowX = normX;         // 记住最后位置，漏检时停在此处不回弹
+          lastFollowY = normY;
 
-          // 开始框 / 结算框期间：一次开合手势即可开始或重新开始
-          checkGestureAction(ctrl.lm, nowMs);
-          // 游戏进行中：捏合保持 = 举盾减伤
-          updateDefenseGesture(ctrl.lm, nowMs);
+          // 通关奖励面板打开：手左右选卡 + 捏合确认，屏蔽结算框的「重开」手势
+          if (game.rewardOpen) {
+            updateRewardGesture(ctrl.lm, nowMs);
+          } else {
+            // 开始框 / 结算框期间：一次开合手势即可开始或重新开始
+            checkGestureAction(ctrl.lm, nowMs);
+            // 游戏进行中：捏合保持 = 举盾减伤
+            updateDefenseGesture(ctrl.lm, nowMs);
+          }
 
           // 所有检测到的手都画骨架（统一白色），不区分左右
           for (const h of hands) {
@@ -3119,6 +4532,7 @@
           }
         } else {
           resetGesture();              // 手离开画面，开合检测从头计数
+          lastFollowRaw = null;        // 重新入镜时不沿用旧的指尖参考点
           if (game.defending) resetDefense();
         }
 
@@ -3139,6 +4553,18 @@
       const dt = Math.min(0.05, Math.max(0, elapsed - lastElapsed));
       lastElapsed = elapsed;
       updateHands(nowMs);
+      // 鼠标模式的举盾超时：手势模式由 updateDefenseGesture 处理，这里只补鼠标
+      if (inputMode === 'mouse' && game.defending && nowMs >= game.defenseUntil) {
+        setDefending(false, nowMs);
+        mouseDefenseArmed = false;   // 必须松开左键重新武装，不能一直按着连盾
+      }
+      checkRewardIdle(nowMs);   // 选卡挂机超过阈值 → 询问是否退出
+      // 过场演出：ROUND 字幕到时收起 + 通关像素动画逐帧绘制
+      if (game.roundBannerUntil && nowMs >= game.roundBannerUntil) hideRoundBanner();
+      if (game.finaleActive) {
+        if (nowMs - game.finaleStart >= params.finaleMs) endFinale();
+        else drawFinale(nowMs);
+      }
 
       // 固定小尺寸水母：完整显示；开合不再控制大小
       const jellyScale = params.jellyScale;
@@ -3146,8 +4572,9 @@
       // 手的位置 -> 漂浮跟随；但开场动画期间完全不采用手势位置
       // 未检测到手时，以「最后停留位置」为中心轻轻飘，而不是弹回画面中心
       const introActiveNow = introIsActive();
-      const introIdleX = Math.sin(elapsed * 0.45) * 0.12;
-      const introIdleY = Math.cos(elapsed * 0.65) * 0.10;
+      // 手离开后的漂浮幅度压小：之前 ±0.12/±0.10 会被看成「乱飘」
+      const introIdleX = Math.sin(elapsed * 0.45) * 0.035;
+      const introIdleY = Math.cos(elapsed * 0.65) * 0.03;
       const idleFollowX = lastFollowX + introIdleX;
       const idleFollowY = lastFollowY + introIdleY;
       const controlled = nowMs < game.controlUntil;
@@ -3162,30 +4589,50 @@
         smoothFollowX = game.frozenFollowX;
         smoothFollowY = game.frozenFollowY;
       } else {
-        smoothFollowX += (goalFX - smoothFollowX) * params.smoothness;
-        smoothFollowY += (goalFY - smoothFollowY) * params.smoothness;
+        // 按真实帧间隔换算平滑系数：掉帧时不会突然变慢。
+        // 目标离得越远追得越快，避免快速移动时水母落在后面乱飘。
+        const gap = Math.hypot(goalFX - smoothFollowX, goalFY - smoothFollowY);
+        const catchUp = 1 + Math.min(1.6, gap * 1.8);
+        const alpha = 1 - Math.pow(1 - params.smoothness, Math.max(0.2, dt * 60 * catchUp));
+        smoothFollowX += (goalFX - smoothFollowX) * alpha;
+        smoothFollowY += (goalFY - smoothFollowY) * alpha;
       }
 
-      velX = controlled ? 0 : smoothFollowX - prevFollowX;
-      velY = controlled ? 0 : smoothFollowY - prevFollowY;
+      // 侧倾速度按 60fps 归一，避免高刷屏上倾斜角度被放大
+      const frameScale = Math.min(3, (1 / 60) / Math.max(dt, 1 / 240));
+      velX = controlled ? 0 : (smoothFollowX - prevFollowX) * frameScale;
+      velY = controlled ? 0 : (smoothFollowY - prevFollowY) * frameScale;
       prevFollowX = smoothFollowX;
       prevFollowY = smoothFollowY;
 
       const posStr = introActiveNow
         ? 'INTRO 开场动画'
         : (leftDetected ? `(${smoothFollowX.toFixed(2)}, ${smoothFollowY.toFixed(2)})` : 'AUTO 自然游弋');
+      const modeLabel = inputMode === 'mouse' ? '鼠标操控' : '手势操控';
       metricsText.textContent = introActiveNow
-        ? '开场动画中 / 手势操控即将开启'
+        ? `开场动画中 / ${modeLabel}即将开启`
         : `POS 位置: ${posStr} · 躲开小鱼 DON'T GET HIT`;
 
-      if (introActiveNow) {
+      if (game.rewardOpen) {
         statusDot.classList.remove('active');
         statusDot.classList.add('manual');
-        statusText.textContent = 'INTRO / 开场展示 — 手势操控即将开启';
+        statusText.textContent = inputMode === 'mouse'
+          ? 'CLEAR BONUS / 点击卡片选道具'
+          : 'CLEAR BONUS / 左右选道具，捏合确认';
+      } else if (introActiveNow) {
+        statusDot.classList.remove('active');
+        statusDot.classList.add('manual');
+        statusText.textContent = `INTRO / 开场展示 — ${modeLabel}即将开启`;
       } else if (controlled) {
         statusDot.classList.remove('active');
         statusDot.classList.add('manual');
         statusText.textContent = `CONTROLLED ${((game.controlUntil - nowMs) / 1000).toFixed(1)}s / 被章鱼控制中`;
+      } else if (inputMode === 'mouse') {
+        statusDot.classList.remove('manual');
+        statusDot.classList.add('active');
+        statusText.textContent = game.defending
+          ? 'MOUSE SHIELD / 举盾中 — 松开左键可再次举盾'
+          : 'MOUSE MODE / 鼠标操控 — 移动躲避，按住左键举盾';
       } else if (leftDetected) {
         statusDot.classList.remove('manual');
         statusDot.classList.add('active');
@@ -3209,8 +4656,10 @@
       } else {
         // —— 正常跟随的目标姿态 ——
         const normalScale = jellyScale;
-        const selfBobY = controlled ? 0 : Math.sin(elapsed * 1.4) * params.bobAmount;
-        const selfBobX = controlled ? 0 : Math.cos(elapsed * 0.9) * 0.06;
+        // 手已经接管位置时把自漂浮压到 25%，水母才会「停在你放的位置」而不是一直晃
+        const bobScale = controlled ? 0 : (handActive ? 0.25 : 1);
+        const selfBobY = Math.sin(elapsed * 1.4) * params.bobAmount * bobScale;
+        const selfBobX = Math.cos(elapsed * 0.9) * 0.06 * bobScale;
         const full = jellyFullRange(jellyScale);
         // 手位置映射到完整画面：smoothFollowX/Y=±1 时水母伞盖中心贴到画面边缘（留 jellyEdgePad）
         const normalX = smoothFollowX * full.spanX + selfBobX;
@@ -3386,7 +4835,7 @@
     const uiCards = {
       info: document.querySelector('.panel'),
       cam: document.getElementById('cam-box'),
-      score: document.getElementById('game-hud')
+      hud: document.getElementById('game-hud')
     };
     const uiDock = document.getElementById('ui-dock');
     const hiddenCards = new Set();
