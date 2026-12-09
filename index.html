@@ -1216,7 +1216,7 @@
       fishCount: 4,            // 同屏小鱼数量（默认 4 条）
       fishSpeed: 1.5,          // 小鱼速度倍率（默认 1.5，初始速度再提高一点）
       fishSize: 1.6,           // 小鱼大小倍率（调大，看得更清楚）
-      flowerCount: 10,         // 单局回血猫总数（默认 10 只）：在 60 秒内按时间轴均匀投放，吃掉不补位
+      flowerCount: 10,         // 单局回血猫总数（默认 10 只）：在 catDeadline 秒内等间隔投放，吃掉不补位
       flowerBonus: 4,          // 碰到回血猫加的点数（AP+4，LV.1 基线）
       fullHpCatPearl: 1,       // 满血吃猫奖励珍珠：AP 已满（≥当前上限）时吃到小猫改发珍珠，0=关闭
       keepUnlockCount: 1,     // GAME OVER 时随机保留几张「已解锁卡」到下一轮（0 = 不保留）
@@ -1254,8 +1254,8 @@
       rushSeconds: 15,         // 冲刺时长：仅 LV.1 最后 15 秒；难度表从 LV.2 起置 0 关闭冲刺
       rushSpeedMul: 2,         // 冲刺期速度倍率（LV.1 最后 15 秒 ×2 = 速度提高 1 倍）
       gameDuration: 60,        // 单局时长（秒）：撑到时间到即胜利
-      catDeadline: 55,         // 回血猫走完画面的截止时间（秒）：全部猫必须在此之前横穿离场，
-                               // 投放时间轴按「最慢那只的横穿耗时」反推最晚入场时间，保证面板显示几只就真能吃到几只
+      catDeadline: 55,         // 回血猫最后入场时间（秒）：全部猫在「入场延迟结束 ~ 此刻」之间等间隔入场，
+                               // 整局持续有回血猫，而不是开局集中一波后再也没有
       winMinPoints: 65,        // 胜利最低 AP（绝对值）：满血100时 AP≥65 获胜；生命彩蛋抬高上限后仍按 65 分判定
       rankSPoints: 95,         // S 级门槛（绝对值）：剩余 AP ≥95 分
       rankAPoints: 80,         // A 级门槛（绝对值）：≥80 分；达标线以上但不足 A 为 B
@@ -2520,12 +2520,13 @@
       };
     }
 
-    // ===== 回血猫：每关固定总数，按时间轴均匀投放 =====
-    // 设计（用户口径）：一关的猫咪总数固定（默认 10 只），均匀分布在 60 秒的游戏时长内陆续出现。
+    // ===== 回血猫：每关固定总数，按时间轴等间隔投放 =====
+    // 设计（用户口径）：一关的猫咪总数固定（默认 10 只），在 catDeadline（默认 55 秒）内等间隔陆续出现。
     //   → 猫被吃掉后不再原地回收补位；游出左边界离场后也不再补位。
     //   → 单局满血吃猫珍珠有硬上限（≤ 总数），杜绝「无限刷珍珠」。
-    //   → 用户口径（2026-12-08）：全部猫必须在 55 秒内走完画面，即最后一只也要在 55s 前离场，
-    //     不能出现「面板显示 10 只、实际最后几只还在半路就到点结束」。
+    //   → 用户口径（2026-12-09）：入场时间在「入场延迟结束 ~ catDeadline」内均匀分布，整局持续有猫。
+    //     不能按「全部在 55 秒前离场」反推入场时间：猫横穿画面本身要 25~55 秒（1280~1920 宽实测），
+    //     反推会把投放窗口压到几秒，变成开局一波猫、之后整局再无回血猫。
     // 实现：这里只排一张「投放计划」（时间 + 出生参数），实际生成在 updateGame 里按时间推进，
     //   保证投放节奏与游戏时钟一致（入场延迟期间不生成）。
     function resetHealFlowers() {
@@ -2534,31 +2535,14 @@
       game.catSpawnPlan = [];
       const n = Math.max(0, Math.round(params.flowerCount));
       if (!n) return;
-      // 猫从 x = 画布宽 + drawW 走到 x < -drawW 才算离场 → 需横跨 (画布宽 + 2×drawW)。
-      // 实际速度 = plan.speed × elementSpeed（冲刺期再乘 rushSpeedMul，此处按非冲刺期算，偏保守）。
-      // 先把本关 n 只猫全部生成出来（同一批对象既用于算横穿耗时，也用于入场），
-      // 避免「探针猫」与实际入场猫参数不一致导致估算失真。
-      const w = asciiCanvas.width;
-      const speedScale = Math.max(0.01, params.elementSpeed);
-      const cats = [];
-      let maxCross = 0;
+      // 投放窗口 = [入场延迟结束, 最后入场时间]，n 只猫等间隔入场（间隔 = 窗口长度 / n）。
+      // 第 i 只在 spawnDelay + spawnWindow * (i + 0.5) / n 秒入场：首尾各留半个间隔，
+      // 第一只不紧贴入场延迟结束，最后一只不晚于 catDeadline。
+      const spawnWindow = Math.max(1, params.catDeadline - params.spawnDelay);
       for (let i = 0; i < n; i++) {
         const f = makeHealFlower();
-        const cross = (w + 2 * f.drawW) / (f.speed * speedScale);
-        if (cross > maxCross) maxCross = cross;
-        cats.push(f);
-      }
-      // 最晚入场时间 = 走完截止时间 - 最慢横穿耗时；同时不早于入场延迟结束。
-      const latestSpawn = Math.max(params.spawnDelay, params.catDeadline - maxCross);
-      // 有效投放窗口：从入场延迟结束到「最晚入场时间」，在窗口内均匀分布。
-      const window = Math.max(1, latestSpawn - params.spawnDelay);
-      // 均匀分布：第 i 只在 spawnDelay + window * (i + 0.5) / n 秒时入场
-      // 用 (i + 0.5) 而非 i，避免第一只紧贴延迟结束、最后一只落在窗口之外
-      for (let i = 0; i < n; i++) {
-        const t = params.spawnDelay + window * (i + 0.5) / n;
-        const f = cats[i];
         game.catSpawnPlan.push({
-          t,
+          t: params.spawnDelay + spawnWindow * (i + 0.5) / n,
           speed: f.speed,
           baseY: f.baseY,
           bobAmp: f.bobAmp,
