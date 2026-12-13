@@ -8,7 +8,7 @@
 
 **https://darksideamber-arch.github.io/Neon-Jelly/**
 
-本地发布包中的 `card-gallery.html` 可一次检查 12 张卡牌的全部 49 个状态。游戏使用的卡牌文件位于 `assets/cards/`，`manifest.json` 记录源码卡牌 ID、价格、叠层上限与素材目录的对应关系。
+本地发布包中的 `card-gallery.html` 可一次检查 12 张卡牌的全部 49 个状态。游戏使用的卡牌文件位于 `assets/cards/`，统一优化为 360×480 无损 WebP；`manifest.json` 记录源码卡牌 ID、价格、叠层上限与素材目录的对应关系。
 
 用电脑浏览器打开后，先选择**鼠标控制**或**WASD 键盘控制**。两种模式都用鼠标左键举盾、右键触发金刚模式；全程不采集摄像头画面，不需要摄像头权限（手机体验不佳）。
 
@@ -111,6 +111,6 @@
 
 ## 技术说明
 
-基于 Three.js 的 ASCII 字符渲染。页面结构、样式和游戏逻辑已拆分为 `index.html`、`styles.css`、`game.js`。Three.js、lil-gui 与字体均随发布包本地提供，**不访问任何外部 CDN**；摄像头及 MediaPipe 手势识别依赖已移除。部署到 GitHub Pages 或任意静态服务器即可运行；本地打开请起一个 HTTP 服务（例如 `python3 -m http.server 8000`），不要直接双击 HTML——浏览器对 `file://` 下的 ES module 有跨域限制。
+基于 Three.js 的 ASCII 字符渲染。页面结构、样式、集中配置和游戏逻辑已拆分为 `index.html`、`styles.css`、`game-config.js`、`game.js`。Three.js、lil-gui 与字体均随发布包本地提供，**不访问任何外部 CDN**；摄像头及 MediaPipe 手势识别依赖已移除。部署到 GitHub Pages 或任意静态服务器即可运行；本地打开请起一个 HTTP 服务（例如 `python3 -m http.server 8000`），不要直接双击 HTML——浏览器对 `file://` 下的 ES module 有跨域限制。
 
 构建时间：2026-12-01
