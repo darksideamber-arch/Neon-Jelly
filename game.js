@@ -3984,9 +3984,9 @@ function chooseControl(mode) {
   metricsText.textContent = keyboard
     ? 'POS 位置: -- · WASD 上下左右 · 左键举盾'
     : 'POS 位置: -- · 移动鼠标躲避 · 左键举盾';
+  if (startHintEl) startHintEl.textContent = '点击画面 或 按空格 / CLICK OR PRESS SPACE TO START';
   updateGameHud();
-  // 选择操控方式就是本轮的开始确认，不再要求玩家二次点击底层开始页。
-  startGame();
+  // 选择操控方式后只进入 START GAME 开启页；由玩家再次点击确认后才进入第一关。
 }
 
 gameStartEl.addEventListener('click', () => { if (inputMode) startGame(); });
