@@ -3988,6 +3988,13 @@ function chooseControl(mode) {
   // 选择操控方式就是本轮的开始确认，不再要求玩家二次点击底层开始页。
   startGame();
 }
+
+// 交给 index.html 的独立按钮通道调用；同时消费模块就绪前已经点下的选择。
+window.__neonApplyControl = chooseControl;
+if (window.__neonPendingControl) {
+  chooseControl(window.__neonPendingControl);
+}
+
 function bindControlChoice(id, mode) {
   const button = document.getElementById(id);
   const choose = (e) => {

@@ -6,6 +6,26 @@
   <title>NEON JELLY / 字符水母</title>
   <link rel="stylesheet" href="./styles.css?v=20261213-2341">
 
+  <script>
+    // 控制方式选择的 HTML 级保险通道：不依赖 game.js 是否已经完成事件绑定。
+    // 如果玩家点击时游戏模块还在加载，先记住选择，模块就绪后立即消费。
+    window.__neonPendingControl = null;
+    window.neonPickControl = function (event, mode) {
+      if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      window.__neonPendingControl = mode;
+      if (typeof window.__neonApplyControl === 'function') {
+        window.__neonApplyControl(mode);
+      } else {
+        var prompt = document.getElementById('mode-prompt');
+        if (prompt) prompt.setAttribute('data-pending-mode', mode);
+      }
+      return false;
+    };
+  </script>
+
   <script type="importmap">
     {
       "imports": {
@@ -118,11 +138,11 @@
       <div class="mp-title">CHOOSE CONTROL</div>
       <div class="mp-msg">选择本轮的移动方式<br>举盾与金刚模式始终使用鼠标左右键</div>
       <div class="mp-btns">
-        <button type="button" class="mp-btn mp-mouse" id="mp-mouse">
+        <button type="button" class="mp-btn mp-mouse" id="mp-mouse" onpointerdown="return neonPickControl(event,'mouse')" onclick="return neonPickControl(event,'mouse')">
           <span class="mp-demo mouse-demo" aria-hidden="true"><svg class="demo-jelly" viewBox="0 0 24 24"><path class="pixel-jelly-body" fill="#ff40a0" d="M8 3h8v2h3v2h2v7H3V7h2V5h3zM3 14h4v3H5v4H3zm7 0h4v7h-2v-4h-2zm7 0h4v7h-2v-4h-2z"/><path class="pixel-jelly-face" fill="#2a2a33" d="M7 9h2v2H7zm8 0h2v2h-2z"/></svg><i class="demo-pointer">➤</i></span>
           鼠标控制 / MOUSE<small>移动鼠标控制水母 · 左键盾 · 右键金刚</small>
         </button>
-        <button type="button" class="mp-btn mp-keyboard" id="mp-keyboard">
+        <button type="button" class="mp-btn mp-keyboard" id="mp-keyboard" onpointerdown="return neonPickControl(event,'keyboard')" onclick="return neonPickControl(event,'keyboard')">
           <span class="mp-demo keys-demo" aria-hidden="true"><i>W</i><b><i>A</i><i>S</i><i>D</i></b><svg class="demo-jelly" viewBox="0 0 24 24"><path class="pixel-jelly-body" fill="#ff40a0" d="M8 3h8v2h3v2h2v7H3V7h2V5h3zM3 14h4v3H5v4H3zm7 0h4v7h-2v-4h-2zm7 0h4v7h-2v-4h-2z"/><path class="pixel-jelly-face" fill="#2a2a33" d="M7 9h2v2H7zm8 0h2v2h-2z"/></svg></span>
           键盘控制 / WASD<small>WASD 上下左右 · 左键盾 · 右键金刚</small>
         </button>
@@ -230,6 +250,6 @@
     <button type="button" class="dock-btn" data-restore="all">ALL</button>
   </div>
 
-  <script type="module" src="./game.js?v=20261213-2358"></script>
+  <script type="module" src="./game.js?v=20261214-0008"></script>
 </body>
 </html>
