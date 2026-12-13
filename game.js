@@ -3981,6 +3981,8 @@ function chooseControl(mode) {
     ? 'POS 位置: -- · WASD 上下左右 · 左键举盾'
     : 'POS 位置: -- · 移动鼠标躲避 · 左键举盾';
   updateGameHud();
+  // 选择操控方式就是本轮的开始确认，不再要求玩家二次点击底层开始页。
+  startGame();
 }
 document.getElementById('mp-mouse').addEventListener('click', (e) => { e.stopPropagation(); chooseControl('mouse'); });
 document.getElementById('mp-keyboard').addEventListener('click', (e) => { e.stopPropagation(); chooseControl('keyboard'); });
