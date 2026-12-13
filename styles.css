@@ -546,7 +546,13 @@ body.dragging { cursor: grabbing; }
 }
 .mp-btn small { display: block; margin-top: 6px; color: var(--px-dim); font-size: 9px; line-height: 1.6; }
 .mp-demo { position: relative; display: block; height: 68px; margin: 0 auto 12px; color: #fff; overflow: hidden; }
-.mp-demo .demo-jelly { position: absolute; font-style: normal; color: var(--px-pink); font-size: 30px; line-height: 1; text-shadow: 0 0 9px rgba(255,64,160,.9); }
+.mp-demo .demo-jelly {
+  position: absolute; width: 38px; height: 38px;
+  overflow: visible; filter: drop-shadow(0 0 5px rgba(255,47,135,.95));
+  shape-rendering: crispEdges;
+}
+.pixel-jelly-body { fill: var(--px-pink); }
+.pixel-jelly-face { fill: #2a2a33; }
 .mouse-demo { width: 150px; border: 1px dashed rgba(255,255,255,.35); }
 .mouse-demo .demo-jelly { left: 58px; top: 20px; animation: demo-jelly-follow 2.4s ease-in-out infinite; }
 .mouse-demo .demo-pointer { position: absolute; left: 25px; top: 35px; font-style: normal; font-size: 18px; transform: rotate(-28deg); animation: demo-pointer-move 2.4s ease-in-out infinite; }
