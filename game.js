@@ -1264,23 +1264,25 @@ function resetHealFlowers() {
   const n = Math.max(0, Math.round(params.flowerCount));
   if (!n) return;
   // 猫从 x = 画布宽 + drawW 走到 x < -drawW 才算离场，需横跨 (画布宽 + 2×drawW)。
-  // 旧实现沿用随机慢速，再用「最慢猫耗时」反推最晚出生时间，结果把 10 只猫压缩到前半场，
-  // 屏幕上会同时堆积多只。现在固定约 9 秒完成一次横穿，并由距离反推每只猫的速度；
-  // 再把出生时刻均匀铺满可用的 60 秒时间轴，保证节奏均匀且末只完整离场。
+  // 猫的最高速度固定为当前关卡「最慢普通小鱼」的 70%：无论鱼速倍率或全场提速如何变化，
+  // 猫都会明显慢于小鱼。再按实际横穿耗时反推最晚出生时间，让 10 只猫均匀投放且最后一只仍能在 60 秒内离场。
   const w = asciiCanvas.width;
   const speedScale = Math.max(0.01, params.elementSpeed);
   const cats = [];
-  const passSeconds = Math.max(7, Math.min(9, params.gameDuration * 0.15));
+  const slowestFishSpeed = 58 * params.fishSpeed;
+  const catSpeedCeiling = slowestFishSpeed * 0.7;
+  let longestPassSeconds = 0;
   for (let i = 0; i < n; i++) {
     const f = makeHealFlower();
     const distance = w + 2 * f.drawW;
-    f.speed = distance / (passSeconds * speedScale);
+    f.speed = catSpeedCeiling * (0.9 + Math.random() * 0.1);
+    longestPassSeconds = Math.max(longestPassSeconds, distance / (f.speed * speedScale));
     cats.push(f);
   }
   // elapsed 从正式倒计时开始计算，开场 spawnDelay 不计入这条时间轴。
-  // 第一只在约 1.5 秒入场；最后一只在 deadline-passSeconds 入场，约第 59.5 秒完整离场。
+  // 第一只在约 1.5 秒入场；最后一只根据当前画布宽度和最慢猫的横穿耗时自动提前投放。
   const firstSpawn = Math.min(1.5, Math.max(0.25, params.gameDuration * 0.04));
-  const latestSpawn = Math.max(firstSpawn, Math.min(params.gameDuration, params.catDeadline) - passSeconds);
+  const latestSpawn = Math.max(firstSpawn, Math.min(params.gameDuration, params.catDeadline) - longestPassSeconds);
   const window = latestSpawn - firstSpawn;
   for (let i = 0; i < n; i++) {
     const t = n === 1 ? firstSpawn : firstSpawn + window * i / (n - 1);
