@@ -3992,23 +3992,14 @@ function chooseControl(mode) {
 // 交给 index.html 的独立按钮通道调用；同时消费模块就绪前已经点下的选择。
 window.__neonApplyControl = chooseControl;
 if (window.__neonPendingControl) {
-  chooseControl(window.__neonPendingControl);
+  const requestedMode = window.__neonPendingControl;
+  // 消费一次性选择参数；之后手动刷新页面仍会回到操控方式选择。
+  const cleanUrl = new URL(window.location.href);
+  cleanUrl.searchParams.delete('control');
+  window.history.replaceState(null, '', cleanUrl);
+  window.__neonPendingControl = null;
+  chooseControl(requestedMode);
 }
-
-function bindControlChoice(id, mode) {
-  const button = document.getElementById(id);
-  const choose = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    chooseControl(mode);
-  };
-  // 鼠标与触屏在按下时立刻进入，避免指针轻微移动导致 click 被浏览器取消。
-  button.addEventListener('pointerdown', choose);
-  // 保留 click，供 Enter / Space 等键盘激活按钮时使用；game.started 会拦住指针产生的重复 click。
-  button.addEventListener('click', choose);
-}
-bindControlChoice('mp-mouse', 'mouse');
-bindControlChoice('mp-keyboard', 'keyboard');
 
 gameStartEl.addEventListener('click', () => { if (inputMode) startGame(); });
 bindStartReset();          // 开始页「清空存档」按钮（珍珠/解锁是持久资产，需要显式入口）
