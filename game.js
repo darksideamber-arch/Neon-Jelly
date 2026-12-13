@@ -3989,18 +3989,6 @@ function chooseControl(mode) {
   startGame();
 }
 
-// 交给 index.html 的独立按钮通道调用；同时消费模块就绪前已经点下的选择。
-window.__neonApplyControl = chooseControl;
-if (window.__neonPendingControl) {
-  const requestedMode = window.__neonPendingControl;
-  // 消费一次性选择参数；之后手动刷新页面仍会回到操控方式选择。
-  const cleanUrl = new URL(window.location.href);
-  cleanUrl.searchParams.delete('control');
-  window.history.replaceState(null, '', cleanUrl);
-  window.__neonPendingControl = null;
-  chooseControl(requestedMode);
-}
-
 gameStartEl.addEventListener('click', () => { if (inputMode) startGame(); });
 bindStartReset();          // 开始页「清空存档」按钮（珍珠/解锁是持久资产，需要显式入口）
 gameOverEl.addEventListener('click', () => advanceAfterResult(performance.now()));
@@ -4546,5 +4534,18 @@ uiDock.addEventListener('click', (event) => {
   refreshUiDock();
   event.stopPropagation();
 });
+
+// 必须放在所有 let / const 状态（特别是 defenseShieldSince）初始化之后。
+// 早于此处自动开局会触发 TDZ，导致选择弹窗无法正常进入游戏。
+window.__neonApplyControl = chooseControl;
+if (window.__neonPendingControl) {
+  const requestedMode = window.__neonPendingControl;
+  // 消费一次性选择参数；之后手动刷新页面仍会回到操控方式选择。
+  const cleanUrl = new URL(window.location.href);
+  cleanUrl.searchParams.delete('control');
+  window.history.replaceState(null, '', cleanUrl);
+  window.__neonPendingControl = null;
+  chooseControl(requestedMode);
+}
 
 animate();
