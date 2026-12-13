@@ -3961,6 +3961,8 @@ if (metricsText) metricsText.textContent = 'POS 位置: -- · 选择鼠标或 WA
 updateGameHud();
 
 function chooseControl(mode) {
+  // pointerdown 会比 click 先触发；防止同一次操作在 click 兼容回退中重复选择。
+  if (game.started) return;
   if (mode !== 'mouse' && mode !== 'keyboard') return;
   inputMode = mode;
   mouseActive = mode === 'mouse';
@@ -3986,8 +3988,20 @@ function chooseControl(mode) {
   // 选择操控方式就是本轮的开始确认，不再要求玩家二次点击底层开始页。
   startGame();
 }
-document.getElementById('mp-mouse').addEventListener('click', (e) => { e.stopPropagation(); chooseControl('mouse'); });
-document.getElementById('mp-keyboard').addEventListener('click', (e) => { e.stopPropagation(); chooseControl('keyboard'); });
+function bindControlChoice(id, mode) {
+  const button = document.getElementById(id);
+  const choose = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    chooseControl(mode);
+  };
+  // 鼠标与触屏在按下时立刻进入，避免指针轻微移动导致 click 被浏览器取消。
+  button.addEventListener('pointerdown', choose);
+  // 保留 click，供 Enter / Space 等键盘激活按钮时使用；game.started 会拦住指针产生的重复 click。
+  button.addEventListener('click', choose);
+}
+bindControlChoice('mp-mouse', 'mouse');
+bindControlChoice('mp-keyboard', 'keyboard');
 
 gameStartEl.addEventListener('click', () => { if (inputMode) startGame(); });
 bindStartReset();          // 开始页「清空存档」按钮（珍珠/解锁是持久资产，需要显式入口）
