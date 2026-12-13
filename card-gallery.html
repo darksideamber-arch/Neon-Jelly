@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>NEON JELLY 卡牌素材检查</title>
+  <style>
+    :root { color-scheme: dark; font-family: "PingFang SC", system-ui, sans-serif; }
+    body { margin: 0; background: #080316; color: #fff; }
+    header { position: sticky; top: 0; z-index: 2; padding: 18px 24px; background: rgba(8,3,22,.94); border-bottom: 2px solid #ff19ce; }
+    h1 { margin: 0 0 6px; color: #ff40d5; font-size: 22px; }
+    p { margin: 0; color: #9fefff; font-size: 13px; }
+    main { display: grid; gap: 26px; padding: 24px; }
+    section { border: 1px solid #552a76; padding: 16px; background: #100622; }
+    h2 { margin: 0 0 14px; font-size: 17px; }
+    .meta { color: #9fefff; font-size: 12px; margin-left: 8px; }
+    .cards { display: flex; flex-wrap: wrap; gap: 14px; }
+    figure { width: 174px; margin: 0; }
+    img { width: 174px; height: 232px; display: block; object-fit: cover; image-rendering: pixelated; border: 2px solid #ff19ce; }
+    figcaption { padding-top: 7px; text-align: center; color: #ddd; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header><h1>NEON JELLY 卡牌素材检查</h1><p>12 张卡牌，共 49 个初始及叠层状态。游戏卡面使用同一套文件。</p></header>
+  <main id="gallery"></main>
+  <script>
+    fetch('assets/cards/manifest.json').then(r => r.json()).then(data => {
+      const gallery = document.getElementById('gallery');
+      for (const card of data.cards) {
+        const section = document.createElement('section');
+        section.innerHTML = `<h2>${card.name}<span class="meta">${card.id} · 解锁 ${card.need} · MAX ${card.max}</span></h2><div class="cards"></div>`;
+        const row = section.querySelector('.cards');
+        for (let level = 0; level <= card.max; level++) {
+          const figure = document.createElement('figure');
+          figure.innerHTML = `<img loading="lazy" decoding="async" src="assets/cards/${card.art}/${level}.webp" alt="${card.name} ${level} 层"><figcaption>${level === 0 ? '初始状态' : `叠加 ${level} 层`}</figcaption>`;
+          row.appendChild(figure);
+        }
+        gallery.appendChild(section);
+      }
+    });
+  </script>
+</body>
+</html>
