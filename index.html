@@ -29,17 +29,17 @@
       </div>
       <div class="hud-title">
         <span>JELLY.EXE</span>
-        <span class="cn">字符水母 · 鼠标控制</span>
+        <span class="cn" id="control-label">字符水母 · 等待选择操控方式</span>
       </div>
       <div class="status-row">
         <span id="status-dot" class="dot"></span>
-        <span id="status-text">MOUSE MODE / 鼠标操控</span>
+        <span id="status-text">CHOOSE CONTROL / 请选择操控方式</span>
       </div>
       <div class="hint" id="metrics-text">POS 位置: -- · 躲开小鱼 DON'T GET HIT</div>
       <div class="legend">
         <span class="tag"><span class="key">MOVE 移动</span>→ 躲避小鱼 DODGE FISH</span>
       </div>
-      <div class="hint">GOAL 目标：移动鼠标躲避 · 左键举盾 · 右键金刚</div>
+      <div class="hint" id="control-goal">GOAL 目标：选择鼠标或 WASD 移动 · 左键举盾 · 右键金刚</div>
     </div>
 
 
@@ -98,9 +98,9 @@
       </div>
       <div class="game-name">NEON <span>JELLY</span></div>
       <div class="go-title" id="start-title">START GAME</div>
-      <div class="go-sub" id="start-sub">字符水母 · 鼠标控制 / MOUSE CONTROL</div>
+      <div class="go-sub" id="start-sub">字符水母 · 请选择操控方式</div>
       <div class="go-rules">
-        <div id="rule-move">移动鼠标 → 带动水母躲避障碍</div>
+        <div id="rule-move">选择鼠标或 WASD → 带动水母躲避障碍</div>
         <div id="defense-rule">按住鼠标左键 → 举盾减伤</div>
         <div id="rule-win">存活 60 秒且 AP ≥ 65% 上限即获胜</div>
         <div id="diamond-rule">获得金刚水母卡后，按鼠标右键完全免伤</div>
@@ -109,6 +109,19 @@
         <button type="button" class="start-reset" id="start-reset-btn">清空存档 · 从零开始 / RESET SAVE</button>
       </div>
       <div class="go-hint" id="start-hint">点击画面 或 按空格 / CLICK OR PRESS SPACE TO START</div>
+    </div>
+  </div>
+
+  <div id="mode-prompt">
+    <div class="mp-box">
+      <div class="hud-title"><span>INPUT.EXE</span><b class="win-btns" aria-hidden="true"><i>−</i><i>□</i><i>×</i></b></div>
+      <div class="mp-title">CHOOSE CONTROL</div>
+      <div class="mp-msg">选择本轮的移动方式<br>举盾与金刚模式始终使用鼠标左右键</div>
+      <div class="mp-btns">
+        <button type="button" class="mp-btn mp-mouse" id="mp-mouse">鼠标控制 / MOUSE<small>移动鼠标控制水母 · 左键盾 · 右键金刚</small></button>
+        <button type="button" class="mp-btn mp-keyboard" id="mp-keyboard">键盘控制 / WASD<small>WASD 上下左右 · 左键盾 · 右键金刚</small></button>
+      </div>
+      <div class="mp-hint">按数字键 1 选择鼠标 · 2 选择键盘</div>
     </div>
   </div>
 
@@ -207,7 +220,6 @@
   <div id="ui-dock" hidden>
     <span class="dock-label">恢复 UI / RESTORE</span>
     <button type="button" class="dock-btn" data-restore="info">INFO</button>
-    <button type="button" class="dock-btn" data-restore="cam">CAM</button>
     <button type="button" class="dock-btn" data-restore="hud">HUD</button>
     <button type="button" class="dock-btn" data-restore="all">ALL</button>
   </div>

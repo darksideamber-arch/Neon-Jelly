@@ -505,6 +505,55 @@ body.dragging { cursor: grabbing; }
 }
 .pz-quit.armed { background: #ff2f87; border-color: #4a1f4a; color: #fff; }
 
+/* 开局操控方式：只选择移动输入，左右键技能在两种模式下保持一致。 */
+#mode-prompt {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.88);
+  pointer-events: auto;
+}
+#mode-prompt.hidden { display: none; }
+.mp-box {
+  width: min(620px, calc(100vw - 32px));
+  background-color: var(--card-bot);
+  background-image: var(--ascii-texture), linear-gradient(160deg, var(--card-top), var(--card-bot));
+  background-size: 320px 200px, auto;
+  border: 3px solid #fff;
+  padding: 0 36px 26px;
+  text-align: center;
+  box-sizing: border-box;
+}
+.mp-box .hud-title { margin: 0 -36px 18px; padding: 10px 16px; }
+.mp-title { font-family: "Press Start 2P", monospace; font-size: 18px; color: var(--px-pink); letter-spacing: 2px; margin-bottom: 12px; }
+.mp-msg { font-size: 12px; line-height: 1.8; color: var(--px-fg); margin-bottom: 20px; }
+.mp-btns { display: flex; gap: 16px; justify-content: center; }
+.mp-btn {
+  flex: 1;
+  min-width: 0;
+  font-family: "Press Start 2P", "PingFang SC", sans-serif;
+  font-size: 12px;
+  line-height: 1.8;
+  color: #fff;
+  background: #2a2a33;
+  border: 2px solid #fff;
+  padding: 16px 12px;
+  cursor: pointer;
+}
+.mp-btn small { display: block; margin-top: 6px; color: var(--px-dim); font-size: 9px; line-height: 1.6; }
+.mp-btn:hover, .mp-btn:focus-visible { background: #ff2f87; border-color: #fff; outline: none; }
+.mp-btn:active { transform: translateY(2px); }
+.mp-hint { margin-top: 16px; color: var(--px-dim); font-size: 10px; }
+@media (max-width: 620px) {
+  .mp-btns { flex-direction: column; }
+  .mp-box { padding: 0 20px 22px; }
+  .mp-box .hud-title { margin-left: -20px; margin-right: -20px; }
+}
+
 /* 关卡难度说明弹窗：选卡确认后点 NEXT 弹出，阅读后关闭才真正开始下一关 */
 #level-intro {
   position: fixed; inset: 0; z-index: 70;

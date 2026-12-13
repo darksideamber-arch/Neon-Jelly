@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-// 游戏仅使用鼠标控制，不加载摄像头或手势识别模型。
+// 游戏支持鼠标或 WASD 移动；左右键技能在两种模式下保持一致。
 
 // ==================== 1. 可调参数面板 ====================
 const params = {
   smoothness: 0.3,         // 鼠标跟随平滑度（0.3≈120ms 追到 90%）
+  keyboardMoveSpeed: 1.35, // WASD 每秒移动的归一化距离（从中心到边缘约 0.74 秒）
   handLostGrace: 2.5,      // 手静止时偶发漏检的宽限秒数：期内保持位置不回弹
   followRangeX: 1.0,       // 手水平跟随范围：1.0 = 伞帽/身体刚好贴住画面边缘不越界（几何上限）
   followRangeY: 1.0,       // 手垂直跟随范围：1.0 = 伞帽最高/最低端刚好贴住画面上下边不越界
@@ -308,10 +309,12 @@ for (let i = 0; i < MAX_BUBBLES; i++) {
   });
 }
 
-// ==================== 3. 鼠标操控状态 ====================
-let mouseActive = true;       // 鼠标始终接管位置跟随与左键举盾
+// ==================== 3. 鼠标 / WASD 操控状态 ====================
+let inputMode = null;         // 'mouse' | 'keyboard'；每轮开局由玩家选择
+let mouseActive = false;
 let mouseDefenseArmed = true; // 松开左键后才重新武装
 let lastMouseTime = 0;
+const moveKeys = { KeyW: false, KeyA: false, KeyS: false, KeyD: false };
 
 let leftDetected = false;
 
@@ -340,9 +343,12 @@ const diamondRuleEl = document.getElementById('diamond-rule');
 const ruleMoveEl = document.getElementById('rule-move');
 const ruleWinEl = document.getElementById('rule-win');
 const startHintEl = document.getElementById('start-hint');
+const modePromptEl = document.getElementById('mode-prompt');
+const controlLabelEl = document.getElementById('control-label');
+const controlGoalEl = document.getElementById('control-goal');
 // 鼠标移动 = 水母跟随位置（不镜像，屏幕右=水母右）
 function updateMouseFollow(e) {
-  if (!mouseActive || game.paused) return;
+  if (inputMode !== 'mouse' || !mouseActive || game.paused) return;
   const rect = asciiCanvas.getBoundingClientRect();
   if (!rect.width || !rect.height) return;
   const nx = (e.clientX - rect.left) / rect.width;
@@ -357,6 +363,32 @@ function updateMouseFollow(e) {
   lastMouseTime = performance.now();
 }
 window.addEventListener('pointermove', updateMouseFollow, { passive: true });
+
+function resetMoveKeys() {
+  for (const code of Object.keys(moveKeys)) moveKeys[code] = false;
+}
+function updateKeyboardFollow(dt) {
+  if (inputMode !== 'keyboard' || !game.started || game.over || game.paused || introIsActive()
+      || game.rewardOpen || game.quitPromptOpen || game.levelIntroOpen || game.runSummaryOpen) return;
+  const dx = (moveKeys.KeyD ? 1 : 0) - (moveKeys.KeyA ? 1 : 0);
+  const dy = (moveKeys.KeyW ? 1 : 0) - (moveKeys.KeyS ? 1 : 0);
+  if (!dx && !dy) return;
+  const diagonal = dx && dy ? Math.SQRT1_2 : 1;
+  const step = Math.max(0.2, params.keyboardMoveSpeed) * dt * diagonal;
+  targetFollowX = Math.max(-1, Math.min(1, targetFollowX + dx * step));
+  targetFollowY = Math.max(-1, Math.min(1, targetFollowY + dy * step));
+  lastFollowX = targetFollowX;
+  lastFollowY = targetFollowY;
+  leftDetected = true;
+}
+window.addEventListener('keydown', (e) => {
+  if (inputMode !== 'keyboard' || !(e.code in moveKeys)) return;
+  moveKeys[e.code] = true;
+  if (game.started && !game.over) e.preventDefault();
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code in moveKeys) moveKeys[e.code] = false;
+});
 // 金刚模式用鼠标右键触发 → 全局屏蔽浏览器右键菜单，避免菜单弹出抢焦点
 window.addEventListener('contextmenu', (e) => {
   if (gui && gui.domElement && gui.domElement.contains(e.target)) return;  // CONFIG 面板保留原生右键
@@ -376,6 +408,7 @@ function diamondComboWindowMs() { return Math.max(60, Math.round(params.diamondC
 function resetMouseButtons() {
   mouseLeftHeld = false; mouseRightHeld = false;
   mouseLeftDownAt = 0; mouseRightDownAt = 0;
+  resetMoveKeys();
 }
 asciiCanvas.addEventListener('pointerdown', (e) => {
   if (e.button === 0) {
@@ -1770,10 +1803,14 @@ function startFreshRun() {
   runSummaryEl.classList.remove('show');
   gameOverEl.classList.remove('show');
   gameStartEl.classList.remove('hidden');
-  // 回到鼠标版开始页
-  mouseActive = true;
+  // 完整轮次结束后重新选择移动方式
+  inputMode = null;
+  mouseActive = false;
   mouseDefenseArmed = true;
+  resetMoveKeys();
   leftDetected = false;
+  targetFollowX = targetFollowY = lastFollowX = lastFollowY = 0;
+  modePromptEl.classList.remove('hidden');
   resetDefense();
   if (startPearlsEl) startPearlsEl.innerHTML = '<i class="px-pearl"></i>珍珠 ' + progress.pearls + ' · ' + progress.wins + '胜/' + progress.runs;
   updateGameHud();
@@ -2386,6 +2423,7 @@ function openPause(nowMs) {
   pauseModalEl.classList.add('show');
   disarmPauseQuit();   // 每次打开暂停窗都回到未确认态，避免上次残留的待确认状态
   resetDefense();      // 收盾：暂停时若盾还挂着，恢复瞬间等于白送无敌
+  resetMoveKeys();
 }
 function closePause(nowMs) {
   if (!game.paused) return;
@@ -2478,6 +2516,7 @@ function quitFromPause() {
   gameOverEl.classList.remove('show');
   gameStartEl.classList.remove('hidden');
   resetDefense();
+  resetMoveKeys();
   updateGameHud();
 }
 
@@ -2664,12 +2703,16 @@ function finishRunStartDraw() {
     restartGame();
   }
 }
-// NEW RUN 抽卡后回到鼠标版开始页
+// NEW RUN 抽卡后回到开始页，并重新选择移动方式
 function showStartPageAfterDraw() {
   gameStartEl.classList.remove('hidden');
-  mouseActive = true;
+  inputMode = null;
+  mouseActive = false;
   mouseDefenseArmed = true;
+  resetMoveKeys();
   leftDetected = false;
+  targetFollowX = targetFollowY = lastFollowX = lastFollowY = 0;
+  modePromptEl.classList.remove('hidden');
   resetDefense();
   if (startPearlsEl) startPearlsEl.innerHTML = '<i class="px-pearl"></i>珍珠 ' + progress.pearls + ' · ' + progress.wins + '胜/' + progress.runs;
   updateGameHud();
@@ -4012,16 +4055,42 @@ function drawFishLayer(nowMs) {
   }
 }
 
-// ===== 固定鼠标控制 =====
-mouseActive = true;
+// ===== 开局选择移动方式：鼠标 / WASD；左右键技能始终有效 =====
 controls.enableRotate = false;
 controls.enableZoom = false;
 statusDot.classList.add('manual');
-statusText.textContent = 'MOUSE MODE / 鼠标操控 — 移动躲避，按住左键举盾';
-if (metricsText) metricsText.textContent = 'POS 位置: -- · 移动鼠标躲避 · 按住左键举盾';
+statusText.textContent = 'CHOOSE CONTROL / 请选择操控方式';
+if (metricsText) metricsText.textContent = 'POS 位置: -- · 选择鼠标或 WASD 移动';
 updateGameHud();
 
-gameStartEl.addEventListener('click', () => startGame());
+function chooseControl(mode) {
+  if (mode !== 'mouse' && mode !== 'keyboard') return;
+  inputMode = mode;
+  mouseActive = mode === 'mouse';
+  resetMoveKeys();
+  leftDetected = false;
+  targetFollowX = targetFollowY = lastFollowX = lastFollowY = 0;
+  modePromptEl.classList.add('hidden');
+  const keyboard = mode === 'keyboard';
+  const cn = keyboard ? '键盘控制' : '鼠标控制';
+  const en = keyboard ? 'WASD CONTROL' : 'MOUSE CONTROL';
+  const moveText = keyboard ? '使用 WASD 上下左右移动' : '移动鼠标控制水母';
+  if (controlLabelEl) controlLabelEl.textContent = `字符水母 · ${cn}`;
+  if (controlGoalEl) controlGoalEl.textContent = `GOAL 目标：${moveText} · 左键举盾 · 右键金刚`;
+  if (startSubEl) startSubEl.textContent = `字符水母 · ${cn} / ${en}`;
+  if (ruleMoveEl) ruleMoveEl.textContent = `${moveText} → 躲避障碍`;
+  statusText.textContent = keyboard
+    ? 'WASD MODE / 键盘操控 — WASD 移动，左键举盾'
+    : 'MOUSE MODE / 鼠标操控 — 移动躲避，左键举盾';
+  metricsText.textContent = keyboard
+    ? 'POS 位置: -- · WASD 上下左右 · 左键举盾'
+    : 'POS 位置: -- · 移动鼠标躲避 · 左键举盾';
+  updateGameHud();
+}
+document.getElementById('mp-mouse').addEventListener('click', (e) => { e.stopPropagation(); chooseControl('mouse'); });
+document.getElementById('mp-keyboard').addEventListener('click', (e) => { e.stopPropagation(); chooseControl('keyboard'); });
+
+gameStartEl.addEventListener('click', () => { if (inputMode) startGame(); });
 bindStartReset();          // 开始页「清空存档」按钮（珍珠/解锁是持久资产，需要显式入口）
 gameOverEl.addEventListener('click', () => advanceAfterResult(performance.now()));
 document.getElementById('li-start').addEventListener('click', (e) => { e.stopPropagation(); closeLevelIntro(performance.now()); });
@@ -4033,6 +4102,11 @@ rrBtnEl.addEventListener('click', (e) => { e.stopPropagation(); rerollReward(); 
 if (ubBtnEl) ubBtnEl.addEventListener('click', (e) => { e.stopPropagation(); toggleRewardPage(); });
 if (skBtnEl) skBtnEl.addEventListener('click', (e) => { e.stopPropagation(); skipReward(performance.now()); });
 window.addEventListener('keydown', (e) => {
+  if (!inputMode) {
+    if (e.code === 'Digit1' || e.code === 'Numpad1') chooseControl('mouse');
+    else if (e.code === 'Digit2' || e.code === 'Numpad2') chooseControl('keyboard');
+    return;
+  }
   // 游戏中暂停：空格/回车/Y 继续，其它按键屏蔽（防止暂停期间误操作）
   if (game.paused) {
     if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyY') {
@@ -4234,6 +4308,7 @@ function animate() {
   const elapsed = clock.getElapsedTime();
   const dt = Math.min(0.05, Math.max(0, elapsed - lastElapsed));
   lastElapsed = elapsed;
+  updateKeyboardFollow(dt);
   // 鼠标举盾到时自动解除
   if (game.defending && nowMs >= game.defenseUntil) {
     setDefending(false, nowMs);
@@ -4289,7 +4364,7 @@ function animate() {
     ? 'INTRO 开场动画'
     : (leftDetected ? `(${smoothFollowX.toFixed(2)}, ${smoothFollowY.toFixed(2)})` : 'AUTO 自然游弋');
   metricsText.textContent = introActiveNow
-    ? '开场动画中 / 鼠标操控即将开启'
+    ? `开场动画中 / ${inputMode === 'keyboard' ? 'WASD' : '鼠标'}操控即将开启`
     : `POS 位置: ${posStr} · 躲开小鱼 DON'T GET HIT`;
 
   if (game.rewardOpen) {
@@ -4308,8 +4383,10 @@ function animate() {
     statusDot.classList.remove('manual');
     statusDot.classList.add('active');
     statusText.textContent = game.defending
-      ? 'MOUSE SHIELD / 举盾中 — 松开左键可再次举盾'
-      : 'MOUSE MODE / 鼠标操控 — 移动躲避，按住左键举盾';
+      ? 'SHIELD / 举盾中 — 松开左键可再次举盾'
+      : (inputMode === 'keyboard'
+          ? 'WASD MODE / 键盘操控 — WASD 移动，按住左键举盾'
+          : 'MOUSE MODE / 鼠标操控 — 移动躲避，按住左键举盾');
   }
 
   // 1) 水母姿态：开始框显示期间与结算时隐藏 ASCII 水母，改用 2D 像素水母（见 drawResultJellyfish）
