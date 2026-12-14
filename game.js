@@ -3994,6 +3994,18 @@ function chooseControl(mode) {
   // 选择操控方式后只进入 START GAME 开启页；由玩家再次点击确认后才进入第一关。
 }
 
+function bindControlChoice(id, mode) {
+  const button = document.getElementById(id);
+  if (!button) return;
+  button.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    chooseControl(mode);
+  });
+}
+bindControlChoice('mp-mouse', 'mouse');
+bindControlChoice('mp-keyboard', 'keyboard');
+
 gameStartEl.addEventListener('click', () => { if (inputMode) startGame(); });
 bindStartReset();          // 开始页「清空存档」按钮（珍珠/解锁是持久资产，需要显式入口）
 gameOverEl.addEventListener('click', () => advanceAfterResult(performance.now()));
@@ -4539,18 +4551,5 @@ uiDock.addEventListener('click', (event) => {
   refreshUiDock();
   event.stopPropagation();
 });
-
-// 必须放在所有 let / const 状态（特别是 defenseShieldSince）初始化之后。
-// 早于此处自动开局会触发 TDZ，导致选择弹窗无法正常进入游戏。
-window.__neonApplyControl = chooseControl;
-if (window.__neonPendingControl) {
-  const requestedMode = window.__neonPendingControl;
-  // 消费一次性选择参数；之后手动刷新页面仍会回到操控方式选择。
-  const cleanUrl = new URL(window.location.href);
-  cleanUrl.searchParams.delete('control');
-  window.history.replaceState(null, '', cleanUrl);
-  window.__neonPendingControl = null;
-  chooseControl(requestedMode);
-}
 
 animate();
