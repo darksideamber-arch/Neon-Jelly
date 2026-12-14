@@ -505,6 +505,7 @@ const ghPearls = document.getElementById('gh-pearls');
 const ghLife = document.getElementById('gh-life');
 const ghTime = document.getElementById('gh-time');
 const roundHudValue = document.getElementById('round-hud-value');
+const stageHudValue = document.getElementById('stage-hud-value');
 const gameOverEl = document.getElementById('game-over');
 const gameStartEl = document.getElementById('game-start');
 const startTitleEl = document.getElementById('start-title');
@@ -2444,6 +2445,7 @@ function quitFromPause() {
 function openLevelIntro(nowMs) {
   if (game.levelIntroOpen) return;
   game.levelIntroOpen = true;
+  syncRoundHud();
   const lv = Math.max(0, Math.min(params.difficultyMax - 1, difficultyLevel()));
   const brief = LEVEL_BRIEFS[lv] || LEVEL_BRIEFS[0];
   const s = computeLevelStats(lv);
@@ -2847,14 +2849,16 @@ function restartGame() {
   updateGameHud();
 }
 
-// 右上角只读「肉鸽轮次」显示：第几轮游戏，不是当前关卡（关卡请看开场 ROUND 字幕 / HUD）。
+// 右上角只读状态：轮次和当前关卡分别更新。
 // 第 1 轮 = 0 珍珠、0 卡牌积累；GAME OVER 后重开或主动退出 → +1；九关通关全清零 → 回到第 1 轮。
 // 玩家无法点击或修改。
 function syncRoundHud() {
-  if (!roundHudValue) return;
   const n = Math.max(1, Math.round(progress.runNo) || 1);
   const txt = '第 ' + n + ' 轮 · RUN ' + n;
-  if (roundHudValue.textContent !== txt) roundHudValue.textContent = txt;
+  if (roundHudValue && roundHudValue.textContent !== txt) roundHudValue.textContent = txt;
+  const stage = (game.levelIntroOpen ? difficultyLevel() : game.difficulty) + 1;
+  const stageText = '第 ' + stage + ' 关 · LV.' + stage;
+  if (stageHudValue && stageHudValue.textContent !== stageText) stageHudValue.textContent = stageText;
 }
 
 function updateGameHud() {

@@ -21074,6 +21074,7 @@ void main() {
   var ghLife = document.getElementById("gh-life");
   var ghTime = document.getElementById("gh-time");
   var roundHudValue = document.getElementById("round-hud-value");
+  var stageHudValue = document.getElementById("stage-hud-value");
   var gameOverEl = document.getElementById("game-over");
   var gameStartEl = document.getElementById("game-start");
   var startTitleEl = document.getElementById("start-title");
@@ -22925,6 +22926,7 @@ void main() {
   function openLevelIntro(nowMs) {
     if (game.levelIntroOpen) return;
     game.levelIntroOpen = true;
+    syncRoundHud();
     const lv = Math.max(0, Math.min(params.difficultyMax - 1, difficultyLevel()));
     const brief = LEVEL_BRIEFS[lv] || LEVEL_BRIEFS[0];
     const s = computeLevelStats(lv);
@@ -23251,10 +23253,12 @@ void main() {
     updateGameHud();
   }
   function syncRoundHud() {
-    if (!roundHudValue) return;
     const n = Math.max(1, Math.round(progress.runNo) || 1);
     const txt = "\u7B2C " + n + " \u8F6E \xB7 RUN " + n;
-    if (roundHudValue.textContent !== txt) roundHudValue.textContent = txt;
+    if (roundHudValue && roundHudValue.textContent !== txt) roundHudValue.textContent = txt;
+    const stage = (game.levelIntroOpen ? difficultyLevel() : game.difficulty) + 1;
+    const stageText = "\u7B2C " + stage + " \u5173 \xB7 LV." + stage;
+    if (stageHudValue && stageHudValue.textContent !== stageText) stageHudValue.textContent = stageText;
   }
   function updateGameHud() {
     syncRoundHud();

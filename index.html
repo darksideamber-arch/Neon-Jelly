@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NEON JELLY / 字符水母</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./styles.css?v=20261214-2230">
+  <link rel="stylesheet" href="./styles.css?v=20261214-2320">
 
 </head>
 <body>
@@ -47,10 +47,10 @@
     <div class="gh-line gh-sep"><span><i class="px-pearl"></i>PEARL 珍珠</span><span id="gh-pearls">0</span></div>
   </div>
 
-  <!-- 肉鸽轮次（只读）：显示第几轮游戏，不是关卡；取代原来的 CONFIG 参数面板 -->
+  <!-- 右上角只读状态：轮次与当前关卡 -->
   <div id="round-hud" aria-live="polite">
-    <span class="rh-label">当前轮次</span>
-    <span class="rh-value" id="round-hud-value">第 1 轮 · RUN 1</span>
+    <div class="rh-row"><span class="rh-arrow" aria-hidden="true">▶</span><span class="rh-label">当前轮次</span><span class="rh-value" id="round-hud-value">第 1 轮 · RUN 1</span></div>
+    <div class="rh-row rh-stage"><span class="rh-arrow" aria-hidden="true">◆</span><span class="rh-label">当前关卡</span><span class="rh-value" id="stage-hud-value">第 1 关 · LV.1</span></div>
   </div>
 
   <div id="game-over">
@@ -242,6 +242,6 @@
       }
     }, 15000);
   </script>
-  <script defer src="./game.bundle.js?v=20261214-2300"></script>
+  <script defer src="./game.bundle.js?v=20261214-2320"></script>
 </body>
 </html>

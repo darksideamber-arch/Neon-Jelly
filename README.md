@@ -117,6 +117,8 @@ https://darksideamber-arch.github.io/Neon-Jelly/
 
 ## GAME OVER 与轮次
 
+画面右上角第一行显示本轮是第几轮，第二行显示正在玩的第几关（LV.1～LV.9）。进入下一关时关卡数字更新；一轮结束后从 LV.1 重新开始。
+
 GAME OVER 后会显示本轮结算：
 
 - 剩余珍珠的 20% 结转到下一轮。
