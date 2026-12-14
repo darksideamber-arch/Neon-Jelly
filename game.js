@@ -2084,13 +2084,16 @@ function toggleRewardPage() {
 function animateRewardTake(c, nowMs, paidCost, wasLocked) {
   game.rewardTakingId = c.id;
   const cardEl = upCardsEl.children[game.rewardPick]?.querySelector('.up-card');
-  if (cardEl) cardEl.classList.add('taking');
+  if (cardEl) {
+    cardEl.classList.add('taking');
+    cardEl.closest('.up-col')?.classList.add('taking-col');
+  }
   if (upNoticeEl) upNoticeEl.textContent = '✓ 已使用「' + c.name + '」· 第 ' + (relicLevel(c) + 1) + ' 层 · 下局生效';
   setTimeout(() => {
     if (!game.rewardOpen || game.rewardTakingId !== c.id) return;
     game.rewardTakingId = null;
     applyRewardCard(c, performance.now(), paidCost, wasLocked);
-  }, 700);
+  }, 2150);
 }
 // 价格框 / 键盘确认的统一入口。
 function payAndTakeCard(c, i, nowMs) {
