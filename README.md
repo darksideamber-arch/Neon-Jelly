@@ -128,7 +128,7 @@ GAME OVER 后会显示本轮结算：
 
 ## 本地运行
 
-项目使用 ES Modules，不能直接双击 `index.html`。请在项目目录启动静态服务器：
+解压完整游戏目录后，直接双击 `index.html` 即可在浏览器中运行。也可以在项目目录启动静态服务器：
 
 ```bash
 python3 -m http.server 8000
@@ -147,10 +147,17 @@ index.html          页面与游戏 UI
 styles.css         像素风界面样式
 game-config.js     集中游戏数值与 ASCII 字符配置
 game.js            游戏逻辑、关卡、卡牌和渲染
+game.bundle.js     浏览器直接运行的打包脚本（index.html 实际加载）
 card-gallery.html  卡牌素材预览页
 assets/cards/      12 张卡牌的 49 个状态素材
 vendor/            Three.js、字体等本地依赖
 ```
 
 游戏基于 Three.js 和 Canvas ASCII 渲染。所有运行依赖均已包含在仓库中，不使用外部 CDN，也不会申请摄像头权限。
+
+修改 `game.js` 或 `game-config.js` 后，需在项目目录重新生成 `game.bundle.js`，并更新 `index.html` 的脚本版本号：
+
+```bash
+npx --yes esbuild game.js --bundle --format=iife --platform=browser --target=es2020 --alias:three=./vendor/three.module.js --alias:three/addons/controls/OrbitControls.js=./vendor/controls/OrbitControls.js --outfile=game.bundle.js
+```
 

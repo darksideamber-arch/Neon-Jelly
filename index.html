@@ -7,15 +7,6 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./styles.css?v=20261214-2230">
 
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "./vendor/three.module.js",
-        "three/addons/": "./vendor/",
-        "lil-gui": "./vendor/lil-gui.esm.min.js"
-      }
-    }
-  </script>
 </head>
 <body>
   <div id="gl-wrap"></div>
@@ -232,7 +223,7 @@
   </div>
 
   <script>
-    // 模块和 3D 引擎加载期间也接住玩家的第一次选择，避免点击被吞掉。
+    // 游戏脚本加载期间也接住玩家的第一次选择，避免点击被吞掉。
     window.__neonQueuedControl = null;
     for (const [id, mode] of [['mp-mouse', 'mouse'], ['mp-keyboard', 'keyboard']]) {
       document.getElementById(id).addEventListener('click', (event) => {
@@ -251,6 +242,6 @@
       }
     }, 15000);
   </script>
-  <script type="module" src="./game.js?v=20261214-2230"></script>
+  <script defer src="./game.bundle.js?v=20261214-2300"></script>
 </body>
 </html>
