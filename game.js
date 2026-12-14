@@ -546,6 +546,11 @@ const pauseResumeEl = document.getElementById('pause-resume');
 const pauseQuitEl = document.getElementById('pause-quit');
 const startPearlsEl = document.getElementById('start-pearls');
 const startResetEl = document.getElementById('start-reset-btn');
+const levelIntroEl = document.getElementById('level-intro');
+const liRoundEl = document.getElementById('li-round');
+const liTitleEl = document.getElementById('li-title');
+const liChangesEl = document.getElementById('li-changes');
+const liStatsEl = document.getElementById('li-stats');
 // 开始页「清空存档」按钮：一次点击进入待确认态，再点一次才真正清空（防误触）。
 // 为什么需要它：CONFIG 面板里的 RESET 藏在默认折叠的 GUI 面板里，玩家几乎找不到；
 // 而珍珠/解锁是跨刷新保留的持久资产，手动清空是合理需求。
