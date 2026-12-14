@@ -1144,6 +1144,7 @@ const game = {
   rewardPick: 0,          // 当前选中的卡索引
   rewardPickSince: 0,     // 当前指向稳定起始时刻（切卡需稳定才确认）
   rewardJustUnlockedId: null, // 正在播放解锁动画、动画结束后自动获得第 1 层的卡
+  rewardTakingId: null, // 已确认使用，正在播放卡牌放大收回动画
   rewardUnlockPaid: 0,        // 正在解锁的卡已支付的首次解锁价
   rewardIdleSince: 0,     // 选卡面板打开时刻（挂机计时锚点）
   quitPromptOpen: false,  // 挂机退出询问弹窗是否打开
@@ -1919,6 +1920,7 @@ function resetRewardRun() {
   game.rewardPick = 0;
   game.rewardPickSince = 0;
   game.rewardJustUnlockedId = null;
+  game.rewardTakingId = null;
   game.rewardUnlockPaid = 0;
   game.rewardIdleSince = 0;
   game.quitPromptOpen = false;
@@ -1949,7 +1951,7 @@ function drawRewardCards() {
     // 点卡面只做「选中」，不再直接开锁/拿卡；付费与生效统一走下方价格框。
     card.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (game.rewardJustUnlockedId) return;
+      if (game.rewardJustUnlockedId || game.rewardTakingId) return;
       game.rewardPick = i;
       game.rewardPickSince = performance.now();
       drawRewardCards();
@@ -2018,6 +2020,7 @@ function updateRerollButton() {
 // 已解锁 / 已叠层的道具不受影响，只换「本次候选」，挂机计时一并重置。
 function rerollReward() {
   if (!game.rewardOpen || game.quitPromptOpen) return;
+  if (game.rewardTakingId) return;
   if (game.rewardJustUnlockedId) {
     if (upNoticeEl) upNoticeEl.textContent = '卡牌解锁动画播放中 · 即将自动获得第 1 层';
     return;
@@ -2058,6 +2061,7 @@ function rerollReward() {
 // 切换免费、不限次数，也不影响已花掉的换一批珍珠 —— 两页的卡都可以随时选。
 function toggleRewardPage() {
   if (!game.rewardOpen || game.quitPromptOpen) return;
+  if (game.rewardTakingId) return;
   if (game.rewardJustUnlockedId) {
     if (upNoticeEl) upNoticeEl.textContent = '卡牌解锁动画播放中 · 即将自动获得第 1 层';
     return;
@@ -2076,10 +2080,22 @@ function toggleRewardPage() {
     ? '◀ 已切换页面 → 第 1 页 · 最初卡面'
     : '▶ 已切换页面 → 第 2 页 · 换后卡面') + ' · 按 Z 或点「切换页面」可来回切换';
 }
-// 价格框 / 键盘确认的统一入口：付费后卡牌效果立即生效。
+// 付费成功后先播放确认动画；结束时登记卡牌效果并返回结算框。
+function animateRewardTake(c, nowMs, paidCost, wasLocked) {
+  game.rewardTakingId = c.id;
+  const cardEl = upCardsEl.children[game.rewardPick]?.querySelector('.up-card');
+  if (cardEl) cardEl.classList.add('taking');
+  if (upNoticeEl) upNoticeEl.textContent = '✓ 已使用「' + c.name + '」· 第 ' + (relicLevel(c) + 1) + ' 层 · 下局生效';
+  setTimeout(() => {
+    if (!game.rewardOpen || game.rewardTakingId !== c.id) return;
+    game.rewardTakingId = null;
+    applyRewardCard(c, performance.now(), paidCost, wasLocked);
+  }, 700);
+}
+// 价格框 / 键盘确认的统一入口。
 function payAndTakeCard(c, i, nowMs) {
   if (!game.rewardOpen || game.quitPromptOpen || !c) return;
-  if (game.rewardJustUnlockedId) return;
+  if (game.rewardJustUnlockedId || game.rewardTakingId) return;
   const cost = nextPickCost(c);
   if (cost === null) {
     if (upNoticeEl) upNoticeEl.textContent = '「' + c.name + '」已叠满 ' + c.max + ' 层 · 不能再选 / MAXED';
@@ -2100,7 +2116,7 @@ function payAndTakeCard(c, i, nowMs) {
     game.rewardPickSince = 0;
     saveProgress();
     drawRewardCards();
-    if (upNoticeEl) upNoticeEl.textContent = '✓ 「' + c.name + '」解锁成功 · 已获得第 1 层 · 即将返回结算框';
+    if (upNoticeEl) upNoticeEl.textContent = '✓ 「' + c.name + '」解锁成功 · 正在恢复卡牌原色';
     updateGameHud();
     setTimeout(() => {
       if (!game.rewardOpen || game.rewardJustUnlockedId !== c.id) return;
@@ -2109,14 +2125,14 @@ function payAndTakeCard(c, i, nowMs) {
       game.rewardUnlockPaid = 0;
       progress.used[c.id] = true;
       saveProgress();
-      applyRewardCard(c, performance.now(), paid, true);
+      animateRewardTake(c, performance.now(), paid, true);
     }, 950);
     return;
   }
   progress.used[c.id] = true;                     // 这张卡被选过了（跟存档走，仅记录）
   progress.pearls -= cost;                        // 已解锁卡：按叠层比例扣费
   saveProgress();
-  applyRewardCard(c, nowMs, cost, wasLocked);
+  animateRewardTake(c, nowMs, cost, wasLocked);
 }
 // 付费完成后登记卡牌效果并收起面板（效果下一局生效，沿用原有结算流程）。
 function applyRewardCard(card, nowMs, paidCost, wasLocked) {
@@ -2226,6 +2242,7 @@ function openReward(mode) {
   game.rewardRerolled = false;                         // 每局换一次的重置
   game.rewardMode = isRunStart ? 'runStart' : 'roundEnd';
   game.rewardPick = 0;
+  game.rewardTakingId = null;
   game.rewardPickSince = 0;
   game.rewardOpen = true;
   game.rewardIdleSince = performance.now();   // 挂机计时起点：只选卡不算完成
@@ -2263,6 +2280,7 @@ function confirmReward(nowMs) {
 //       保证关卡衔接、轮次与结算状态完全一致（只是本轮少一张卡）。
 function skipReward(nowMs) {
   if (!game.rewardOpen || game.quitPromptOpen) return;
+  if (game.rewardTakingId) return;
   if (game.rewardJustUnlockedId) {
     if (upNoticeEl) upNoticeEl.textContent = '卡牌解锁动画播放中 · 即将自动获得第 1 层';
     return;
@@ -4005,6 +4023,12 @@ function bindControlChoice(id, mode) {
 }
 bindControlChoice('mp-mouse', 'mouse');
 bindControlChoice('mp-keyboard', 'keyboard');
+window.__neonControlReady = chooseControl;
+if (window.__neonQueuedControl) {
+  const queuedMode = window.__neonQueuedControl;
+  window.__neonQueuedControl = null;
+  chooseControl(queuedMode);
+}
 
 gameStartEl.addEventListener('click', () => { if (inputMode) startGame(); });
 bindStartReset();          // 开始页「清空存档」按钮（珍珠/解锁是持久资产，需要显式入口）

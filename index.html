@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NEON JELLY / 字符水母</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./styles.css?v=20261213-2341">
+  <link rel="stylesheet" href="./styles.css?v=20261214-2115">
 
   <script type="importmap">
     {
@@ -231,6 +231,26 @@
     <button type="button" class="dock-btn" data-restore="all">ALL</button>
   </div>
 
-  <script type="module" src="./game.js?v=20261214-2046"></script>
+  <script>
+    // 模块和 3D 引擎加载期间也接住玩家的第一次选择，避免点击被吞掉。
+    window.__neonQueuedControl = null;
+    for (const [id, mode] of [['mp-mouse', 'mouse'], ['mp-keyboard', 'keyboard']]) {
+      document.getElementById(id).addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (window.__neonControlReady) window.__neonControlReady(mode);
+        else {
+          window.__neonQueuedControl = mode;
+          document.querySelector('.mp-hint').textContent = '游戏正在加载，完成后自动进入 START GAME…';
+        }
+      });
+    }
+    setTimeout(() => {
+      if (!window.__neonControlReady && document.querySelector('#mode-prompt:not(.hidden)')) {
+        document.querySelector('.mp-hint').textContent = '游戏加载失败，请刷新页面重试 / LOAD FAILED';
+      }
+    }, 15000);
+  </script>
+  <script type="module" src="./game.js?v=20261214-2130"></script>
 </body>
 </html>
