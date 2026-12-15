@@ -22149,7 +22149,7 @@ void main() {
     game.controllers.length = 0;
     game.spawnDelayLeft = params.spawnDelay;
     game.targetsSpawned = false;
-    game.introStart = performance.now();
+    game.introStart = performance.now(); window.jellyCue?.start(params.introEnabled ? params.spawnDelay : 0);
     game.bossSpawned = 0;
     game.bossTimer = params.spawnDelay + 6;
     game.controlTimer = params.spawnDelay + 4;
@@ -22470,6 +22470,7 @@ void main() {
       col.className = "up-col";
       const card = document.createElement("div");
       const justUnlocked = game.rewardJustUnlockedId === c.id;
+      card.addEventListener("pointerenter", () => window.jellyCue?.hover());
       card.className = "up-card" + (locked ? " locked" : "") + (justUnlocked ? " just-unlocked" : "") + (i === game.rewardPick ? " selected" : "");
       card.innerHTML = '<img class="uc-card-art" loading="lazy" decoding="async" src="assets/cards/' + c.art + "/" + artLevel + '.webp" alt="' + c.name + " " + c.en + " \xB7 \u5F53\u524D " + artLevel + "/" + c.max + ' \u5C42">';
       if (locked) {
@@ -22479,6 +22480,7 @@ void main() {
         e.stopPropagation();
         if (game.rewardJustUnlockedId || game.rewardTakingId) return;
         game.rewardPick = i;
+        window.jellyCue?.play("select");
         game.rewardPickSince = performance.now();
         drawRewardCards();
         if (upNoticeEl) upNoticeEl.textContent = "\u5DF2\u9009\u4E2D\u300C" + c.name + "\u300D\xB7 \u70B9\u51FB\u4E0B\u65B9\u4EF7\u683C\u6846\u4ED8\u8D39\u5E76\u751F\u6548";
@@ -22614,6 +22616,7 @@ void main() {
       if (upNoticeEl) upNoticeEl.textContent = "\u73CD\u73E0\u4E0D\u8DB3 \xB7 \u8FD8\u5DEE " + (cost - progress.pearls) + " \u9897 / NEED MORE PEARLS";
       return;
     }
+    window.jellyCue?.play(!isCardUnlocked(c) ? "unlock" : relicLevel(c)>0 ? "stack" : "select");
     const wasLocked = !isCardUnlocked(c);
     game.rewardPick = i;
     if (wasLocked) {
@@ -22832,7 +22835,7 @@ void main() {
   function openPause(nowMs) {
     if (!game.started || game.over || game.paused || game.finaleActive) return;
     if (game.rewardOpen || game.rewardPending || game.quitPromptOpen || game.levelIntroOpen || game.runSummaryOpen) return;
-    game.paused = true;
+    game.paused = true; window.jellyCue?.pause();
     game.pauseStart = nowMs;
     pauseModalEl.classList.add("show");
     disarmPauseQuit();
@@ -22846,7 +22849,7 @@ void main() {
     for (const e of game.healEffects) if (typeof e.born === "number") e.born += delta;
     lastIntroBubbleMs += delta;
     lastTrailBubbleMs += delta;
-    game.paused = false;
+    game.paused = false; window.jellyCue?.resume(params.introEnabled ? game.spawnDelayLeft : 0,params.spawnDelay);
     pauseModalEl.classList.remove("show");
     disarmPauseQuit();
   }
@@ -22877,7 +22880,7 @@ void main() {
     if (params.progressEnabled) resetProgress();
     restoreRunParams();
     if (gui) gui.controllersRecursive().forEach((c) => c.updateDisplay());
-    game.paused = false;
+    game.paused = false; window.jellyCue?.start(0);
     game.pauseStart = 0;
     pauseModalEl.classList.remove("show");
     disarmPauseQuit();
@@ -22944,6 +22947,7 @@ void main() {
     restartGame();
   }
   function advanceAfterResult(nowMs) {
+    window.jellyCue?.leave();
     if (!game.over) return;
     if (game.finaleActive) {
       endFinale();
@@ -23108,6 +23112,7 @@ void main() {
   }
   function settleGame(won) {
     if (game.over) return;
+    if(!won) window.jellyCue?.finish("fail");
     game.over = true;
     resetMoveKeys();
     game.won = won;
@@ -23136,6 +23141,7 @@ void main() {
         titleCn = "\u5E78\u5B58\u8005";
         titleEn = "SURVIVOR";
       }
+      window.jellyCue?.finish(game.runComplete ? "clear" : "rank"+grade);
       goRankEl.dataset.grade = grade;
       rankLetterEl.textContent = grade;
       rankTitleCnEl.textContent = titleCn;
@@ -23497,6 +23503,7 @@ void main() {
       resetHealFlowers();
       game.targetsSpawned = true;
     }
+    window.jellyCue?.tick(game.timeLeft,game.timeLeft-dt);
     game.timeLeft = Math.max(0, game.timeLeft - dt);
     if (game.timeLeft <= 0) {
       settleGame(game.points >= params.winMinPoints);
@@ -23540,11 +23547,13 @@ void main() {
       f.y = clampY(f.baseY + Math.sin(nowMs * 1e-3 * f.bobSpeed + f.phase) * f.bobAmp, h, f.drawH);
       if (f.x < -40) Object.assign(f, makeFish());
       const fr = f.drawW * 0.34;
+      window.jellyCue?.contact(f, nowMs < game.diamondUntil && isInHitBowl(center, f.x, f.y, fr));
       if (!invincible && isInHitBowl(center, f.x, f.y, fr)) {
         if (tryDodge(nowMs)) {
           f.x = w + f.drawW;
           continue;
         }
+        window.jellyCue?.play(game.defending ? "shield" : "fish");
         const dmg = defenseAdjustedDamage(params.hitPenalty);
         applyDamage(dmg);
         game.invincibleUntil = nowMs + params.invincibleTime * 1e3;
@@ -23582,11 +23591,13 @@ void main() {
         continue;
       }
       const fr = b.drawW * 0.28;
+      window.jellyCue?.contact(b, nowMs < game.diamondUntil && isInHitBowl(center, b.x, b.y, fr));
       if (!invincible && isInHitBowl(center, b.x, b.y, fr)) {
         if (tryDodge(nowMs)) {
           game.bosses.splice(i, 1);
           continue;
         }
+        window.jellyCue?.play(game.defending ? "shield" : "shark");
         const dmg = defenseAdjustedDamage(params.bossPenalty);
         applyDamage(dmg);
         game.invincibleUntil = nowMs + params.invincibleTime * 1e3;
@@ -23628,6 +23639,7 @@ void main() {
         game.frozenFollowX = smoothFollowX;
         game.frozenFollowY = smoothFollowY;
         game.controlUntil = nowMs + params.controlSeconds * 1e3;
+        window.jellyCue?.play("freeze");
         spawnControlEffects(center.x, center.y);
         game.controllers.splice(i, 1);
         game.controlTimer = 2 + Math.random() * 2;
@@ -23673,6 +23685,7 @@ void main() {
           game.runPearlCat += pearlGain;
           saveProgress();
         }
+        if(pearlGain || !wasFull) window.jellyCue?.play(pearlGain ? "pearl" : "heal");
         spawnHealEffects(fl.x, fl.y, pearlGain);
         game.healFlowers.splice(i, 1);
       }

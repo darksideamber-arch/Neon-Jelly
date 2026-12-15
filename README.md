@@ -163,3 +163,9 @@ vendor/            Three.js、字体等本地依赖
 npx --yes esbuild game.js --bundle --format=iife --platform=browser --target=es2020 --alias:three=./vendor/three.module.js --alias:three/addons/controls/OrbitControls.js=./vendor/controls/OrbitControls.js --outfile=game.bundle.js
 ```
 
+
+## 游戏音频
+
+首次点击或按键后开始播放《Jelly Swing》（136 BPM）。左上角的 BGM 按钮独立控制配乐，并记住本机设置。过场时配乐淡出并暂停，结束后从原位置淡入。最后 10 秒每秒播放一次同音高的钟琴声。
+
+`ui-sound.js` 内嵌 19 个音效和循环配乐，使用 Web Audio API 播放，直接打开 `index.html` 也能使用。音频事件同时接入 `game.js` 和网页实际加载的 `game.bundle.js`。

@@ -1628,7 +1628,7 @@ function beginSpawnDelay() {
   game.controllers.length = 0;
   game.spawnDelayLeft = params.spawnDelay;
   game.targetsSpawned = false;
-  game.introStart = performance.now();         // 开场动画计时锚点（与入场延迟同步开始）
+  game.introStart = performance.now(); window.jellyCue?.start(params.introEnabled ? params.spawnDelay : 0);         // 开场动画计时锚点（与入场延迟同步开始）
   game.bossSpawned = 0;                        // 本局鲨鱼计数清零
   game.bossTimer = params.spawnDelay + 6;      // 第一条 boss 出场相对入场后再 +6 秒
   game.controlTimer = params.spawnDelay + 4;   // 章鱼首次出场相对入场后再 +4 秒
@@ -1942,6 +1942,7 @@ function drawRewardCards() {
     col.className = 'up-col';
     const card = document.createElement('div');
     const justUnlocked = game.rewardJustUnlockedId === c.id;
+    card.addEventListener("pointerenter", () => window.jellyCue?.hover());
     card.className = 'up-card' + (locked ? ' locked' : '') + (justUnlocked ? ' just-unlocked' : '') + (i === game.rewardPick ? ' selected' : '');
     card.innerHTML = '<img class="uc-card-art" loading="lazy" decoding="async" src="assets/cards/' + c.art + '/' + artLevel + '.webp" alt="' + c.name + ' ' + c.en + ' · 当前 ' + artLevel + '/' + c.max + ' 层">';
     if (locked) {
@@ -1954,6 +1955,7 @@ function drawRewardCards() {
       e.stopPropagation();
       if (game.rewardJustUnlockedId || game.rewardTakingId) return;
       game.rewardPick = i;
+      window.jellyCue?.play("select");
       game.rewardPickSince = performance.now();
       drawRewardCards();
       if (upNoticeEl) upNoticeEl.textContent = '已选中「' + c.name + '」· 点击下方价格框付费并生效';
@@ -2109,6 +2111,7 @@ function payAndTakeCard(c, i, nowMs) {
     if (upNoticeEl) upNoticeEl.textContent = '珍珠不足 · 还差 ' + (cost - progress.pearls) + ' 颗 / NEED MORE PEARLS';
     return;
   }
+  window.jellyCue?.play(!isCardUnlocked(c) ? "unlock" : relicLevel(c)>0 ? "stack" : "select");
   const wasLocked = !isCardUnlocked(c);
   game.rewardPick = i;
   if (wasLocked) {
@@ -2339,7 +2342,7 @@ function openPause(nowMs) {
   // 仅游戏进行中可暂停；其它弹窗/过场/结算期间一律不响应
   if (!game.started || game.over || game.paused || game.finaleActive) return;
   if (game.rewardOpen || game.rewardPending || game.quitPromptOpen || game.levelIntroOpen || game.runSummaryOpen) return;
-  game.paused = true;
+  game.paused = true; window.jellyCue?.pause();
   game.pauseStart = nowMs;
   pauseModalEl.classList.add('show');
   disarmPauseQuit();   // 每次打开暂停窗都回到未确认态，避免上次残留的待确认状态
@@ -2355,7 +2358,7 @@ function closePause(nowMs) {
   for (const e of game.healEffects) if (typeof e.born === 'number') e.born += delta;
   lastIntroBubbleMs += delta;
   lastTrailBubbleMs += delta;
-  game.paused = false;
+  game.paused = false; window.jellyCue?.resume(params.introEnabled ? game.spawnDelayLeft : 0,params.spawnDelay);
   pauseModalEl.classList.remove('show');
   disarmPauseQuit();
 }
@@ -2393,7 +2396,7 @@ function quitFromPause() {
   restoreRunParams();   // 撤掉道具加成，数值回到 CONFIG 初始设置
   if (gui) gui.controllersRecursive().forEach((c) => c.updateDisplay());
   // 收暂停窗
-  game.paused = false;
+  game.paused = false; window.jellyCue?.start(0);
   game.pauseStart = 0;
   pauseModalEl.classList.remove('show');
   disarmPauseQuit();
@@ -2469,6 +2472,7 @@ function closeLevelIntro(nowMs) {
 // 结算框统一「下一步」：胜利先看结果，再进入三选一；选完确认后先看关卡说明，再重开。
 // 硬门禁：选卡面板未确认前、退出询问未处理前，点击或按键都不会开下一局。
 function advanceAfterResult(nowMs) {
+    window.jellyCue?.leave();
   if (!game.over) return;
   if (game.finaleActive) { endFinale(); return; }   // 通关过场期间点击 = 跳过，不推进结算
   if (game.runComplete) { fullClearAfterRun(); return; }  // 九局通关：全清零回开始页（与通关动画结束同一条路径）
@@ -2671,6 +2675,7 @@ function applyBobaAtSettle(allowLock) {
 }
 function settleGame(won) {
   if (game.over) return;
+  if(!won) window.jellyCue?.finish("fail");
   game.over = true;
   resetMoveKeys();
   game.won = won;
@@ -2701,6 +2706,7 @@ function settleGame(won) {
     if (ap >= params.rankSPoints) { grade = 'S'; titleCn = '深海女王'; titleEn = 'QUEEN OF THE DEEP'; }
     else if (ap >= params.rankAPoints) { grade = 'A'; titleCn = '灵动水母'; titleEn = 'NIMBLE JELLYFISH'; }
     else { grade = 'B'; titleCn = '幸存者'; titleEn = 'SURVIVOR'; }   // ap ≥ winMinPoints(65) 才会到这里
+    window.jellyCue?.finish(game.runComplete ? "clear" : "rank"+grade);
     goRankEl.dataset.grade = grade;
     rankLetterEl.textContent = grade;
     rankTitleCnEl.textContent = titleCn;
@@ -3131,6 +3137,7 @@ function updateGame(dt, nowMs, scale) {
 
   // 倒计时：从「目标开始进场」才走表，开场动画时间不算进 60 秒。
   // 之前动画期间照常扣时间，等于每局白送 3 秒给动画、玩家实际只有 57 秒。
+  window.jellyCue?.tick(game.timeLeft,game.timeLeft-dt);
   game.timeLeft = Math.max(0, game.timeLeft - dt);
   if (game.timeLeft <= 0) {
     settleGame(game.points >= params.winMinPoints);
@@ -3185,8 +3192,10 @@ function updateGame(dt, nowMs, scale) {
 
     // 受击判定：仅球心以上的上半碗（伞帽），触须区不判；半径贴合鱼身
     const fr = f.drawW * 0.34;
+    window.jellyCue?.contact(f, nowMs < game.diamondUntil && isInHitBowl(center, f.x, f.y, fr));
     if (!invincible && isInHitBowl(center, f.x, f.y, fr)) {
       if (tryDodge(nowMs)) { f.x = w + f.drawW; continue; }   // 水母之舞：闪避成功，本次碰撞完全无效
+      window.jellyCue?.play(game.defending ? "shield" : "fish");
       const dmg = defenseAdjustedDamage(params.hitPenalty);
       applyDamage(dmg);
       game.invincibleUntil = nowMs + params.invincibleTime * 1000;
@@ -3233,8 +3242,10 @@ function updateGame(dt, nowMs, scale) {
       continue;
     }
     const fr = b.drawW * 0.28;
+    window.jellyCue?.contact(b, nowMs < game.diamondUntil && isInHitBowl(center, b.x, b.y, fr));
     if (!invincible && isInHitBowl(center, b.x, b.y, fr)) {
       if (tryDodge(nowMs)) { game.bosses.splice(i, 1); continue; }   // 闪避成功：鲨鱼掠过、不扣血
+      window.jellyCue?.play(game.defending ? "shield" : "shark");
       const dmg = defenseAdjustedDamage(params.bossPenalty);
       applyDamage(dmg);
       game.invincibleUntil = nowMs + params.invincibleTime * 1000;
@@ -3279,6 +3290,7 @@ function updateGame(dt, nowMs, scale) {
       game.frozenFollowX = smoothFollowX;
       game.frozenFollowY = smoothFollowY;
       game.controlUntil = nowMs + params.controlSeconds * 1000;
+      window.jellyCue?.play("freeze");
       spawnControlEffects(center.x, center.y);
       game.controllers.splice(i, 1);
       game.controlTimer = 2 + Math.random() * 2;
@@ -3330,6 +3342,7 @@ function updateGame(dt, nowMs, scale) {
         game.runPearlCat += pearlGain;   // 局内吃猫珍珠单独记账，结算框要拆分显示
         saveProgress();
       }
+      if(pearlGain || !wasFull) window.jellyCue?.play(pearlGain ? "pearl" : "heal");
       spawnHealEffects(fl.x, fl.y, pearlGain);   // 爱心放大 + AP+/珍珠奖励飘字
       game.healFlowers.splice(i, 1);   // 吃到即消耗：不再补位（单局珍珠产出有上限）
     }
