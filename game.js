@@ -1926,6 +1926,13 @@ function resetRewardRun() {
   runSummaryEl.classList.remove('show');
   if (goAgainEl) goAgainEl.textContent = 'PLAY AGAIN?';
 }
+function rewardArt(c, level) {
+  const image = new Image();
+  image.decoding = 'async';
+  image.src = 'assets/cards/' + c.art + '/' + level + '.webp';
+  image.alt = c.name + ' ' + c.en + ' · 当前 ' + level + '/' + c.max + ' 层';
+  return image;
+}
 function drawRewardCards() {
   upCardsEl.innerHTML = '';
   if (upNoticeEl) upNoticeEl.textContent = '';
@@ -1939,11 +1946,13 @@ function drawRewardCards() {
     const justUnlocked = game.rewardJustUnlockedId === c.id;
     card.addEventListener("pointerenter", () => window.jellyCue?.hover());
     card.className = 'up-card' + (locked ? ' locked' : '') + (justUnlocked ? ' just-unlocked' : '') + (i === game.rewardPick ? ' selected' : '');
-    card.innerHTML = '<img class="uc-card-art" loading="lazy" decoding="async" src="assets/cards/' + c.art + '/' + artLevel + '.webp" alt="' + c.name + ' ' + c.en + ' · 当前 ' + artLevel + '/' + c.max + ' 层">';
+    const art = rewardArt(c, artLevel);
+    art.className = 'uc-card-art';
+    card.appendChild(art);
     if (locked) {
-      card.innerHTML += '<div class="uc-lock"><span class="uc-lock-icon"></span>'
+      card.insertAdjacentHTML('beforeend', '<div class="uc-lock"><span class="uc-lock-icon"></span>'
         + '<span class="uc-lock-cost">◈' + c.need + '</span>'
-        + '<span class="uc-lock-tip">' + (progress.pearls >= c.need ? '点击下方价格框 · 解锁并生效' : '还差 ' + (c.need - progress.pearls) + ' 珍珠') + '</span></div>';
+        + '<span class="uc-lock-tip">' + (progress.pearls >= c.need ? '点击下方价格框 · 解锁并生效' : '还差 ' + (c.need - progress.pearls) + ' 珍珠') + '</span></div>');
     }
     // 点卡面只做「选中」，不再直接开锁/拿卡；付费与生效统一走下方价格框。
     card.addEventListener('click', (e) => {
@@ -1958,6 +1967,13 @@ function drawRewardCards() {
     col.appendChild(card);
     // 卡牌下方的珍珠价格框：点击 = 支付对应珍珠 → 卡牌效果立即生效。
     const cost = nextPickCost(c);
+    // 只预载能选的下一层，解锁扣款后重绘也要保留第一层卡图。
+    if (lv < c.max && (justUnlocked || (cost !== null && progress.pearls >= cost))) {
+      const next = rewardArt(c, lv + 1);
+      next.hidden = true;
+      next.className = 'uc-next-art';
+      card.appendChild(next);
+    }
     const priceBtn = document.createElement('button');
     priceBtn.type = 'button';
     priceBtn.className = 'uc-price';
@@ -2081,12 +2097,38 @@ function toggleRewardPage() {
 // 付费成功后先播放确认动画；结束时登记卡牌效果并返回结算框。
 function animateRewardTake(c, nowMs, paidCost, wasLocked) {
   game.rewardTakingId = c.id;
+  const nextLevel = relicLevel(c) + 1;
   const cardEl = upCardsEl.children[game.rewardPick]?.querySelector('.up-card');
   if (cardEl) {
-    cardEl.classList.add('taking');
-    cardEl.closest('.up-col')?.classList.add('taking-col');
+    const column = cardEl.closest('.up-col');
+    // 放大到 1.42 倍时，卡面上缘会向上延伸 21%，小窗口也要完整露出珍珠。
+    const peakY = Math.max(-24, 8 + cardEl.offsetHeight * 0.21 - column.getBoundingClientRect().top);
+    cardEl.style.setProperty('--take-y', peakY + 'px');
+    upCardsEl.querySelector('.up-card.selected')?.classList.remove('selected');
+    cardEl.classList.remove('just-unlocked');
+    cardEl.classList.add('selected', 'taking');
+    column.classList.add('taking-col');
+    const price = column.querySelector('.uc-price');
+    price.disabled = true;
+    price.textContent = '第 ' + nextLevel + ' / ' + c.max + ' 层';
+    const next = cardEl.querySelector('.uc-next-art');
+    // 360 × 480 卡图左上角的珍珠从 x=32、y=25 开始，每颗间隔约 31px。
+    cardEl.style.setProperty('--pearl-x', ((32 + 31 * (nextLevel - 1)) / 360 * 100) + '%');
+    setTimeout(() => {
+      if (!game.rewardOpen || game.rewardTakingId !== c.id || !cardEl.isConnected) return;
+      cardEl.classList.add('pearl-lit');
+      const reveal = () => {
+        if (!next?.naturalWidth || !cardEl.isConnected || game.rewardTakingId !== c.id) return;
+        cardEl.querySelector('.uc-card-art').replaceWith(next);
+        next.className = 'uc-card-art';
+        next.hidden = false;
+        cardEl.classList.add('art-updated');
+      };
+      if (next?.complete) reveal();
+      else next?.addEventListener('load', reveal, { once: true });
+    }, 560);
   }
-  if (upNoticeEl) upNoticeEl.textContent = '✓ 已使用「' + c.name + '」· 第 ' + (relicLevel(c) + 1) + ' 层 · 下局生效';
+  if (upNoticeEl) upNoticeEl.textContent = '✓ 已使用「' + c.name + '」· 第 ' + nextLevel + ' 层 · 下局生效';
   setTimeout(() => {
     if (!game.rewardOpen || game.rewardTakingId !== c.id) return;
     game.rewardTakingId = null;
@@ -2581,7 +2623,7 @@ function quitToStart() {
   updateGameHud();
 }
 function checkRewardIdle(nowMs) {
-  if (!game.rewardOpen || game.quitPromptOpen || params.rewardIdleQuitMs <= 0) return;
+  if (!game.rewardOpen || game.quitPromptOpen || game.rewardJustUnlockedId || game.rewardTakingId || params.rewardIdleQuitMs <= 0) return;
   if (nowMs - game.rewardIdleSince >= params.rewardIdleQuitMs) openQuitPrompt();
 }
 
@@ -4061,6 +4103,7 @@ window.addEventListener('keydown', (e) => {
   }
   // 通关奖励面板：数字键 1/2/3 直接选道具确认，左右键切换选中，R 花珍珠换一批
   if (game.rewardOpen) {
+    if (game.rewardJustUnlockedId || game.rewardTakingId) return;
     const n = game.rewardCards.length;
     if (e.code === 'KeyR') { rerollReward(); return; }
     if (e.code === 'KeyZ') { toggleRewardPage(); return; }

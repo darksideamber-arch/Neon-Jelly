@@ -22455,6 +22455,13 @@ void main() {
     runSummaryEl.classList.remove("show");
     if (goAgainEl) goAgainEl.textContent = "PLAY AGAIN?";
   }
+  function rewardArt(c, level) {
+    const image = new Image();
+    image.decoding = "async";
+    image.src = "assets/cards/" + c.art + "/" + level + ".webp";
+    image.alt = c.name + " " + c.en + " \xB7 \u5F53\u524D " + level + "/" + c.max + " \u5C42";
+    return image;
+  }
   function drawRewardCards() {
     upCardsEl.innerHTML = "";
     if (upNoticeEl) upNoticeEl.textContent = "";
@@ -22468,9 +22475,11 @@ void main() {
       const justUnlocked = game.rewardJustUnlockedId === c.id;
       card.addEventListener("pointerenter", () => window.jellyCue?.hover());
       card.className = "up-card" + (locked ? " locked" : "") + (justUnlocked ? " just-unlocked" : "") + (i === game.rewardPick ? " selected" : "");
-      card.innerHTML = '<img class="uc-card-art" loading="lazy" decoding="async" src="assets/cards/' + c.art + "/" + artLevel + '.webp" alt="' + c.name + " " + c.en + " \xB7 \u5F53\u524D " + artLevel + "/" + c.max + ' \u5C42">';
+      const art = rewardArt(c, artLevel);
+      art.className = "uc-card-art";
+      card.appendChild(art);
       if (locked) {
-        card.innerHTML += '<div class="uc-lock"><span class="uc-lock-icon"></span><span class="uc-lock-cost">\u25C8' + c.need + '</span><span class="uc-lock-tip">' + (progress.pearls >= c.need ? "\u70B9\u51FB\u4E0B\u65B9\u4EF7\u683C\u6846 \xB7 \u89E3\u9501\u5E76\u751F\u6548" : "\u8FD8\u5DEE " + (c.need - progress.pearls) + " \u73CD\u73E0") + "</span></div>";
+        card.insertAdjacentHTML("beforeend", '<div class="uc-lock"><span class="uc-lock-icon"></span><span class="uc-lock-cost">\u25C8' + c.need + '</span><span class="uc-lock-tip">' + (progress.pearls >= c.need ? "\u70B9\u51FB\u4E0B\u65B9\u4EF7\u683C\u6846 \xB7 \u89E3\u9501\u5E76\u751F\u6548" : "\u8FD8\u5DEE " + (c.need - progress.pearls) + " \u73CD\u73E0") + "</span></div>");
       }
       card.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -22483,6 +22492,12 @@ void main() {
       });
       col.appendChild(card);
       const cost = nextPickCost(c);
+      if (lv < c.max && (justUnlocked || cost !== null && progress.pearls >= cost)) {
+        const next = rewardArt(c, lv + 1);
+        next.hidden = true;
+        next.className = "uc-next-art";
+        card.appendChild(next);
+      }
       const priceBtn = document.createElement("button");
       priceBtn.type = "button";
       priceBtn.className = "uc-price";
@@ -22588,12 +22603,36 @@ void main() {
   }
   function animateRewardTake(c, nowMs, paidCost, wasLocked) {
     game.rewardTakingId = c.id;
+    const nextLevel = relicLevel(c) + 1;
     const cardEl = upCardsEl.children[game.rewardPick]?.querySelector(".up-card");
     if (cardEl) {
-      cardEl.classList.add("taking");
-      cardEl.closest(".up-col")?.classList.add("taking-col");
+      const column = cardEl.closest(".up-col");
+      const peakY = Math.max(-24, 8 + cardEl.offsetHeight * 0.21 - column.getBoundingClientRect().top);
+      cardEl.style.setProperty("--take-y", peakY + "px");
+      upCardsEl.querySelector(".up-card.selected")?.classList.remove("selected");
+      cardEl.classList.remove("just-unlocked");
+      cardEl.classList.add("selected", "taking");
+      column.classList.add("taking-col");
+      const price = column.querySelector(".uc-price");
+      price.disabled = true;
+      price.textContent = "\u7B2C " + nextLevel + " / " + c.max + " \u5C42";
+      const next = cardEl.querySelector(".uc-next-art");
+      cardEl.style.setProperty("--pearl-x", (32 + 31 * (nextLevel - 1)) / 360 * 100 + "%");
+      setTimeout(() => {
+        if (!game.rewardOpen || game.rewardTakingId !== c.id || !cardEl.isConnected) return;
+        cardEl.classList.add("pearl-lit");
+        const reveal = () => {
+          if (!next?.naturalWidth || !cardEl.isConnected || game.rewardTakingId !== c.id) return;
+          cardEl.querySelector(".uc-card-art").replaceWith(next);
+          next.className = "uc-card-art";
+          next.hidden = false;
+          cardEl.classList.add("art-updated");
+        };
+        if (next?.complete) reveal();
+        else next?.addEventListener("load", reveal, { once: true });
+      }, 560);
     }
-    if (upNoticeEl) upNoticeEl.textContent = "\u2713 \u5DF2\u4F7F\u7528\u300C" + c.name + "\u300D\xB7 \u7B2C " + (relicLevel(c) + 1) + " \u5C42 \xB7 \u4E0B\u5C40\u751F\u6548";
+    if (upNoticeEl) upNoticeEl.textContent = "\u2713 \u5DF2\u4F7F\u7528\u300C" + c.name + "\u300D\xB7 \u7B2C " + nextLevel + " \u5C42 \xB7 \u4E0B\u5C40\u751F\u6548";
     setTimeout(() => {
       if (!game.rewardOpen || game.rewardTakingId !== c.id) return;
       game.rewardTakingId = null;
@@ -23044,7 +23083,7 @@ void main() {
     updateGameHud();
   }
   function checkRewardIdle(nowMs) {
-    if (!game.rewardOpen || game.quitPromptOpen || params.rewardIdleQuitMs <= 0) return;
+    if (!game.rewardOpen || game.quitPromptOpen || game.rewardJustUnlockedId || game.rewardTakingId || params.rewardIdleQuitMs <= 0) return;
     if (nowMs - game.rewardIdleSince >= params.rewardIdleQuitMs) openQuitPrompt();
   }
   function startGame() {
@@ -24355,6 +24394,7 @@ void main() {
       return;
     }
     if (game.rewardOpen) {
+      if (game.rewardJustUnlockedId || game.rewardTakingId) return;
       const n = game.rewardCards.length;
       if (e.code === "KeyR") {
         rerollReward();

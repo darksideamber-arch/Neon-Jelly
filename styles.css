@@ -326,15 +326,45 @@ body.dragging { cursor: grabbing; }
   animation: card-take-pop 2.1s ease-in-out both;
 }
 .up-col.taking-col { position: relative; z-index: 6; }
+/* 只点亮新获得的珍珠。慢网下先遮住灰珠，下一层原图加载好再接替。 */
+.up-card.pearl-lit::after,
+.up-card.pearl-lit:not(.art-updated)::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  left: var(--pearl-x);
+  top: 5.2%;
+  transform: translate(-50%, -50%);
+}
+.up-card.pearl-lit:not(.art-updated)::before {
+  width: 6.4%;
+  aspect-ratio: 1;
+  background: linear-gradient(145deg, #fff 35%, #ffe594 50%, #ffbce7 65%, #9deaff 80%);
+  clip-path: polygon(20% 0,80% 0,80% 15%,100% 15%,100% 80%,80% 80%,80% 100%,20% 100%,20% 80%,0 80%,0 15%,20% 15%);
+}
+.up-card.pearl-lit::after {
+  width: 25px;
+  height: 25px;
+  background: #fff;
+  clip-path: polygon(44% 0,56% 0,56% 33%,67% 33%,67% 44%,100% 44%,100% 56%,67% 56%,67% 67%,56% 67%,56% 100%,44% 100%,44% 67%,33% 67%,33% 56%,0 56%,0 44%,33% 44%,33% 33%,44% 33%);
+  animation: pearl-spark .48s ease-out both;
+}
+@keyframes pearl-spark {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.25); }
+  28% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(.35); }
+}
 @keyframes card-take-pop {
   0% { transform: translateY(-8px) scale(1); filter: brightness(1); box-shadow: 0 0 0 2px rgba(255,64,160,.4); }
-  22% { transform: translateY(-18px) scale(1.28); filter: brightness(1.2); box-shadow: 0 0 30px 10px rgba(255,64,160,.6); }
-  48%, 62% { transform: translateY(-24px) scale(1.42); filter: brightness(1.3); box-shadow: 0 0 48px 16px rgba(255,64,160,.75); }
+  22% { transform: translateY(calc(var(--take-y) * .7)) scale(1.28); filter: brightness(1.1); box-shadow: 0 0 30px 10px rgba(255,64,160,.6); }
+  44%, 66% { transform: translateY(var(--take-y)) scale(1.42); filter: brightness(1); box-shadow: 0 0 48px 16px rgba(255,64,160,.75); }
   85% { transform: translateY(-8px) scale(.86); filter: brightness(1); box-shadow: 0 0 12px 4px rgba(255,64,160,.3); }
   100% { transform: translateY(-8px) scale(1); filter: brightness(1); box-shadow: 0 0 0 2px rgba(255,64,160,.4); }
 }
 @media (prefers-reduced-motion: reduce) {
   .up-card.taking { animation-duration: .01ms; }
+  .up-card.pearl-lit::after { display: none; }
 }
 /* 未解锁卡：卡面变暗 + 像素锁遮罩，点击花珍珠开锁后才显示内容 */
 .up-card.locked { border-color: rgba(255,255,255,.22); }
