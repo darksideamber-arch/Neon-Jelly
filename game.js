@@ -226,9 +226,6 @@ let velY = 0;
 let lastTrailBubbleMs = 0;   // 移动气泡尾迹的节流时间戳
 let lastIntroBubbleMs = 0;   // 开场动画 ASCII 字符泡泡的节流时间戳
 
-const statusDot = document.getElementById('status-dot');
-const statusText = document.getElementById('status-text');
-const metricsText = document.getElementById('metrics-text');
 const startSubEl = document.getElementById('start-sub');
 const defenseRuleEl = document.getElementById('defense-rule');
 const diamondRuleEl = document.getElementById('diamond-rule');
@@ -236,8 +233,6 @@ const ruleMoveEl = document.getElementById('rule-move');
 const ruleWinEl = document.getElementById('rule-win');
 const startHintEl = document.getElementById('start-hint');
 const modePromptEl = document.getElementById('mode-prompt');
-const controlLabelEl = document.getElementById('control-label');
-const controlGoalEl = document.getElementById('control-goal');
 // 鼠标移动 = 水母跟随位置（不镜像，屏幕右=水母右）
 function updateMouseFollow(e) {
   if (inputMode !== 'mouse' || !mouseActive || game.paused) return;
@@ -732,7 +727,7 @@ const progress = {
                       //   —— 与 pearls 分开记账，避免刷新页面绕过 20% 折算惩罚
   wins: 0,             // 累计胜场（持久）
   runs: 0,             // 累计局数（持久）——注意这是「关数」：每打完一关 +1，不是肉鸽轮次
-  runNo: 1,            // 肉鸽轮次序号：本次打开页面内从 1 开始累计，右上角只读显示
+  runNo: 1,            // 肉鸽轮次序号：本次打开页面内从 1 开始累计
                        //   GAME OVER 后重开 / 主动退出 → +1；九关全通关 → 全清零回到第 1 轮
                        //   刷新页面 = 完全重置（loadProgress 强制回到 1），不读回存档
   streak: 0,           // 当前轮次的连胜数：决定难度；轮末清零回到 LV.1
@@ -1141,7 +1136,7 @@ const game = {
   rewardRerolled: false,  // 本局是否已用过换一批（整局限一次）
   rewardMode: 'roundEnd', // 选卡模式：roundEnd=局末常规三选一；runStart=新一轮开局前抽卡
   runStartAfterDraw: null,// 开局抽卡选完后去哪：'direct'=直接开 LV.1；'startPage'=回开始页选操控方式
-  runNoBumped: false,    // 本轮是否已经给右上角轮次 +1 过（防重复 +1）
+  runNoBumped: false,    // 防止本轮重复增加轮次
   rewardPick: 0,          // 当前选中的卡索引
   rewardPickSince: 0,     // 当前指向稳定起始时刻（切卡需稳定才确认）
   rewardJustUnlockedId: null, // 正在播放解锁动画、动画结束后自动获得第 1 层的卡
@@ -1880,7 +1875,7 @@ function prepareRun() {
   restoreRunParams();
   snapshotRunParams();
   game.difficulty = difficultyLevel();
-  syncRoundHud();   // 开局立刻同步右上角轮次显示，不等下一次 HUD 刷新
+  syncRoundHud();   // 开局立刻同步轮次显示，不等下一次 HUD 刷新
   // 重放道具：按 relics 的层数逐层 apply（保留卡的层数跨轮累计，开局即生效）
   for (const c of RELIC_POOL) {
     const n = relicLevel(c);
@@ -1910,7 +1905,7 @@ function updateGoAction(won) {
     goHintEl.textContent = how + ' 进入下一局 / NEXT ROUND';
     goAgainEl.textContent = 'NEXT ROUND?';
   } else {
-    goHintEl.textContent = how + ' 进入下一轮 / NEXT ROUND';
+    goHintEl.textContent = '';
     goAgainEl.textContent = 'NEXT ROUND?';
   }
 }
@@ -2685,14 +2680,9 @@ function settleGame(won) {
   // 第 9 局通关 = 本轮完成：不再发珍珠/不进奖励，点击 NEW RUN 开启全新一轮
   game.runComplete = won && game.difficulty >= params.difficultyMax - 1;
   const title = game.runComplete ? 'RUN COMPLETE' : (won ? 'YOU WIN' : 'GAME OVER');
-  // 失败分两种：时间到但点数不足达标线 / 点数被打光
   const sub = game.runComplete
     ? '九局通关 / ALL 9 ROUNDS CLEARED'
-    : (won
-      ? `生存成功 / SURVIVED · AP≥${params.winMinPoints}`
-      : (game.timeLeft <= 0
-          ? `点数不足 / AP<${params.winMinPoints} 未达标`
-          : '点数耗尽 / NO AP LEFT'));
+    : (won ? `生存成功 / SURVIVED · AP≥${params.winMinPoints}` : '');
   // 胜利隐藏 YOU WIN 行（CSS 控制），失败保留 GAME OVER
   goTitleEl.textContent = title;
   goSubEl.textContent = sub;
@@ -2792,21 +2782,8 @@ function settleGame(won) {
       restoreRunParams();   // 已选道具的加成立即撤掉，数值回到 CONFIG 初始设置
       if (gui) gui.controllersRecursive().forEach((c) => c.updateDisplay());
       goEarnEl.style.display = 'none';
-      goUnlockEl.style.display = 'block';
-      const lvTxt = (id) => {
-        const c = RELIC_POOL.find((x) => x.id === id);
-        return c ? c.name + ' ' + (progress.relics[id] || 0) + '/' + c.max + ' 层' : id;
-      };
-      const keptTxt = (keptRes.newly.length
-        ? ' · 本轮随机保留：' + keptRes.newly.map(lvTxt).join('、')
-        : '') + ((keptRes.maxed || []).length
-        ? ' · 满级永久保留：' + keptRes.maxed.map(lvTxt).join('、') + '（效果一直生效，不再进卡池）'
-        : '') + (keptRes.all.length
-        ? ' · 永久保留共 ' + keptRes.all.length + ' 张：' + keptRes.all.map(lvTxt).join('、') + '（下轮开局即生效，可继续叠层）'
-        : '');
-      goUnlockEl.textContent = (carry > 0
-        ? '本轮结束 · 保留 ' + carry + ' 珍珠到下一轮（' + Math.round(params.carryPearlRatio * 100) + '%，向上取整）'
-        : '本轮结束 · 本轮没有剩余珍珠可结转') + keptTxt + ' · 未保留的卡下轮从 LV.1 重新解锁';
+      goUnlockEl.style.display = 'none';
+      goUnlockEl.textContent = '';
       updateGameHud();   // HUD 珍珠数立即归零（结转池在下一轮开局注入）
     }
   } else {
@@ -2855,7 +2832,7 @@ function restartGame() {
   updateGameHud();
 }
 
-// 右上角只读状态：轮次和当前关卡分别更新。
+// 轮次和当前关卡分别更新。
 // 第 1 轮 = 0 珍珠、0 卡牌积累；GAME OVER 后重开或主动退出 → +1；九关通关全清零 → 回到第 1 轮。
 // 玩家无法点击或修改。
 function syncRoundHud() {
@@ -3998,9 +3975,6 @@ function drawFishLayer(nowMs) {
 // ===== 开局选择移动方式：鼠标 / WASD；左右键技能始终有效 =====
 controls.enableRotate = false;
 controls.enableZoom = false;
-statusDot.classList.add('manual');
-statusText.textContent = 'CHOOSE CONTROL / 请选择操控方式';
-if (metricsText) metricsText.textContent = 'POS 位置: -- · 选择鼠标或 WASD 移动';
 updateGameHud();
 
 function chooseControl(mode) {
@@ -4017,16 +3991,8 @@ function chooseControl(mode) {
   const cn = keyboard ? '键盘控制' : '鼠标控制';
   const en = keyboard ? 'WASD CONTROL' : 'MOUSE CONTROL';
   const moveText = keyboard ? '使用 WASD 上下左右移动' : '移动鼠标控制水母';
-  if (controlLabelEl) controlLabelEl.textContent = `字符水母 · ${cn}`;
-  if (controlGoalEl) controlGoalEl.textContent = `GOAL 目标：${moveText} · 左键举盾 · 右键金刚`;
   if (startSubEl) startSubEl.textContent = `字符水母 · ${cn} / ${en}`;
   if (ruleMoveEl) ruleMoveEl.textContent = `${moveText} → 躲避障碍`;
-  statusText.textContent = keyboard
-    ? 'WASD MODE / 键盘操控 — WASD 移动，左键举盾'
-    : 'MOUSE MODE / 鼠标操控 — 移动躲避，左键举盾';
-  metricsText.textContent = keyboard
-    ? 'POS 位置: -- · WASD 上下左右 · 左键举盾'
-    : 'POS 位置: -- · 移动鼠标躲避 · 左键举盾';
   if (startHintEl) startHintEl.textContent = '点击画面 或 按空格 / CLICK OR PRESS SPACE TO START';
   updateGameHud();
   // 选择操控方式后只进入 START GAME 开启页；由玩家再次点击确认后才进入第一关。
@@ -4323,35 +4289,6 @@ function animate() {
   prevFollowX = smoothFollowX;
   prevFollowY = smoothFollowY;
 
-  const posStr = introActiveNow
-    ? 'INTRO 开场动画'
-    : (leftDetected ? `(${smoothFollowX.toFixed(2)}, ${smoothFollowY.toFixed(2)})` : 'AUTO 自然游弋');
-  metricsText.textContent = introActiveNow
-    ? `开场动画中 / ${inputMode === 'keyboard' ? 'WASD' : '鼠标'}操控即将开启`
-    : `POS 位置: ${posStr} · 躲开小鱼 DON'T GET HIT`;
-
-  if (game.rewardOpen) {
-    statusDot.classList.remove('active');
-    statusDot.classList.add('manual');
-    statusText.textContent = 'CLEAR BONUS / 点击卡片选道具';
-  } else if (introActiveNow) {
-    statusDot.classList.remove('active');
-    statusDot.classList.add('manual');
-    statusText.textContent = `INTRO / 开场展示 — ${inputMode === 'keyboard' ? 'WASD' : '鼠标'}操控即将开启`;
-  } else if (controlled) {
-    statusDot.classList.remove('active');
-    statusDot.classList.add('manual');
-    statusText.textContent = `CONTROLLED ${((game.controlUntil - nowMs) / 1000).toFixed(1)}s / 被章鱼控制中`;
-  } else {
-    statusDot.classList.remove('manual');
-    statusDot.classList.add('active');
-    statusText.textContent = game.defending
-      ? 'SHIELD / 举盾中 — 松开左键可再次举盾'
-      : (inputMode === 'keyboard'
-          ? 'WASD MODE / 键盘操控 — WASD 移动，按住左键举盾'
-          : 'MOUSE MODE / 鼠标操控 — 移动躲避，按住左键举盾');
-  }
-
   // 1) 水母姿态：开始框显示期间与结算时隐藏 ASCII 水母，改用 2D 像素水母（见 drawResultJellyfish）
   jellyfishGroup.visible = game.started && !game.over;
   if (game.over && game.won) {
@@ -4546,54 +4483,20 @@ window.addEventListener('resize', () => {
   resizeAsciiViewport();
 });
 
-// ==================== 7. UI 卡片缩小 / 关闭按钮 ====================
-const uiCards = {
-  info: document.querySelector('.panel'),
-  hud: document.getElementById('game-hud')
-};
+// 右下角计分板可以缩小、关闭和恢复。
+const gameHudEl = document.getElementById('game-hud');
 const uiDock = document.getElementById('ui-dock');
-const hiddenCards = new Set();
-
-function refreshUiDock() {
-  hiddenCards.clear();
-  Object.entries(uiCards).forEach(([key, el]) => {
-    if (el && el.classList.contains('ui-hidden')) hiddenCards.add(key);
-  });
-  uiDock.hidden = hiddenCards.size === 0;
-  uiDock.querySelectorAll('[data-restore]').forEach((btn) => {
-    const key = btn.dataset.restore;
-    btn.style.display = (key === 'all' || hiddenCards.has(key)) ? '' : 'none';
-  });
-}
-const allRestoreBtn = uiDock.querySelector('[data-restore="all"]');
-if (allRestoreBtn) allRestoreBtn.style.display = 'none';
-
-document.addEventListener('click', (event) => {
-  const btn = event.target.closest('[data-ui-action]');
-  if (!btn) return;
-  const card = uiCards[btn.closest('.ui-controls')?.dataset.card];
-  if (!card) return;
-  if (btn.dataset.uiAction === 'min') {
-    card.classList.toggle('minimized');
-  } else if (btn.dataset.uiAction === 'close') {
-    card.classList.remove('minimized');
-    card.classList.add('ui-hidden');
-    refreshUiDock();
-  }
-  event.stopPropagation();
+gameHudEl.querySelector('.ui-min').addEventListener('click', () => {
+  gameHudEl.classList.toggle('minimized');
 });
-
-uiDock.addEventListener('click', (event) => {
-  const btn = event.target.closest('[data-restore]');
-  if (!btn) return;
-  const key = btn.dataset.restore;
-  if (key === 'all') {
-    Object.values(uiCards).forEach((el) => el && el.classList.remove('ui-hidden'));
-  } else if (uiCards[key]) {
-    uiCards[key].classList.remove('ui-hidden');
-  }
-  refreshUiDock();
-  event.stopPropagation();
+gameHudEl.querySelector('.ui-close').addEventListener('click', () => {
+  gameHudEl.classList.remove('minimized');
+  gameHudEl.classList.add('ui-hidden');
+  uiDock.hidden = false;
+});
+uiDock.querySelector('[data-restore="hud"]').addEventListener('click', () => {
+  gameHudEl.classList.remove('ui-hidden');
+  uiDock.hidden = true;
 });
 
 animate();

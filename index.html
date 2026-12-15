@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NEON JELLY / 字符水母</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./styles.css?v=20261214-2320">
+  <link rel="stylesheet" href="./styles.css?v=20261215-ui-audio">
 
 </head>
 <body>
@@ -13,31 +13,9 @@
   <canvas id="ascii-canvas"></canvas>
 
   <div id="hud">
-    <div class="panel">
-      <div class="ui-controls" data-card="info">
-        <span class="ui-mini-label">INFO</span>
-        <button type="button" class="ui-btn ui-min" data-ui-action="min" title="缩小 / MINIMIZE">−</button>
-        <button type="button" class="ui-btn ui-close" data-ui-action="close" title="关闭 / CLOSE">×</button>
-      </div>
-      <div class="hud-title">
-        <span>JELLY.EXE</span>
-        <span class="cn" id="control-label">字符水母 · 等待选择操控方式</span>
-      </div>
-      <div class="status-row">
-        <span id="status-dot" class="dot"></span>
-        <span id="status-text">CHOOSE CONTROL / 请选择操控方式</span>
-      </div>
-      <div class="hint" id="metrics-text">POS 位置: -- · 躲开小鱼 DON'T GET HIT</div>
-      <div class="legend">
-        <span class="tag"><span class="key">MOVE 移动</span>→ 躲避小鱼 DODGE FISH</span>
-      </div>
-      <div class="hint" id="control-goal">GOAL 目标：选择鼠标或 WASD 移动 · 左键举盾 · 右键金刚</div>
-    </div>
-
-
   <div id="game-hud">
     <div class="hud-title"><span>HUD.EXE</span></div>
-    <div class="ui-controls" data-card="hud">
+    <div class="ui-controls">
       <span class="ui-mini-label">HUD</span>
       <button type="button" class="ui-btn ui-min" data-ui-action="min" title="缩小 / MINIMIZE">−</button>
       <button type="button" class="ui-btn ui-close" data-ui-action="close" title="关闭 / CLOSE">×</button>
@@ -47,10 +25,10 @@
     <div class="gh-line gh-sep"><span><i class="px-pearl"></i>PEARL 珍珠</span><span id="gh-pearls">0</span></div>
   </div>
 
-  <!-- 右上角只读状态：轮次与当前关卡 -->
+  <!-- 左上角轮次与关卡 -->
   <div id="round-hud" aria-live="polite">
-    <div class="rh-row"><span class="rh-arrow" aria-hidden="true">▶</span><span class="rh-label">当前轮次</span><span class="rh-value" id="round-hud-value">第 1 轮 · RUN 1</span></div>
-    <div class="rh-row rh-stage"><span class="rh-arrow" aria-hidden="true">◆</span><span class="rh-label">当前关卡</span><span class="rh-value" id="stage-hud-value">第 1 关 · LV.1</span></div>
+    <div class="rh-row"><span class="rh-arrow" aria-hidden="true">▶</span><span class="rh-value" id="round-hud-value">第 1 轮 · RUN 1</span></div>
+    <div class="rh-row rh-stage"><span class="rh-arrow" aria-hidden="true">◆</span><span class="rh-value" id="stage-hud-value">第 1 关 · LV.1</span></div>
   </div>
 
   <div id="game-over">
@@ -217,9 +195,7 @@
 
   <div id="ui-dock" hidden>
     <span class="dock-label">恢复 UI / RESTORE</span>
-    <button type="button" class="dock-btn" data-restore="info">INFO</button>
     <button type="button" class="dock-btn" data-restore="hud">HUD</button>
-    <button type="button" class="dock-btn" data-restore="all">ALL</button>
   </div>
 
   <script>
@@ -243,6 +219,6 @@
     }, 15000);
   </script>
   <script defer src="./ui-sound.js?v=chime1"></script>
-  <script defer src="./game.bundle.js?v=chime1"></script>
+  <script defer src="./game.bundle.js?v=20261215-ui-audio"></script>
 </body>
 </html>

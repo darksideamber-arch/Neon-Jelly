@@ -67,38 +67,6 @@ body.dragging { cursor: grabbing; }
   position: static;
   display: contents;
 }
-/* 黑白像素卡片：方块虚线描边 + 方块硬阴影 */
-.panel {
-  position: fixed;
-  left: 14px;
-  bottom: 14px;
-  z-index: 10;
-  background-color: var(--card-bot);
-  background-image: var(--ascii-texture), linear-gradient(160deg, var(--card-top), var(--card-bot));
-  background-size: 320px 200px, auto;
-  background-repeat: repeat, no-repeat;
-  border: 3px solid #ffffff;
-  border-radius: 0;
-  padding: 0 14px 13px;
-  line-height: 1.55;
-  width: 208px;
-  max-width: 208px;
-  box-shadow: none;
-}
-/* 卡片质感：像素扫描线 */
-.panel::after {
-  content: '';
-  position: absolute;
-  inset: 4px;
-  pointer-events: none;
-  background: repeating-linear-gradient(
-    to bottom,
-    rgba(242, 242, 238, 0.03) 0,
-    rgba(242, 242, 238, 0.03) 1px,
-    transparent 1px,
-    transparent 3px
-  );
-}
 /* 标题栏：黑底白像素字 + 白色下分隔线，右侧留给窗口按钮 */
 .hud-title {
   position: relative;
@@ -118,14 +86,6 @@ body.dragging { cursor: grabbing; }
   margin: 0 -14px 10px;
   text-transform: uppercase;
   white-space: nowrap;
-}
-.hud-title .cn {
-  font-family: var(--card-font);
-  font-size: 10px;
-  letter-spacing: 0;
-  color: var(--px-dim);
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 #game-hud .hud-title { margin: 0 -18px 10px; padding: 9px 66px 8px 18px; }
 .hud-title .win-btns {
@@ -150,48 +110,7 @@ body.dragging { cursor: grabbing; }
   line-height: 1;
   color: #fff;
 }
-.status-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  font-weight: 700;
-  color: var(--px-fg);
-}
-.dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 0;
-  background: #6b6b66;
-  box-shadow: inset -2px -2px 0 rgba(0, 0, 0, 0.4);
-  flex: none;
-}
-.dot.active {
-  background: var(--px-pink);
-  box-shadow: 0 0 6px rgba(255, 64, 160, 0.85), inset -2px -2px 0 rgba(0, 0, 0, 0.3);
-  animation: px-blink 1.1s steps(2, start) infinite;
-}
-.dot.manual { background: #6b6b66; }
 @keyframes px-blink { to { opacity: 0.4; } }
-.legend {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: 6px;
-}
-.tag { color: var(--px-fg); font-weight: 700; }
-.tag .key {
-  display: inline-block;
-  border: 2px solid var(--px-fg);
-  background: #000;
-  border-radius: 0;
-  padding: 0 5px;
-  margin-right: 6px;
-  color: var(--px-fg);
-  font-weight: 700;
-  box-shadow: 2px 2px 0 rgba(242, 242, 238, 0.3);
-}
-.hint { color: var(--px-dim); font-size: 11px; margin-top: 6px; }
 /* 小游戏 HUD：右下角，黑白像素计分板 */
 #game-hud {
   position: fixed;
@@ -285,7 +204,7 @@ body.dragging { cursor: grabbing; }
   transform: translateY(48px);   /* 整体下移，给上方跳舞水母留出空间 */
 }
 .go-box .hud-title { margin: 0 -44px 10px; padding: 7px 70px 6px 44px; }
-/* 结算卡用 flex 排序：胜利时珍珠紧跟 RANK，失败时珍珠跟在 GAME OVER 后面 */
+/* 结算卡用 flex 排序，胜利时珍珠紧跟 RANK */
 #game-over .go-box {
   display: flex; flex-direction: column;
   transform: translateY(48px) scale(0.7);   /* 结算框压扁 + 整体缩小到 70%，露出上方跳舞水母 */
@@ -755,6 +674,34 @@ body.dragging { cursor: grabbing; }
 }
 .go-earn .dim { display: block; margin-top: 5px; font-size: 11px; color: var(--px-dim); font-weight: 400; letter-spacing: 1px; }
 .go-unlock { font-size: 11px; color: var(--px-fg); margin: -1px 0 8px; letter-spacing: 1px; }
+/* 失败时只显示标题和下一轮按钮，详细数据在本轮结算中展示。 */
+#game-over:not(.win) {
+  align-items: flex-start;
+  padding: clamp(8px, 100vh - 176px, 46vh) 12px 12px;
+}
+#game-over:not(.win) .go-box {
+  width: min(336px, 100%);
+  min-width: 0;
+  padding: 26px 12px 28px;
+  gap: 18px;
+  transform: none;
+}
+#game-over:not(.win) :is(.hud-title, .go-sub, .go-hint) { display: none; }
+#game-over:not(.win) .go-title {
+  color: #fff;
+  font-size: clamp(18px, 6vw, 24px);
+  letter-spacing: 3px;
+  line-height: 1.2;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+#game-over:not(.win) .go-again {
+  margin: 0;
+  font-size: 12px;
+  transform: none;
+}
+#game-over:not(.win) .go-again:active { transform: translateY(4px); }
 /* 胜利评级 RANK：复古像素街机风，默认隐藏，胜利时由 JS 显示 */
 .go-rank { display: none; align-items: center; justify-content: center; gap: 12px; margin-bottom: 8px; transform: scale(1.28); }
 .go-rank.show { display: flex; }
@@ -796,6 +743,10 @@ body.dragging { cursor: grabbing; }
   cursor: pointer;
 }
 #game-start.hidden { display: none; }
+/* 开始页收起后才显示局内信息，覆盖计分板每帧写入的内联 display。 */
+#hud:not(:has(> #game-start.hidden)) > :is(#round-hud, #game-hud, #ui-dock) {
+  display: none !important;
+}
 #game-start .start-box { padding: 26px 44px 24px; min-width: 570px; position: relative; }
 /* 游戏名：保持上一版 Are You Serious 手写花体 + 荧光粉渐变 + 深紫外描边 */
 #game-start .game-name {
@@ -954,11 +905,19 @@ body.dragging { cursor: grabbing; }
   letter-spacing: 1px;
 }
 #game-start .go-rules div { white-space: nowrap; }
-/* 右上角轮次 + 当前关卡 HUD；只读展示，不拦截游戏操作。 */
+/* 音乐脚本默认在左上角定位开关，移到右侧给轮次与关卡留出空间。 */
+#music-switch {
+  left: auto !important;
+  right: 14px;
+}
+@media (max-width: 360px) {
+  #music-switch { top: 94px !important; }
+}
+/* 左上角轮次与关卡 */
 #round-hud {
   position: fixed;
   top: 14px;
-  right: 14px;
+  left: 14px;
   z-index: 9;
   display: flex;
   flex-direction: column;
@@ -979,10 +938,15 @@ body.dragging { cursor: grabbing; }
   letter-spacing: 1px;
   white-space: nowrap;
 }
-#round-hud .rh-row { display: flex; align-items: center; gap: 10px; }
-#round-hud .rh-arrow { width: 18px; flex: 0 0 18px; color: var(--px-pink); }
-#round-hud .rh-label { color: var(--px-dim); font-weight: 700; }
-#round-hud .rh-value { color: #ffffff; font-weight: 900; font-size: 14px; letter-spacing: 2px; }
+#round-hud .rh-row { display: flex; align-items: center; gap: 8px; }
+#round-hud .rh-arrow { flex: 0 0 12px; color: var(--px-pink); }
+#round-hud .rh-value {
+  color: #fff;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  text-shadow: 1px 0 currentColor;
+}
 #round-hud .rh-stage .rh-value { color: var(--px-pink); }
 
 /* ===== UI 卡片窗口按钮：参考图右上角直角线框按钮 ===== */
@@ -997,7 +961,7 @@ body.dragging { cursor: grabbing; }
   gap: 5px;
   pointer-events: auto;   /* 覆盖 #game-hud 的 pointer-events:none，保证按钮可点 */
 }
-.panel .ui-controls, #game-hud .ui-controls { margin-bottom: 0; }
+#game-hud .ui-controls { margin-bottom: 0; }
 .ui-btn {
   width: 16px;
   height: 16px;
@@ -1015,10 +979,6 @@ body.dragging { cursor: grabbing; }
 .ui-btn:hover { background: #fff; color: #000; }
 .ui-btn:active { transform: translateY(1px); }
 .ui-mini-label { display: none; margin-right: 4px; font-size: 10px; color: var(--px-fg); white-space: nowrap; }
-.panel { padding-right: 14px; }
-.panel.minimized { width: auto; max-width: none; padding-right: 14px; padding-bottom: 12px; }
-.panel.minimized > *:not(.ui-controls):not(.hud-title) { display: none; }
-.panel.minimized .hud-title { margin-bottom: 0; }
 #game-hud.minimized { min-width: 0; padding: 8px 14px; }
 #game-hud:not(.minimized) { padding-right: 18px; }
 #game-hud.minimized .gh-line { display: none; }

@@ -117,9 +117,9 @@ https://darksideamber-arch.github.io/Neon-Jelly/
 
 ## GAME OVER 与轮次
 
-画面右上角第一行显示本轮是第几轮，第二行显示正在玩的第几关（LV.1～LV.9）。进入下一关时关卡数字更新；一轮结束后从 LV.1 重新开始。
+画面左上角第一行用白色显示轮次，第二行用粉色显示关卡（LV.1～LV.9）。进入下一关时关卡数字更新，新一轮从 LV.1 开始。
 
-GAME OVER 后会显示本轮结算：
+看到 GAME OVER 后，点击 NEXT ROUND? 或按空格查看本轮结算。
 
 - 剩余珍珠的 20% 结转到下一轮。
 - 从本轮真正花珍珠解锁的卡中随机永久保留 1 张，并保留它的当前层数。
@@ -166,6 +166,6 @@ npx --yes esbuild game.js --bundle --format=iife --platform=browser --target=es2
 
 ## 游戏音频
 
-首次点击或按键后开始播放《Jelly Swing》（136 BPM）。左上角的 BGM 按钮独立控制配乐，并记住本机设置。过场时配乐淡出并暂停，结束后从原位置淡入。最后 10 秒每秒播放一次同音高的钟琴声。
+首次点击或按键后开始播放《Jelly Swing》（136 BPM）。右上角的 BGM 按钮独立控制配乐，并记住本机设置。过场时配乐淡出并暂停，结束后从原位置淡入。最后 10 秒每秒播放一次同音高的钟琴声。
 
 `ui-sound.js` 内嵌 19 个音效和循环配乐，使用 Web Audio API 播放，直接打开 `index.html` 也能使用。音频事件同时接入 `game.js` 和网页实际加载的 `game.bundle.js`。

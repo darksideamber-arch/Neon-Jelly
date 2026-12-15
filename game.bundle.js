@@ -20816,9 +20816,6 @@ void main() {
   var velY = 0;
   var lastTrailBubbleMs = 0;
   var lastIntroBubbleMs = 0;
-  var statusDot = document.getElementById("status-dot");
-  var statusText = document.getElementById("status-text");
-  var metricsText = document.getElementById("metrics-text");
   var startSubEl = document.getElementById("start-sub");
   var defenseRuleEl = document.getElementById("defense-rule");
   var diamondRuleEl = document.getElementById("diamond-rule");
@@ -20826,8 +20823,6 @@ void main() {
   var ruleWinEl = document.getElementById("rule-win");
   var startHintEl = document.getElementById("start-hint");
   var modePromptEl = document.getElementById("mode-prompt");
-  var controlLabelEl = document.getElementById("control-label");
-  var controlGoalEl = document.getElementById("control-goal");
   function updateMouseFollow(e) {
     if (inputMode !== "mouse" || !mouseActive || game.paused) return;
     const rect = asciiCanvas.getBoundingClientRect();
@@ -21308,7 +21303,7 @@ void main() {
     runs: 0,
     // 累计局数（持久）——注意这是「关数」：每打完一关 +1，不是肉鸽轮次
     runNo: 1,
-    // 肉鸽轮次序号：本次打开页面内从 1 开始累计，右上角只读显示
+    // 肉鸽轮次序号：本次打开页面内从 1 开始累计
     //   GAME OVER 后重开 / 主动退出 → +1；九关全通关 → 全清零回到第 1 轮
     //   刷新页面 = 完全重置（loadProgress 强制回到 1），不读回存档
     streak: 0,
@@ -21710,7 +21705,7 @@ void main() {
     runStartAfterDraw: null,
     // 开局抽卡选完后去哪：'direct'=直接开 LV.1；'startPage'=回开始页选操控方式
     runNoBumped: false,
-    // 本轮是否已经给右上角轮次 +1 过（防重复 +1）
+    // 防止本轮重复增加轮次
     rewardPick: 0,
     // 当前选中的卡索引
     rewardPickSince: 0,
@@ -22149,7 +22144,8 @@ void main() {
     game.controllers.length = 0;
     game.spawnDelayLeft = params.spawnDelay;
     game.targetsSpawned = false;
-    game.introStart = performance.now(); window.jellyCue?.start(params.introEnabled ? params.spawnDelay : 0);
+    game.introStart = performance.now();
+    window.jellyCue?.start(params.introEnabled ? params.spawnDelay : 0);
     game.bossSpawned = 0;
     game.bossTimer = params.spawnDelay + 6;
     game.controlTimer = params.spawnDelay + 4;
@@ -22438,7 +22434,7 @@ void main() {
       goHintEl.textContent = how + " \u8FDB\u5165\u4E0B\u4E00\u5C40 / NEXT ROUND";
       goAgainEl.textContent = "NEXT ROUND?";
     } else {
-      goHintEl.textContent = how + " \u8FDB\u5165\u4E0B\u4E00\u8F6E / NEXT ROUND";
+      goHintEl.textContent = "";
       goAgainEl.textContent = "NEXT ROUND?";
     }
   }
@@ -22616,7 +22612,7 @@ void main() {
       if (upNoticeEl) upNoticeEl.textContent = "\u73CD\u73E0\u4E0D\u8DB3 \xB7 \u8FD8\u5DEE " + (cost - progress.pearls) + " \u9897 / NEED MORE PEARLS";
       return;
     }
-    window.jellyCue?.play(!isCardUnlocked(c) ? "unlock" : relicLevel(c)>0 ? "stack" : "select");
+    window.jellyCue?.play(!isCardUnlocked(c) ? "unlock" : relicLevel(c) > 0 ? "stack" : "select");
     const wasLocked = !isCardUnlocked(c);
     game.rewardPick = i;
     if (wasLocked) {
@@ -22835,7 +22831,8 @@ void main() {
   function openPause(nowMs) {
     if (!game.started || game.over || game.paused || game.finaleActive) return;
     if (game.rewardOpen || game.rewardPending || game.quitPromptOpen || game.levelIntroOpen || game.runSummaryOpen) return;
-    game.paused = true; window.jellyCue?.pause();
+    game.paused = true;
+    window.jellyCue?.pause();
     game.pauseStart = nowMs;
     pauseModalEl.classList.add("show");
     disarmPauseQuit();
@@ -22849,7 +22846,8 @@ void main() {
     for (const e of game.healEffects) if (typeof e.born === "number") e.born += delta;
     lastIntroBubbleMs += delta;
     lastTrailBubbleMs += delta;
-    game.paused = false; window.jellyCue?.resume(params.introEnabled ? game.spawnDelayLeft : 0,params.spawnDelay);
+    game.paused = false;
+    window.jellyCue?.resume(params.introEnabled ? game.spawnDelayLeft : 0, params.spawnDelay);
     pauseModalEl.classList.remove("show");
     disarmPauseQuit();
   }
@@ -22880,7 +22878,8 @@ void main() {
     if (params.progressEnabled) resetProgress();
     restoreRunParams();
     if (gui) gui.controllersRecursive().forEach((c) => c.updateDisplay());
-    game.paused = false; window.jellyCue?.start(0);
+    game.paused = false;
+    window.jellyCue?.start(0);
     game.pauseStart = 0;
     pauseModalEl.classList.remove("show");
     disarmPauseQuit();
@@ -23112,7 +23111,7 @@ void main() {
   }
   function settleGame(won) {
     if (game.over) return;
-    if(!won) window.jellyCue?.finish("fail");
+    if (!won) window.jellyCue?.finish("fail");
     game.over = true;
     resetMoveKeys();
     game.won = won;
@@ -23121,7 +23120,7 @@ void main() {
     goRewardEl.style.display = "none";
     game.runComplete = won && game.difficulty >= params.difficultyMax - 1;
     const title = game.runComplete ? "RUN COMPLETE" : won ? "YOU WIN" : "GAME OVER";
-    const sub = game.runComplete ? "\u4E5D\u5C40\u901A\u5173 / ALL 9 ROUNDS CLEARED" : won ? `\u751F\u5B58\u6210\u529F / SURVIVED \xB7 AP\u2265${params.winMinPoints}` : game.timeLeft <= 0 ? `\u70B9\u6570\u4E0D\u8DB3 / AP<${params.winMinPoints} \u672A\u8FBE\u6807` : "\u70B9\u6570\u8017\u5C3D / NO AP LEFT";
+    const sub = game.runComplete ? "\u4E5D\u5C40\u901A\u5173 / ALL 9 ROUNDS CLEARED" : won ? `\u751F\u5B58\u6210\u529F / SURVIVED \xB7 AP\u2265${params.winMinPoints}` : "";
     goTitleEl.textContent = title;
     goSubEl.textContent = sub;
     let grade = "B";
@@ -23141,7 +23140,7 @@ void main() {
         titleCn = "\u5E78\u5B58\u8005";
         titleEn = "SURVIVOR";
       }
-      window.jellyCue?.finish(game.runComplete ? "clear" : "rank"+grade);
+      window.jellyCue?.finish(game.runComplete ? "clear" : "rank" + grade);
       goRankEl.dataset.grade = grade;
       rankLetterEl.textContent = grade;
       rankTitleCnEl.textContent = titleCn;
@@ -23208,13 +23207,8 @@ void main() {
         restoreRunParams();
         if (gui) gui.controllersRecursive().forEach((c) => c.updateDisplay());
         goEarnEl.style.display = "none";
-        goUnlockEl.style.display = "block";
-        const lvTxt = (id) => {
-          const c = RELIC_POOL.find((x) => x.id === id);
-          return c ? c.name + " " + (progress.relics[id] || 0) + "/" + c.max + " \u5C42" : id;
-        };
-        const keptTxt = (keptRes.newly.length ? " \xB7 \u672C\u8F6E\u968F\u673A\u4FDD\u7559\uFF1A" + keptRes.newly.map(lvTxt).join("\u3001") : "") + ((keptRes.maxed || []).length ? " \xB7 \u6EE1\u7EA7\u6C38\u4E45\u4FDD\u7559\uFF1A" + keptRes.maxed.map(lvTxt).join("\u3001") + "\uFF08\u6548\u679C\u4E00\u76F4\u751F\u6548\uFF0C\u4E0D\u518D\u8FDB\u5361\u6C60\uFF09" : "") + (keptRes.all.length ? " \xB7 \u6C38\u4E45\u4FDD\u7559\u5171 " + keptRes.all.length + " \u5F20\uFF1A" + keptRes.all.map(lvTxt).join("\u3001") + "\uFF08\u4E0B\u8F6E\u5F00\u5C40\u5373\u751F\u6548\uFF0C\u53EF\u7EE7\u7EED\u53E0\u5C42\uFF09" : "");
-        goUnlockEl.textContent = (carry > 0 ? "\u672C\u8F6E\u7ED3\u675F \xB7 \u4FDD\u7559 " + carry + " \u73CD\u73E0\u5230\u4E0B\u4E00\u8F6E\uFF08" + Math.round(params.carryPearlRatio * 100) + "%\uFF0C\u5411\u4E0A\u53D6\u6574\uFF09" : "\u672C\u8F6E\u7ED3\u675F \xB7 \u672C\u8F6E\u6CA1\u6709\u5269\u4F59\u73CD\u73E0\u53EF\u7ED3\u8F6C") + keptTxt + " \xB7 \u672A\u4FDD\u7559\u7684\u5361\u4E0B\u8F6E\u4ECE LV.1 \u91CD\u65B0\u89E3\u9501";
+        goUnlockEl.style.display = "none";
+        goUnlockEl.textContent = "";
         updateGameHud();
       }
     } else {
@@ -23503,7 +23497,7 @@ void main() {
       resetHealFlowers();
       game.targetsSpawned = true;
     }
-    window.jellyCue?.tick(game.timeLeft,game.timeLeft-dt);
+    window.jellyCue?.tick(game.timeLeft, game.timeLeft - dt);
     game.timeLeft = Math.max(0, game.timeLeft - dt);
     if (game.timeLeft <= 0) {
       settleGame(game.points >= params.winMinPoints);
@@ -23685,7 +23679,7 @@ void main() {
           game.runPearlCat += pearlGain;
           saveProgress();
         }
-        if(pearlGain || !wasFull) window.jellyCue?.play(pearlGain ? "pearl" : "heal");
+        if (pearlGain || !wasFull) window.jellyCue?.play(pearlGain ? "pearl" : "heal");
         spawnHealEffects(fl.x, fl.y, pearlGain);
         game.healFlowers.splice(i, 1);
       }
@@ -24257,9 +24251,6 @@ void main() {
   }
   controls.enableRotate = false;
   controls.enableZoom = false;
-  statusDot.classList.add("manual");
-  statusText.textContent = "CHOOSE CONTROL / \u8BF7\u9009\u62E9\u64CD\u63A7\u65B9\u5F0F";
-  if (metricsText) metricsText.textContent = "POS \u4F4D\u7F6E: -- \xB7 \u9009\u62E9\u9F20\u6807\u6216 WASD \u79FB\u52A8";
   updateGameHud();
   function chooseControl(mode) {
     if (game.started) return;
@@ -24274,12 +24265,8 @@ void main() {
     const cn = keyboard ? "\u952E\u76D8\u63A7\u5236" : "\u9F20\u6807\u63A7\u5236";
     const en = keyboard ? "WASD CONTROL" : "MOUSE CONTROL";
     const moveText = keyboard ? "\u4F7F\u7528 WASD \u4E0A\u4E0B\u5DE6\u53F3\u79FB\u52A8" : "\u79FB\u52A8\u9F20\u6807\u63A7\u5236\u6C34\u6BCD";
-    if (controlLabelEl) controlLabelEl.textContent = `\u5B57\u7B26\u6C34\u6BCD \xB7 ${cn}`;
-    if (controlGoalEl) controlGoalEl.textContent = `GOAL \u76EE\u6807\uFF1A${moveText} \xB7 \u5DE6\u952E\u4E3E\u76FE \xB7 \u53F3\u952E\u91D1\u521A`;
     if (startSubEl) startSubEl.textContent = `\u5B57\u7B26\u6C34\u6BCD \xB7 ${cn} / ${en}`;
     if (ruleMoveEl) ruleMoveEl.textContent = `${moveText} \u2192 \u8EB2\u907F\u969C\u788D`;
-    statusText.textContent = keyboard ? "WASD MODE / \u952E\u76D8\u64CD\u63A7 \u2014 WASD \u79FB\u52A8\uFF0C\u5DE6\u952E\u4E3E\u76FE" : "MOUSE MODE / \u9F20\u6807\u64CD\u63A7 \u2014 \u79FB\u52A8\u8EB2\u907F\uFF0C\u5DE6\u952E\u4E3E\u76FE";
-    metricsText.textContent = keyboard ? "POS \u4F4D\u7F6E: -- \xB7 WASD \u4E0A\u4E0B\u5DE6\u53F3 \xB7 \u5DE6\u952E\u4E3E\u76FE" : "POS \u4F4D\u7F6E: -- \xB7 \u79FB\u52A8\u9F20\u6807\u8EB2\u907F \xB7 \u5DE6\u952E\u4E3E\u76FE";
     if (startHintEl) startHintEl.textContent = "\u70B9\u51FB\u753B\u9762 \u6216 \u6309\u7A7A\u683C / CLICK OR PRESS SPACE TO START";
     updateGameHud();
   }
@@ -24591,25 +24578,6 @@ void main() {
     velY = controlled ? 0 : (smoothFollowY - prevFollowY) * frameScale;
     prevFollowX = smoothFollowX;
     prevFollowY = smoothFollowY;
-    const posStr = introActiveNow ? "INTRO \u5F00\u573A\u52A8\u753B" : leftDetected ? `(${smoothFollowX.toFixed(2)}, ${smoothFollowY.toFixed(2)})` : "AUTO \u81EA\u7136\u6E38\u5F0B";
-    metricsText.textContent = introActiveNow ? `\u5F00\u573A\u52A8\u753B\u4E2D / ${inputMode === "keyboard" ? "WASD" : "\u9F20\u6807"}\u64CD\u63A7\u5373\u5C06\u5F00\u542F` : `POS \u4F4D\u7F6E: ${posStr} \xB7 \u8EB2\u5F00\u5C0F\u9C7C DON'T GET HIT`;
-    if (game.rewardOpen) {
-      statusDot.classList.remove("active");
-      statusDot.classList.add("manual");
-      statusText.textContent = "CLEAR BONUS / \u70B9\u51FB\u5361\u7247\u9009\u9053\u5177";
-    } else if (introActiveNow) {
-      statusDot.classList.remove("active");
-      statusDot.classList.add("manual");
-      statusText.textContent = `INTRO / \u5F00\u573A\u5C55\u793A \u2014 ${inputMode === "keyboard" ? "WASD" : "\u9F20\u6807"}\u64CD\u63A7\u5373\u5C06\u5F00\u542F`;
-    } else if (controlled) {
-      statusDot.classList.remove("active");
-      statusDot.classList.add("manual");
-      statusText.textContent = `CONTROLLED ${((game.controlUntil - nowMs) / 1e3).toFixed(1)}s / \u88AB\u7AE0\u9C7C\u63A7\u5236\u4E2D`;
-    } else {
-      statusDot.classList.remove("manual");
-      statusDot.classList.add("active");
-      statusText.textContent = game.defending ? "SHIELD / \u4E3E\u76FE\u4E2D \u2014 \u677E\u5F00\u5DE6\u952E\u53EF\u518D\u6B21\u4E3E\u76FE" : inputMode === "keyboard" ? "WASD MODE / \u952E\u76D8\u64CD\u63A7 \u2014 WASD \u79FB\u52A8\uFF0C\u6309\u4F4F\u5DE6\u952E\u4E3E\u76FE" : "MOUSE MODE / \u9F20\u6807\u64CD\u63A7 \u2014 \u79FB\u52A8\u8EB2\u907F\uFF0C\u6309\u4F4F\u5DE6\u952E\u4E3E\u76FE";
-    }
     jellyfishGroup.visible = game.started && !game.over;
     if (game.over && game.won) {
       const danceT = Math.max(0, (nowMs - game.winStart) / 1e3);
@@ -24759,50 +24727,19 @@ void main() {
   window.addEventListener("resize", () => {
     resizeAsciiViewport();
   });
-  var uiCards = {
-    info: document.querySelector(".panel"),
-    hud: document.getElementById("game-hud")
-  };
+  var gameHudEl = document.getElementById("game-hud");
   var uiDock = document.getElementById("ui-dock");
-  var hiddenCards = /* @__PURE__ */ new Set();
-  function refreshUiDock() {
-    hiddenCards.clear();
-    Object.entries(uiCards).forEach(([key, el]) => {
-      if (el && el.classList.contains("ui-hidden")) hiddenCards.add(key);
-    });
-    uiDock.hidden = hiddenCards.size === 0;
-    uiDock.querySelectorAll("[data-restore]").forEach((btn) => {
-      const key = btn.dataset.restore;
-      btn.style.display = key === "all" || hiddenCards.has(key) ? "" : "none";
-    });
-  }
-  var allRestoreBtn = uiDock.querySelector('[data-restore="all"]');
-  if (allRestoreBtn) allRestoreBtn.style.display = "none";
-  document.addEventListener("click", (event) => {
-    const btn = event.target.closest("[data-ui-action]");
-    if (!btn) return;
-    const card = uiCards[btn.closest(".ui-controls")?.dataset.card];
-    if (!card) return;
-    if (btn.dataset.uiAction === "min") {
-      card.classList.toggle("minimized");
-    } else if (btn.dataset.uiAction === "close") {
-      card.classList.remove("minimized");
-      card.classList.add("ui-hidden");
-      refreshUiDock();
-    }
-    event.stopPropagation();
+  gameHudEl.querySelector(".ui-min").addEventListener("click", () => {
+    gameHudEl.classList.toggle("minimized");
   });
-  uiDock.addEventListener("click", (event) => {
-    const btn = event.target.closest("[data-restore]");
-    if (!btn) return;
-    const key = btn.dataset.restore;
-    if (key === "all") {
-      Object.values(uiCards).forEach((el) => el && el.classList.remove("ui-hidden"));
-    } else if (uiCards[key]) {
-      uiCards[key].classList.remove("ui-hidden");
-    }
-    refreshUiDock();
-    event.stopPropagation();
+  gameHudEl.querySelector(".ui-close").addEventListener("click", () => {
+    gameHudEl.classList.remove("minimized");
+    gameHudEl.classList.add("ui-hidden");
+    uiDock.hidden = false;
+  });
+  uiDock.querySelector('[data-restore="hud"]').addEventListener("click", () => {
+    gameHudEl.classList.remove("ui-hidden");
+    uiDock.hidden = true;
   });
   animate();
 })();
