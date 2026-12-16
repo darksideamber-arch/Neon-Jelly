@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
+  <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>NEON JELLY 卡牌素材检查</title>
   <style>
@@ -32,7 +33,7 @@
         const row = section.querySelector('.cards');
         for (let level = 0; level <= card.max; level++) {
           const figure = document.createElement('figure');
-          figure.innerHTML = `<img loading="lazy" decoding="async" src="assets/cards/${card.art}/${level}.webp" alt="${card.name} ${level} 层"><figcaption>${level === 0 ? '初始状态' : `叠加 ${level} 层`}</figcaption>`;
+          figure.innerHTML = `<img loading="lazy" decoding="async" src="assets/cards/${card.art}/${level}.webp${['time', 'rebound'].includes(card.id) ? '?v=hp90' : card.id === 'boba' ? '?v=boba30' : card.id === 'heal' ? '?v=heal1' : ''}" alt="${card.name} ${level} 层"><figcaption>${level === 0 ? '初始状态' : `叠加 ${level} 层`}</figcaption>`;
           row.appendChild(figure);
         }
         gallery.appendChild(section);

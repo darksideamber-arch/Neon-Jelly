@@ -497,6 +497,7 @@ const HEAL_FLOWER_IMG = "data:image/webp;base64,UklGRhg0AABXRUJQVlA4WAoAAAAQAAAA
 
 // ==================== 5.5 小游戏：躲避小鱼 ====================
 const ghPearls = document.getElementById('gh-pearls');
+const upPearls = document.getElementById('up-pearls');
 const ghLife = document.getElementById('gh-life');
 const ghTime = document.getElementById('gh-time');
 const roundHudValue = document.getElementById('round-hud-value');
@@ -506,6 +507,9 @@ const gameStartEl = document.getElementById('game-start');
 const startTitleEl = document.getElementById('start-title');
 const goTitleEl = document.getElementById('go-title');
 const goSubEl = document.getElementById('go-sub');
+const goLifeEl = document.getElementById('go-life');
+const goLifeGainEl = document.getElementById('go-life-gain');
+const goLifeRangeEl = document.getElementById('go-life-range');
 const goHintEl = document.getElementById('go-hint');
 const goRankEl = document.getElementById('go-rank');
 const rankLetterEl = document.getElementById('rank-letter');
@@ -616,16 +620,15 @@ const RELIC_POOL = [
   { id:'reduce', art:'mega-defense', icon:'◈', name:'大大防御魔法', en:'MEGA DEFENSE',   badge:'−5%',  type:'防御', desc:'举盾伤害再 −5%（与基础 −40% 加算，可叠 4 层至 −60%）', unlocked:true,  need:0,   max:4, apply:(t)=>{ t=t||params; t.defenseReduction = Math.min(0.6, +(t.defenseReduction + t.defenseStackPerCard).toFixed(2)); } },
   { id:'slim',   art:'yoga-jelly', icon:'◇', name:'瑜伽水母',     en:'YOGA JELLY',    badge:'−5%',  type:'身形', desc:'体型缩小 5%，更难被撞',       unlocked:false, need:40,  max:4, apply:(t)=>{ t=t||params; t.jellyScale = Math.max(0.22, t.jellyScale * 0.95); } },
   { id:'cat',    art:'cat-hotline', icon:'♥', name:'猫咪热线',     en:'CAT HOTLINE',   badge:'+2',   type:'回血', desc:'单局回血猫总数 +2 只（可叠 3 层，共 +6 只）', unlocked:true,  need:0,   max:3, apply:(t)=>{ t=t||params; t.flowerCount += 2; } },
-  { id:'rebound',art:'rebound', icon:'↟', name:'触底反弹',     en:'REBOUND',      badge:'→50', type:'保命', desc:'AP<30 时回血到 50，整轮仅触发一次（每层 +5）', unlocked:false, need:50, max:4, apply:()=>{} },
+  { id:'rebound',art:'rebound', icon:'↟', name:'触底反弹',     en:'REBOUND',      badge:'→50', type:'保命', desc:'0 < AP < 30 时回血到 50，整轮仅触发一次（每层 +5）', unlocked:false, need:50, max:4, apply:()=>{} },
   { id:'evade',  art:'diamond-jelly', icon:'✦', name:'金刚水母',     en:'DIAMOND JELLY', badge:'0.5s', type:'无敌', desc:'金刚模式：按鼠标右键触发，每层完全免伤 0.5 秒，最多叠 2 层至 1.0 秒', unlocked:false, need:70,  max:2, apply:()=>{} },
   { id:'dance',  art:'jelly-dance', icon:'≋', name:'水母之舞',     en:'JELLY DANCE',   badge:'10%',  type:'闪避', desc:'被小鱼/章鱼/鲨鱼命中时第 1 层 10% 概率闪避（整次碰撞无效），之后每层再 +10%，叠 4 层至 40%', unlocked:false, need:40,  max:4, apply:()=>{} },
-  { id:'heal',   art:'catnip', icon:'✿', name:'猫薄荷',       en:'CATNIP',        badge:'+1.5', type:'回血', desc:'吃到小猫回血 +1.5 AP',       unlocked:false, need:25,  max:4, apply:(t)=>{ t=t||params; t.flowerBonus += 1.5; } },
+  { id:'heal',   art:'catnip', icon:'✿', name:'猫薄荷',       en:'CATNIP',        badge:'+1', type:'回血', desc:'每层使吃猫回血增加 1 AP',       unlocked:false, need:25,  max:4, apply:(t)=>{ t=t||params; t.flowerBonus += 1; } },
   { id:'freeze', art:'heating-up', icon:'➤', name:'加热中',       en:'HEATING UP',    badge:'−15%', type:'控制', desc:'章鱼定身时间 −15%（下限 1s）', unlocked:false, need:20,  max:3, apply:(t)=>{ t=t||params; t.controlSeconds = Math.max(1, +(t.controlSeconds * 0.85).toFixed(2)); } },
   { id:'soft',   art:'soft-tentacle', icon:'◌', name:'柔软触手',     en:'SOFT TENTACLE', badge:'−2',   type:'减伤', desc:'撞小鱼伤害 −2 AP，最低 2',    unlocked:false, need:30,  max:3, apply:(t)=>{ t=t||params; t.hitPenalty = Math.max(2, t.hitPenalty - 2); } },
   { id:'armor',  art:'shark-armor', icon:'▤', name:'鲨鱼护甲',     en:'SHARK ARMOR',   badge:'−10',  type:'减伤', desc:'撞鲨鱼伤害 −10 AP，最低 8',   unlocked:false, need:50,  max:3, apply:(t)=>{ t=t||params; t.bossPenalty = Math.max(8, t.bossPenalty - 10); } },
-  { id:'time',   art:'life-egg', icon:'◷', name:'生命彩蛋',     en:'LIFE EGG',      badge:'+10 AP',type:'生命', desc:'每关开局多送 10 点生命额度（满血 110）；掉血优先扣额度，额度用完上限回到 100，最多叠 2 层至 120',  unlocked:false, need:70,  max:2, apply:()=>{} },
-  // 珍珠奶茶是一次性资金操作，不是每局重放的持续 buff：锁定在 confirmReward 执行，返还在 restartGame 开局执行。
-  { id:'boba',   art:'boba-milk-tea', icon:'◉', name:'珍珠奶茶',     en:'BOBA MILK TEA', badge:'×1.5', type:'投资', desc:'锁定当前 50% 珍珠，下局不可用；下下局返还 1.5 倍（净赚 50%）', unlocked:false, need:45, max:1, apply:()=>{} }
+  { id:'time',   art:'life-egg', icon:'◷', name:'生命彩蛋',     en:'LIFE EGG',      badge:'+5 AP', type:'生命', desc:'每关开局每层额外获得 5 AP，最多两层。受伤先扣额外血量',  unlocked:false, need:70,  max:2, apply:()=>{} },
+  { id:'boba',   art:'boba-milk-tea', icon:'◉', name:'珍珠奶茶',     en:'BOBA MILK TEA', badge:'+30%', type:'珍珠加成', desc:'接下来两局，每局通关额外获得本局珍珠的 30%', unlocked:false, need:45, max:1, apply:()=>{} }
 ];
 // ===== 重复选择（叠层）付费规则（用户 2026-12-04 定稿，同日二次修订 + 三次修订）=====
 // 首次解锁：按 need 付全额，解锁当次即拿到第 1 层（解锁 = 付费 + 生效，一次点击完成）。
@@ -683,18 +686,23 @@ let runParamSnapshot = null;
 //（GUI 改过初始值时以真实值为准）。
 const DIFFICULTY_BASE = {
   fishCount: 4, fishSpeed: 1.5, controlCount: 2, bossCount: 2, bossSpeed: 1,
-  flowerCount: 10, hitPenalty: 10, bossPenalty: 40, controlSeconds: 5,
+  flowerCount: 10, hitPenalty: 5, bossPenalty: 20, controlSeconds: 5,
   elementSpeed: 1, bossSize: 1.5, followRangeX: 1, followRangeY: 1, rushSeconds: 15,
-  defenseReduction: 0.4, defenseStackPerCard: 0.05, jellyScale: 0.4, maxPoints: 100, flowerBonus: 4
+  defenseReduction: 0.4, defenseStackPerCard: 0.05, jellyScale: 0.4, maxPoints: 30, flowerBonus: 3
 };
 let difficultyBaseline = null; // 难度基线（GUI 初始值，不含道具、不含逐关累乘）
 // 构造「本关实际基线」= 难度基线 + 玩家已持有的道具层数。
 // applyDifficulty（写进 params 供实际生成）与 computeLevelStats（说明面板显示）
 // 都从这里出发 → 说明 = 实际，构造方式只有这一份。
-function buildLevelBase() {
+function buildLevelBase(lv) {
   const base = {};
   const b = difficultyBaseline || DIFFICULTY_BASE;
   for (const k of Object.keys(DIFFICULTY_BASE)) base[k] = b[k];
+  // 先累加到本关基础伤害，再套用卡牌的减伤和下限，避免前几关的下限削弱后续叠层。
+  for (let i = 0; i <= lv && i < DIFFICULTY_STEPS.length; i++) {
+    base.hitPenalty += DIFFICULTY_STEPS[i].hitAdd;
+    base.bossPenalty += DIFFICULTY_STEPS[i].bossHitAdd;
+  }
   const baseCats = base.flowerCount;
   for (const card of RELIC_POOL) {
     const n = relicLevel(card);
@@ -744,9 +752,7 @@ const progress = {
                        //   与仅叠层付费的卡一律不参与随机保留。
   used: {},            // id -> true：这张卡已经被选过（使用过）至少一次（跟存档走；仅作记录，定价改看层数）
   reboundUsed: false,  // 触底反弹整轮仅一次：是否已触发（跨局保留，轮末清零）
-  bobaLocked: 0,       // 珍珠奶茶：当前被锁定的珍珠（结算时冻结，下局不可用）
-  bobaPending: 0,      // 珍珠奶茶：选卡登记，下一局结算拿到 K1 后锁定 50%
-  bobaRefundPending: 0,// 珍珠奶茶：已锁定，下一局结算拿到 K2 后返还 1.5 倍
+  bobaRoundsLeft: 0,   // 剩余生效局数，满级卡跨轮保留时不重复激活
   relicScope: 'run-v9'  // 存档标记：珍珠跨轮折算保留 + 开局抽卡 + 结转池(carryPool)与本轮余额分开记账
                       //   ↑ 版本号变更会让旧存档自动失效并清零（scope 不匹配 → else 分支归零）
 };
@@ -758,6 +764,7 @@ function persistProgress() {
       scope: progress.relicScope,
       pearls: progress.pearls,
       carryPool: progress.carryPool,
+      bobaRoundsLeft: progress.bobaRoundsLeft,
       wins: progress.wins,
       runs: progress.runs,
       runNo: progress.runNo,
@@ -775,9 +782,7 @@ function loadProgress() {
   // 这样每次打开页面都是干净的「第 1 轮 · 0 珍珠 · 无卡牌积累」，不会停在上一局的第 2/3 轮。
   progress.streak = 0;
   progress.reboundUsed = false;
-  progress.bobaLocked = 0;
-  progress.bobaPending = 0;
-  progress.bobaRefundPending = 0;
+  progress.bobaRoundsLeft = 0;
   progress.pearls = 0;
   progress.carryPool = 0;
   progress.wins = 0;
@@ -805,21 +810,18 @@ function canOfferRelic(c) { return relicLevel(c) < c.max; }  // 锁卡也进池�
 // 叠满 = 永久拥有：层数原样带进下一轮、开局即生效，只是它不再出现在抽卡池里（canOfferRelic 已挡住）。
 function isMaxedCard(c) { return relicLevel(c) >= c.max; }
 
-// ===== 生命彩蛋：每关开局赠送的「额外生命额度」 =====
-// 规则（2026-12-04 用户定稿）：生命彩蛋送的是水母开局初始生命（100）之上的**多余额度**，
-// 不是永久抬高生命上限。开局 AP = 100 + 额度（1 层 110 / 2 层 120）；
-// 掉血时**优先扣这份额度**，额度扣光后生命上限自动回到 100；
-// 之后吃回血猫，回血上限也只会是 100 —— 绝不会超过 100。
-// 额度每关重新赠送（卡牌层数是本轮资产，9 关每关都生效）。
-function lifeBonusLayers() { return progress.relics.time || 0; }             // 生命彩蛋层数
-function effectiveMaxPoints() {                                              // 当前生命上限（含剩余赠送额度）
-  return params.maxPoints + Math.max(0, game.bonusPoints || 0);
+// 开局血量是固定的评级基准。生命彩蛋先消耗，消耗后不通过回血猫补充。
+function lifeBonus() {
+  return Math.max(0, (progress.relics.time || 0) * Math.round(params.bonusPerCard));
 }
-function grantLifeBonus() {                                                  // 开局/下一关：发放赠送额度并把血量拉满
-  game.bonusPoints = Math.max(0, lifeBonusLayers() * Math.round(params.bonusPerCard));
-  game.points = params.maxPoints + game.bonusPoints;
+function effectiveMaxPoints() {
+  return params.maxPoints + game.bonusPoints;
 }
-// 掉血：扣 AP 的同时扣掉赠送额度（额度先被消耗光，生命上限随之回落到 100）
+function startLevelHealth() {
+  game.bonusPoints = lifeBonus();
+  game.openingPoints = effectiveMaxPoints();
+  game.points = game.openingPoints;
+}
 function applyDamage(dmg) {
   const d = Math.max(0, Math.round(dmg));
   game.points = Math.max(0, game.points - d);
@@ -883,25 +885,25 @@ function settleRunUnlocks() {
 }
 // ===== 肉鸽 9 局难度表（用户定稿 2026-11-30）=====
 // 每一项是「在上一局数值基础上」的变化量，逐局累积应用；
-// 道具先应用、难度后应用，所以道具加成在高难度局依然保留。
-// LV.1 基线 → LV.2 小鱼更多更快 → LV.3 章鱼×3（初始 2 只 → 6 只） → LV.4 小鱼提速0.5倍+伤害+3
-// → LV.5 鲨鱼×3+鲨鱼提速 → LV.6 无回血猫+伤害+2 → LV.7 活动范围−15%+全场提速0.5倍
-// → LV.8 定身更久+鲨鱼提速+回血猫×1.5+范围回初始 → LV.9 终局围攻（鱼+4·章鱼×1.25·撞鲨56·范围85%·鲨鱼195%）
+// 伤害增量在 buildLevelBase 中先于减伤卡计算，其余难度变化在 simulateDifficulty 中应用。
+// LV.1 基线 → LV.2 小鱼更多更快 → LV.3 章鱼×3（初始 2 只 → 6 只） → LV.4～6 小鱼速度分三步升至 LV.3 的 1.5 倍，LV.4 小鱼提速25%、撞鱼+3、撞鲨+10
+// → LV.5 鲨鱼×3+鲨鱼提速 → LV.6 无回血猫+伤害+2 → LV.7 撞鲨+10、活动范围−15%+全场提速0.5倍
+// → LV.8 定身更久+鲨鱼提速+回血猫×1.5+范围回初始 → LV.9 终局围攻（鱼+4·章鱼×1.25·撞鲨60·范围85%·鲨鱼195%）
 // 2026-12-06 按「温和加难」定稿同步自 NEON_JELLY_九关难度与可调数值表.xlsx（逐关变化量表）。
 // 冲刺期只在 LV.1 出现：LV.2 的 rushMul=0 把 rushSeconds 归零，之后各档保持 1（0×1=0）
 // 范围语义：rangeMul 为逐关连乘；rangeAbs 为「本关绝对占初始的百分比」，一旦设置即覆盖连乘结果，
 //           用于 LV7/LV8/LV9 的 −15% → 回初始 → −15% 非单调变化。
 const DIFFICULTY_STEPS = [
-  // desc            fishAdd fishMul octoMul bossMul bossSpd catMul hitAdd bossHitMul freezeMul rangeMul speedMul rushMul rangeAbs bossSizeMul
-  { desc:'标准难度',      fishAdd:0, fishMul:1,   octoMul:1, bossMul:1, bossSpd:1,   catMul:1, hitAdd:0, bossHitMul:1, freezeMul:1,   rangeMul:1,   speedMul:1,   rushMul:1 },
-  { desc:'小鱼数量/速度×2·无冲刺', fishAdd:4, fishMul:2, octoMul:1, bossMul:1, bossSpd:1, catMul:1, hitAdd:0, bossHitMul:1, freezeMul:1, rangeMul:1, speedMul:1, rushMul:0 },
-  { desc:'章鱼×3',        fishAdd:0, fishMul:1,   octoMul:3, bossMul:1, bossSpd:1,   catMul:1, hitAdd:0, bossHitMul:1, freezeMul:1,   rangeMul:1,   speedMul:1,   rushMul:1 },
-  { desc:'章鱼累计×4·伤害+3', fishAdd:0, fishMul:1.5, octoMul:1.333, bossMul:1, bossSpd:1, catMul:1, hitAdd:3, bossHitMul:1, freezeMul:1, rangeMul:1, speedMul:1, rushMul:1 },
-  { desc:'鲨鱼×3·鲨鱼提速', fishAdd:0, fishMul:1,   octoMul:1, bossMul:3, bossSpd:1.15, catMul:1, hitAdd:0, bossHitMul:1, freezeMul:1, rangeMul:1, speedMul:1, rushMul:1 },
-  { desc:'关卡无自带回血猫·伤害+2', fishAdd:0, fishMul:1,   octoMul:1, bossMul:1, bossSpd:1, catMul:0, hitAdd:2, bossHitMul:1, freezeMul:1,   rangeMul:1,   speedMul:1,   rushMul:1 },
-  { desc:'范围−15%·回血猫恢复·全场提速', fishAdd:0, fishMul:1, octoMul:1, bossMul:1, bossSpd:1, catMul:1, hitAdd:0, bossHitMul:1, freezeMul:1, rangeMul:1,   speedMul:1.5, rushMul:1, rangeAbs:0.85 },
-  { desc:'定身更久·鲨鱼提速·猫×1.5·范围回初始', fishAdd:0, fishMul:1, octoMul:1, bossMul:1, bossSpd:1.4, catMul:1.5, hitAdd:0, bossHitMul:1, freezeMul:1.5, rangeMul:1, speedMul:1, rushMul:1, rangeAbs:1 },
-  { desc:'终局围攻·鱼+4·章鱼+25%·撞鲨×1.4·范围−15%·鲨鱼放大', fishAdd:4, fishMul:1, octoMul:1.25, bossMul:1, bossSpd:1, catMul:1, hitAdd:0, bossHitMul:1.4, freezeMul:1, rangeMul:1, speedMul:1, rushMul:1, rangeAbs:0.85, bossSizeMul:1.3 }
+  // desc            fishAdd fishMul octoMul bossMul bossSpd catMul hitAdd bossHitAdd freezeMul rangeMul speedMul rushMul rangeAbs bossSizeMul
+  { desc:'标准难度',      fishAdd:0, fishMul:1,   octoMul:1, bossMul:1, bossSpd:1,   catMul:1, hitAdd:0, bossHitAdd:0, freezeMul:1,   rangeMul:1,   speedMul:1,   rushMul:1 },
+  { desc:'小鱼数量/速度×2·无冲刺', fishAdd:4, fishMul:2, octoMul:1, bossMul:1, bossSpd:1, catMul:1, hitAdd:0, bossHitAdd:0, freezeMul:1, rangeMul:1, speedMul:1, rushMul:0 },
+  { desc:'章鱼×3',        fishAdd:0, fishMul:1,   octoMul:3, bossMul:1, bossSpd:1,   catMul:1, hitAdd:0, bossHitAdd:0, freezeMul:1,   rangeMul:1,   speedMul:1,   rushMul:1 },
+  { desc:'章鱼累计×4·撞鱼+3·撞鲨+10', fishAdd:0, fishMul:1.25, octoMul:1.333, bossMul:1, bossSpd:1, catMul:1, hitAdd:3, bossHitAdd:10, freezeMul:1, rangeMul:1, speedMul:1, rushMul:1 },
+  { desc:'鲨鱼×3·鲨鱼提速', fishAdd:0, fishMul:1.1, octoMul:1, bossMul:3, bossSpd:1.15, catMul:1, hitAdd:0, bossHitAdd:0, freezeMul:1, rangeMul:1, speedMul:1, rushMul:1 },
+  { desc:'关卡无自带回血猫·撞鱼+2', fishAdd:0, fishMul:12/11,   octoMul:1, bossMul:1, bossSpd:1, catMul:0, hitAdd:2, bossHitAdd:0, freezeMul:1,   rangeMul:1,   speedMul:1,   rushMul:1 },
+  { desc:'范围−15%·回血猫恢复·全场提速·撞鲨+10', fishAdd:0, fishMul:1, octoMul:1, bossMul:1, bossSpd:1, catMul:1, hitAdd:0, bossHitAdd:10, freezeMul:1, rangeMul:1,   speedMul:1.5, rushMul:1, rangeAbs:0.85 },
+  { desc:'定身更久·鲨鱼提速·猫×1.5·范围回初始', fishAdd:0, fishMul:1, octoMul:1, bossMul:1, bossSpd:1.4, catMul:1.5, hitAdd:0, bossHitAdd:0, freezeMul:1.5, rangeMul:1, speedMul:1, rushMul:1, rangeAbs:1 },
+  { desc:'终局围攻·鱼+4·章鱼+25%·撞鲨+20·范围−15%·鲨鱼放大', fishAdd:4, fishMul:1, octoMul:1.25, bossMul:1, bossSpd:1, catMul:1, hitAdd:0, bossHitAdd:20, freezeMul:1, rangeMul:1, speedMul:1, rushMul:1, rangeAbs:0.85, bossSizeMul:1.3 }
 ];
 
 // ===== 难度模拟：唯一的累乘实现 =====
@@ -912,6 +914,8 @@ const DIFFICULTY_STEPS = [
 function simulateDifficulty(base, lv) {
   const c = {};
   for (const k of Object.keys(DIFFICULTY_BASE)) c[k] = base[k];
+  // lv 从 0 开始，始终从第一关基线计算，重试和预览不会重复累加。
+  c.maxPoints = Math.min(params.pointsCap, base.maxPoints + lv * params.pointsPerLevel);
   const baseX = c.followRangeX, baseY = c.followRangeY, baseBoss = c.bossSize;
   // 卡牌带来的猫（猫咪热线）：LV.6 的 catMul=0 只清掉关卡自带的猫，卡牌加成保留。
   const cardCats = Math.max(0, base.cardCats || 0);
@@ -937,8 +941,6 @@ function simulateDifficulty(base, lv) {
       }
       c.flowerCount = Math.max(0, Math.round(c.flowerCount * d.catMul));
     }
-    c.hitPenalty = Math.max(1, c.hitPenalty + d.hitAdd);
-    c.bossPenalty = Math.max(1, Math.round(c.bossPenalty * d.bossHitMul));
     c.controlSeconds = +(c.controlSeconds * d.freezeMul).toFixed(2);
     // rangeAbs：本关绝对范围（占初始的百分比），覆盖前面所有连乘结果；
     // 未设置则按 rangeMul 逐关连乘。用于 LV7/LV8/LV9 的 −10%→回初始→−10%。
@@ -961,7 +963,7 @@ function simulateDifficulty(base, lv) {
 function applyDifficulty(lv) {
   // 基线 = 难度基线 + 玩家已持有的道具层数（buildLevelBase），
   // 与关卡说明面板 computeLevelStats 完全同源 → 说明 = 实际。
-  const c = simulateDifficulty(buildLevelBase(), lv);
+  const c = simulateDifficulty(buildLevelBase(lv), lv);
   for (const k of Object.keys(c)) params[k] = c[k];
 }
 function difficultyLevel() {
@@ -1005,7 +1007,7 @@ function buildBriefChanges(lv) {
   const pct = (v) => Math.round(v * 100) + '%';
   // 小鱼
   if (cur.fish !== prev.fish) out.push('小鱼 ' + prev.fish + ' → ' + cur.fish + ' 条');
-  if (cur.fishSpd !== prev.fishSpd) out.push('小鱼速度 ×' + (cur.fishSpd / prev.fishSpd).toFixed(1).replace('.0', ''));
+  if (cur.fishSpd !== prev.fishSpd) out.push('小鱼速度 ×' + +(cur.fishSpd / prev.fishSpd).toFixed(2));
   // 章鱼
   if (cur.octo !== prev.octo) out.push('章鱼 ' + prev.octo + ' → ' + cur.octo + ' 只');
   if (cur.freeze !== prev.freeze) out.push('章鱼定身 ' + prev.freeze + 's → ' + cur.freeze + 's');
@@ -1041,13 +1043,13 @@ const LEVEL_BRIEFS = LEVEL_BRIEF_TITLES.map((title, lv) => ({
 // 关卡说明数值：与 applyDifficulty 完全同源（含 LV.6 禁用猫、LV.7 恢复），保证说明=实际。
 // 基线取 difficultyBaseline（GUI 真实初始值，每局 prepareRun 时捕获），不取硬编码常量。
 function computeLevelStats(lv) {
-  const c = simulateDifficulty(buildLevelBase(), lv);
+  const c = simulateDifficulty(buildLevelBase(lv), lv);
   return {
     fish: c.fishCount, fishSpd: c.fishSpeed, octo: c.controlCount,
     boss: c.bossCount, bossSpd: c.bossSpeed, bossHit: c.bossPenalty,
     cat: c.flowerCount, hit: c.hitPenalty, freeze: c.controlSeconds,
     range: c.followRangeX, spd: c.elementSpeed, rush: c.rushSeconds, bossSize: c.bossSize,
-    fishBonus: c.flowerBonus
+    fishBonus: c.flowerBonus, basePoints: c.maxPoints, openingPoints: c.maxPoints + lifeBonus()
   };
 }
 // 跨轮结转：把本轮剩余珍珠按 carryPearlRatio（20%）折算，带进下一轮（向上取整）。
@@ -1067,9 +1069,10 @@ function carryOverPearls() {
 // 手动 RESET：珍珠/解锁/道具/连胜全部归零（含持久层，真正清空存档）
 // 注：解锁卡与卡牌效果一样属于「本轮战果」，每轮结束都会清零，需重新花珍珠解锁。
 function resetProgress() {
+  game.lastEarlyOffers = [];
   progress.pearls = 0; progress.carryPool = 0; progress.wins = 0; progress.runs = 0; progress.runNo = 1; progress.streak = 0; progress.unlocked = {}; progress.kept = {}; progress.relics = {}; progress.used = {}; progress.paidThisRun = {};
   progress.reboundUsed = false;
-  progress.bobaLocked = 0; progress.bobaPending = 0; progress.bobaRefundPending = 0;
+  progress.bobaRoundsLeft = 0;
   // 轮末标记一并复位：回到第 1 轮后，下一次 GAME OVER 必须能重新结算与 +1
   game.runNoBumped = false;
   saveProgress();
@@ -1089,6 +1092,7 @@ function bumpRunNo() {
 loadProgress();
 
 const game = {
+  openingPoints: params.maxPoints, // 评级分母固定为本关开局血量
   points: params.maxPoints,   // 当前点数（满 = maxPoints + 生命彩蛋剩余额度），归零则 GAME OVER
   bonusPoints: 0,             // 生命彩蛋赠送的剩余生命额度：掉血优先扣它，扣光后生命上限回到 params.maxPoints
   timeLeft: params.gameDuration, // 剩余秒数，归零且还有点数则胜利
@@ -1130,6 +1134,7 @@ const game = {
   rewardPending: false,   // 胜利结算已显示、等待玩家进入三选一
   rewardOpen: false,      // 通关三选一面板是否打开
   rewardCards: [],        // 本局通关抽出的候选道具（当前显示的那一页）
+  lastEarlyOffers: [],    // 前三关上次展示的首批卡牌，用于轮换选项
   rewardInitialCards: [], // 第 1 页：本局最初抽出的三选一
   rewardRerolledCards: [],// 第 2 页：花珍珠「换一批」后抽出的三选一（与第 1 页不重复）
   rewardPage: 0,          // 当前显示第几页：0=最初卡面，1=换后卡面（换过一批后可来回切换）
@@ -1688,7 +1693,7 @@ function startFreshRun() {
   game.difficulty = 0;
   resetRewardRun();
   game.bonusPoints = 0;
-  game.points = params.maxPoints;
+  game.openingPoints = game.points = params.maxPoints;
   game.timeLeft = params.gameDuration;
   game.won = false;
   game.over = false;
@@ -1876,11 +1881,6 @@ function prepareRun() {
   snapshotRunParams();
   game.difficulty = difficultyLevel();
   syncRoundHud();   // 开局立刻同步轮次显示，不等下一次 HUD 刷新
-  // 重放道具：按 relics 的层数逐层 apply（保留卡的层数跨轮累计，开局即生效）
-  for (const c of RELIC_POOL) {
-    const n = relicLevel(c);
-    for (let i = 0; i < n; i++) c.apply();
-  }
   applyDifficulty(game.difficulty);
   if (gui) gui.controllersRecursive().forEach((c) => c.updateDisplay());
 }
@@ -1929,11 +1929,12 @@ function resetRewardRun() {
 function rewardArt(c, level) {
   const image = new Image();
   image.decoding = 'async';
-  image.src = 'assets/cards/' + c.art + '/' + level + '.webp';
-  image.alt = c.name + ' ' + c.en + ' · 当前 ' + level + '/' + c.max + ' 层';
+  image.src = 'assets/cards/' + c.art + '/' + level + '.webp' + (['time', 'rebound'].includes(c.id) ? '?v=hp90' : c.id === 'boba' ? '?v=boba30' : c.id === 'heal' ? '?v=heal1' : '');
+  image.alt = c.name + ' ' + c.en + ' · 当前 ' + level + '/' + c.max + ' 层 · ' + c.desc;
   return image;
 }
 function drawRewardCards() {
+  syncPearlBalance();
   upCardsEl.innerHTML = '';
   if (upNoticeEl) upNoticeEl.textContent = '';
   game.rewardCards.forEach((c, i) => {
@@ -2057,7 +2058,7 @@ function rerollReward() {
     if (upNoticeEl) upNoticeEl.textContent = '卡池已无更多可换的卡 · 直接选一张吧';
     return;
   }
-  const next = rollRewardCards(fresh);
+  const next = rollRewardCards(fresh, false, cost);
   if (!next.length) return;
   progress.pearls -= cost;
   saveProgress();
@@ -2175,19 +2176,17 @@ function payAndTakeCard(c, i, nowMs) {
   }
   progress.used[c.id] = true;                     // 这张卡被选过了（跟存档走，仅记录）
   progress.pearls -= cost;                        // 已解锁卡：按叠层比例扣费
+  syncPearlBalance();
   saveProgress();
   animateRewardTake(c, nowMs, cost, wasLocked);
 }
 // 付费完成后登记卡牌效果并收起面板（效果下一局生效，沿用原有结算流程）。
 function applyRewardCard(card, nowMs, paidCost, wasLocked) {
   progress.relics[card.id] = relicLevel(card) + 1;
-  // 珍珠奶茶：解锁/叠层价已在 payAndTakeCard 扣除；这里只登记投资，
-  // 真正锁定在下局结算拿到 K1 后执行。锁定额 = (余额 + K1) × 锁定比例；返还额 = 锁定额 × 倍率，
-  // 在下下局结算拿到 K2 后到账。
   let bobaNote = '';
   if (card.id === 'boba') {
-    progress.bobaPending = 1;
-    bobaNote = ' · 下局结算锁定 ' + Math.round(params.bobaLockRatio * 100) + '% 珍珠 · 下下局结算返还 ' + params.bobaReturnMul + ' 倍';
+    progress.bobaRoundsLeft = params.bobaBonusRounds;
+    bobaNote = ' · 接下来 ' + progress.bobaRoundsLeft + ' 局通关珍珠 +' + Math.round(params.bobaBonusRatio * 100) + '%';
   }
   saveProgress();
   const isRunStartPick = game.rewardMode === 'runStart';
@@ -2219,12 +2218,8 @@ function applyRewardCard(card, nowMs, paidCost, wasLocked) {
   spawnRewardEffect(card, nowMs);
   updateGameHud();
 }
-// 从给定卡池抽 n 张：Fisher-Yates 等概率 + 前三局教学固定「2 初始 + 1 特殊」+ 防卡死兜底。
-// 首次抽卡与「换一批」共用，保证刷新后仍遵守同一套发牌规则。
-// isRunStart：新一轮开局前的抽卡。教学局的「2 初始 + 1 特殊」固定结构只适用于
-// 首次上手的前几局；开局抽卡要让玩家用折算保留的珍珠自由解锁/挑选，
-// 每轮都推最便宜锁卡会让多轮下来手感重复，故此处跳过教学固定结构，走正常随机 + 防卡死兜底。
-function rollRewardCards(pool, isRunStart) {
+// 换一批时按扣除换卡费后的余额判断，第二页仍只从未展示的牌中抽取。
+function rollRewardCards(pool, isRunStart, rerollCost = 0) {
   const n = Math.min(params.rewardChoiceCount, pool.length);
   if (!n) return [];
   // Fisher-Yates：sort(() => Math.random()-0.5) 的分布不均匀，三选一必须等概率
@@ -2234,34 +2229,24 @@ function rollRewardCards(pool, isRunStart) {
     [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
   let cards = shuffled.slice(0, n);
-  // 前三局教学局：固定「2 张初始牌 + 1 张特殊牌」，绝不出现超高 need 买不起的卡。
-  // 特殊牌优先级：买得起的最低价锁卡 → 已解锁可叠加卡 → 池里 need 最低的卡（兜底）。
-  if (!isRunStart && progress.wins <= 3 && n >= 3) {
-    const byNeed = (a, b) => a.need - b.need;
-    const starters = shuffled.filter(c => c.need === 0);
-    const affordableLocks = shuffled.filter(c => c.need > 0 && !isCardUnlocked(c) && progress.pearls >= c.need).sort(byNeed);
-    const unlockedSpare = shuffled.filter(c => isCardUnlocked(c) && c.need > 0 && relicLevel(c) < c.max && progress.pearls >= stackCost(c, relicLevel(c))).sort(byNeed);
-    const firstCards = starters.slice(0, 2);
-    const special = affordableLocks[0] || unlockedSpare[0] || shuffled.slice().sort(byNeed)[0];
-    if (special && !firstCards.includes(special)) firstCards.push(special);
-    // 初始牌若已叠满导致不足 n 张：先补可确认的卡（买得起当前价格），再按 need 升序兜底
-    const usable = c => { const k = nextPickCost(c); return k !== null && progress.pearls >= k; };
-    if (firstCards.length < n) {
-      for (const c of shuffled.filter(usable).sort(byNeed)) {
-        if (firstCards.length >= n) break;
-        if (!firstCards.includes(c)) firstCards.push(c);
-      }
-    }
-    if (firstCards.length < n) {
-      for (const c of shuffled.slice().sort(byNeed)) {
-        if (firstCards.length >= n) break;
-        if (!firstCards.includes(c)) firstCards.push(c);
-      }
-    }
-    cards = firstCards.slice(0, n);
+  const budget = progress.pearls - rerollCost;
+  const usable = c => {
+    const cost = nextPickCost(c);
+    return cost !== null && cost <= budget;
+  };
+  if (!isRunStart && game.difficulty < 3) {
+    // 每轮前三关保留一个免费位。其余优先给买得起的特殊卡，同档先选上次没出现的。
+    const recent = c => game.lastEarlyOffers.includes(c.id);
+    const rotate = list => list.sort((a, b) => Number(recent(a)) - Number(recent(b)));
+    const free = rotate(shuffled.filter(c => c.need === 0));
+    const special = shuffled.filter(c => c.need > 0);
+    const affordable = rotate(special.filter(usable));
+    const locked = special.filter(c => !usable(c)).sort((a, b) =>
+      nextPickCost(a) - nextPickCost(b) || Number(recent(a)) - Number(recent(b)));
+    cards = [...free.slice(0, 1), ...affordable, ...free.slice(1), ...locked].slice(0, n);
+    if (!rerollCost) game.lastEarlyOffers = cards.map(c => c.id);
   }
-  // 防卡死：若抽出的全是「当前价格买不起」的卡，替换成一张当前可确认的卡
-  const usable = c => { const k = nextPickCost(c); return k !== null && progress.pearls >= k; };
+  // 有可用卡时，确保至少能选一张。
   if (!cards.some(usable)) {
     const fallback = shuffled.find(usable);
     if (fallback) cards[n - 1] = fallback;
@@ -2269,7 +2254,7 @@ function rollRewardCards(pool, isRunStart) {
   return cards;
 }
 // 打开三选一面板。
-// mode='roundEnd'：局末常规三选一（教学局固定 2 初始 + 1 特殊）。
+// mode='roundEnd'：局末常规三选一（前三关轮换可负担的特殊卡）。
 // mode='runStart'：新一轮开局前的抽卡 —— 此时卡牌效果已清零、珍珠带结转余额进来，
 //   目的是让玩家用结转到的珍珠先解锁/拿一张卡，作为新一轮的第一张牌。
 function openReward(mode) {
@@ -2465,7 +2450,7 @@ function quitFromPause() {
   game.runPearlCat = 0;
   hideRoundBanner();
   game.bonusPoints = 0;
-  game.points = params.maxPoints;
+  game.openingPoints = game.points = params.maxPoints;
   game.timeLeft = params.gameDuration;
   game.won = false;
   game.over = false;
@@ -2493,7 +2478,7 @@ function openLevelIntro(nowMs) {
   liTitleEl.textContent = brief.title;
   liChangesEl.innerHTML = brief.changes.map(t => '<div class="li-change">' + t + '</div>').join('');
   const rushTxt = s.rush > 0 ? '开场 ' + s.rush + 's 冲刺' : '无冲刺';
-  liStatsEl.innerHTML = '小鱼 ' + s.fish + ' 条 ×' + s.fishSpd
+  liStatsEl.innerHTML = '开局 ' + s.openingPoints + ' AP · 小鱼 ' + s.fish + ' 条 ×' + s.fishSpd
     + ' · 章鱼 ' + s.octo + ' 只 · 鲨鱼 ' + s.boss + ' 条 ×' + s.bossSpd
     + '<br>回血猫 ' + s.cat + ' 只 · 撞鱼 −' + s.hit + ' AP · 撞鲨 −' + s.bossHit + ' AP'
     + '<br>定身 ' + s.freeze + 's · 活动范围 ' + Math.round(s.range * 100) + '% · 全场 ×' + s.spd + ' · ' + rushTxt;
@@ -2612,7 +2597,7 @@ function quitToStart() {
   runSummaryEl.classList.remove('show');
   resetRewardRun();
   game.bonusPoints = 0;
-  game.points = params.maxPoints;
+  game.openingPoints = game.points = params.maxPoints;
   game.timeLeft = params.gameDuration;
   game.won = false;
   game.over = false;
@@ -2634,7 +2619,7 @@ function startGame() {
   game.runCleared = false;   // 新一轮开始，复位通关清零标记
   game.runNoBumped = false;  // 新一轮：允许下一次轮末 +1
   prepareRun();                        // 套用已拥有道具 + 本局难度
-  grantLifeBonus();                   // 开局发放生命彩蛋赠送额度（1 层 110 / 2 层 120）
+  startLevelHealth();
   resetRewardRun();                    // 奖励面板只在结算出现，开局先收起
   resetDefense();                      // 开局不继承上一场的举盾状态
   game.winStart = performance.now();   // 开始框像素水母动画起点
@@ -2682,36 +2667,16 @@ function showStartPageAfterDraw() {
   updateGameHud();
 }
 
-// 珍珠奶茶结算钩子：必须在「本局珍珠 K 已发放」之后调用。
-// 先返还上上局锁定的本金×倍率，再按当前余额锁定 50%（下局结算再返还）。
-// allowLock=false 用于终局：本轮即将结束，不再开启新的投资。
-function applyBobaAtSettle(allowLock) {
-  let note = '';
-  if (progress.bobaRefundPending) {
-    const locked = progress.bobaLocked;
-    const refund = Math.round(locked * params.bobaReturnMul);
-    progress.bobaLocked = 0;
-    progress.bobaRefundPending = 0;
-    if (refund > 0) {
-      progress.pearls += refund;
-      note = ' · ◉奶茶返还 +' + refund;
-    }
-  }
-  if (allowLock !== false && progress.bobaPending) {
-    progress.bobaPending = 0;
-    const ratio = Math.max(0, Math.min(0.9, params.bobaLockRatio));
-    const locked = Math.floor(progress.pearls * ratio);
-    if (locked > 0) {
-      progress.pearls -= locked;
-      progress.bobaLocked = locked;
-      progress.bobaRefundPending = 1;
-      note += ' · ◉奶茶锁定 ' + locked + '（下局结算返还 ' + Math.round(locked * params.bobaReturnMul) + '）';
-    }
-  }
-  return note;
+// 只在结算时消耗一局。失败没有加成，剩余局数随满级卡带入下一轮。
+function takeBobaBonus(won, earned) {
+  if (progress.bobaRoundsLeft <= 0) return 0;
+  progress.bobaRoundsLeft--;
+  return won ? Math.round(earned * params.bobaBonusRatio) : 0;
 }
-function settleGame(won) {
-  if (game.over) return;
+// 血量归零立即失败。只要还有血量，就必须等倒计时结束才结算。
+function settleGame() {
+  if (game.over || (game.points > 0 && game.timeLeft > 0)) return;
+  const won = game.points > 0;
   if(!won) window.jellyCue?.finish("fail");
   game.over = true;
   resetMoveKeys();
@@ -2719,25 +2684,25 @@ function settleGame(won) {
   resetDefense();   // 结算时撤掉护盾
   resetRewardRun(); // 结算先只显示结果，奖励面板等玩家确认后再出现
   goRewardEl.style.display = 'none';   // 清掉上一局选到的道具提示
-  // 第 9 局通关 = 本轮完成：不再发珍珠/不进奖励，点击 NEW RUN 开启全新一轮
+  // 第 9 局通关不发评级珍珠，不再选卡，庆祝结束后重置。
   game.runComplete = won && game.difficulty >= params.difficultyMax - 1;
+  // 评级直接比较未取整的血量，显示百分比向下保留一位，避免未达标却显示 90%。
+  const scaledAP = game.points * 100;
+  const percent = Math.floor(scaledAP * 10 / game.openingPoints) / 10;
   const title = game.runComplete ? 'RUN COMPLETE' : (won ? 'YOU WIN' : 'GAME OVER');
   const sub = game.runComplete
     ? '九局通关 / ALL 9 ROUNDS CLEARED'
-    : (won ? `生存成功 / SURVIVED · AP≥${params.winMinPoints}` : '');
+    : (won ? `生存成功 · 剩余 ${game.points}/${game.openingPoints} AP · ${percent}%` : '');
   // 胜利隐藏 YOU WIN 行（CSS 控制），失败保留 GAME OVER
   goTitleEl.textContent = title;
   goSubEl.textContent = sub;
-  // 胜利评级（按剩余 AP 绝对值）：AP≥95 为 S，AP≥80 为 A，AP≥65 为 B。
-  // B 级下限 = winMinPoints 胜利线（默认 65），二者本就是同一条线：达标胜利即至少 B。
-  // 生命彩蛋抬高上限后剩余 AP 天然更高，更容易拿高评级——这正是它作为高级投资卡的价值。
+  // 开局额外血量计入分母，受伤后不降低评级门槛。
   let grade = 'B';
   if (won) {
-    const ap = Math.max(0, game.points);
     let titleCn, titleEn;
-    if (ap >= params.rankSPoints) { grade = 'S'; titleCn = '深海女王'; titleEn = 'QUEEN OF THE DEEP'; }
-    else if (ap >= params.rankAPoints) { grade = 'A'; titleCn = '灵动水母'; titleEn = 'NIMBLE JELLYFISH'; }
-    else { grade = 'B'; titleCn = '幸存者'; titleEn = 'SURVIVOR'; }   // ap ≥ winMinPoints(65) 才会到这里
+    if (scaledAP >= game.openingPoints * params.rankSPercent) { grade = 'S'; titleCn = '深海女王'; titleEn = 'QUEEN OF THE DEEP'; }
+    else if (scaledAP >= game.openingPoints * params.rankAPercent) { grade = 'A'; titleCn = '灵动水母'; titleEn = 'NIMBLE JELLYFISH'; }
+    else { grade = 'B'; titleCn = '幸存者'; titleEn = 'SURVIVOR'; }
     window.jellyCue?.finish(game.runComplete ? "clear" : "rank"+grade);
     goRankEl.dataset.grade = grade;
     rankLetterEl.textContent = grade;
@@ -2758,39 +2723,36 @@ function settleGame(won) {
     } else {
       progress.streak = 0;   // 肉鸽式：本轮结束，下一局从 LV.1 重新开始
     }
+    // 满血吃猫的珍珠已在局内入账。这里只补评级和奶茶，历史余额不参与计算。
+    const rankPearl = grade === 'S' ? params.pearlsRankS
+      : grade === 'A' ? params.pearlsRankA : params.pearlsRankB;
+    const earn = won && !game.runComplete ? Math.max(1, Math.round(rankPearl)) : 0;
+    const catPart = game.runPearlCat;
+    const bonus = takeBobaBonus(won, earn + catPart);
+    game.runPearlRank = earn;
+    progress.pearls += earn + bonus;
     if (game.runComplete) {
       // 九关全通关：珍珠、卡牌、卡牌效果、已解锁卡、连胜全部清零 → 从 0 开始玩全新的游戏。
       // 此路径不做 20% 折算（与 GAME OVER 不同）：通关是完整轮回的终点，
       // 结算成绩照常展示，通关动画结束后由 endFinale 自动回到开始页。
-      const bobaNote = applyBobaAtSettle(false);   // 终局只结清旧账，不再开启新投资
       progress.streak = 0;
       progress.relics = {};            // 卡牌效果层数清零
       progress.unlocked = {};          // 已解锁卡清零
       progress.paidThisRun = {};       // 本轮解锁付费记录清零
       progress.carryPool = 0;          // 结转池一并清零（通关是完整轮回的终点）
       progress.reboundUsed = false;
-      progress.bobaLocked = 0; progress.bobaPending = 0; progress.bobaRefundPending = 0;
+      progress.bobaRoundsLeft = 0;
       persistProgress();
       goEarnEl.style.display = 'none';
       goUnlockEl.style.display = 'block';
-      goUnlockEl.textContent = '本轮完成 · 全部累积清零（珍珠 / 卡牌 / 卡牌效果）· 庆祝动画结束后自动回到开始页，从 LV.1 全新开始' + bobaNote;
+      goUnlockEl.textContent = '本轮完成 · 全部累积清零（珍珠 / 卡牌 / 卡牌效果）· 庆祝动画结束后自动回到开始页，从 LV.1 全新开始' + (bonus ? ' · 珍珠奶茶 +' + bonus : '');
     } else if (won) {
-      // 珍珠按评级直接发放：S 25 / A 20 / B 15（CONFIG 可调），不再挂分数；失败/终局不发
-      const rankPearl = grade === 'S' ? params.pearlsRankS
-        : grade === 'A' ? params.pearlsRankA
-        : params.pearlsRankB;
-      const earn = Math.max(1, Math.round(rankPearl));
-      progress.pearls += earn;                 // 先发本局 K，奶茶的锁定/返还都基于这笔到账后的余额
-      game.runPearlRank = earn;                // 记账：评级部分
-      const bobaNote = applyBobaAtSettle(true);
       saveProgress();
       goUnlockEl.style.display = 'block';
-      goUnlockEl.textContent = '★ 点击 NEXT ROUND 进入三选一 · 暗卡花珍珠开锁后可选' + bobaNote;
-      // 结算框显示「本局总获得」= 评级奖励 + 局内满血吃猫。
-      // 之前只显示评级数字，玩家会以为「+25」就是本局全部收入，实际局内吃猫的珍珠没体现在主数字上，
-      // 与「累计」对不上（截图实测：+25 但累计 42），属于误导信息。
-      const catPart = game.runPearlCat;
-      const totalEarn = earn + catPart;
+      goUnlockEl.textContent = '★ 点击 NEXT ROUND 进入三选一 · 暗卡花珍珠开锁后可选';
+      const totalEarn = earn + catPart + bonus;
+      const bonusLine = bonus ? '<div class="dim">珍珠奶茶 +' + bonus + ' · '
+        + (progress.bobaRoundsLeft ? '剩余 ' + progress.bobaRoundsLeft + ' 局' : '加成结束') + '</div>' : '';
       const catLine = catPart > 0
         ? ' · 满血吃猫 +' + catPart
         : '';
@@ -2798,7 +2760,7 @@ function settleGame(won) {
       goEarnEl.innerHTML = '<i class="px-pearl hero"></i>'
         + '<div class="go-earn-amount">+' + totalEarn + '<span class="unit"> PEARLS</span></div>'
         + '<div class="dim">RANK ' + grade + ' 奖励 +' + earn + catLine
-        + ' · 累计 ' + progress.pearls + ' · ' + progress.streak + ' 连胜 · ' + progress.wins + '胜/' + progress.runs + '局' + bobaNote + '</div>';
+        + ' · 累计 ' + progress.pearls + ' · ' + progress.streak + ' 连胜 · ' + progress.wins + '胜/' + progress.runs + '局</div>' + bonusLine;
     } else {
       // GAME OVER：卡牌效果/解锁/连胜清零 → 下一轮从 LV.1 裸装；
       // 但随机保留 1 张卡牌效果到下一轮（可继续叠加层数），珍珠按 20% 折算保留。
@@ -2820,7 +2782,6 @@ function settleGame(won) {
       };
       // used 不清零（跟存档走，仅记录）；定价改看层数 —— 保留卡的层数跨轮累计，再选按当前层数取叠层档
       progress.reboundUsed = false;
-      progress.bobaLocked = 0; progress.bobaPending = 0; progress.bobaRefundPending = 0;
       restoreRunParams();   // 已选道具的加成立即撤掉，数值回到 CONFIG 初始设置
       if (gui) gui.controllersRecursive().forEach((c) => c.updateDisplay());
       goEarnEl.style.display = 'none';
@@ -2832,10 +2793,19 @@ function settleGame(won) {
     goEarnEl.style.display = 'none';
     goUnlockEl.style.display = 'none';
   }
+  // 只比较两关的基础生命值，避免将残血或生命彩蛋算进通关奖励。
+  goLifeEl.hidden = !won || game.runComplete;
+  if (!goLifeEl.hidden) {
+    const nextBase = computeLevelStats(difficultyLevel()).basePoints;
+    const gain = nextBase - params.maxPoints;
+    goLifeGainEl.textContent = gain > 0 ? '+' + gain + ' AP' : nextBase + ' AP';
+    goLifeRangeEl.textContent = gain > 0 ? params.maxPoints + ' → ' + nextBase
+      : nextBase >= params.pointsCap ? '已达上限' : '';
+  }
   // 胜利时先停留在本结算界面；买卡/跳过后才进入三选一奖励面板
   game.rewardPending = won && !game.runComplete && params.rewardEnabled && RELIC_POOL.some(canOfferRelic);
   updateGoAction(won);
-  updateGameHud();   // 结算后立即同步珍珠：新增奖励 + 奶茶锁定/返还都要马上反映在 HUD
+  updateGameHud();   // 结算后立即同步珍珠
   gameOverEl.classList.add('show');
   gameOverEl.classList.toggle('win', won);
   game.winStart = performance.now();   // 结算水母动画起点（胜负都驱动）
@@ -2855,7 +2825,7 @@ function restartGame() {
   prepareRun();                        // 撤掉上一局加成，重放道具并提高难度
   resetRewardRun();
   goRewardEl.style.display = 'none';
-  grantLifeBonus();                   // 下一关重新发放生命彩蛋额度，并把血量拉满
+  startLevelHealth();
   game.timeLeft = params.gameDuration;
   game.won = false;
   game.over = false;
@@ -2886,15 +2856,21 @@ function syncRoundHud() {
   if (stageHudValue && stageHudValue.textContent !== stageText) stageHudValue.textContent = stageText;
 }
 
+function syncPearlBalance() {
+  const balance = String(progress.pearls);
+  if (ghPearls.textContent !== balance) ghPearls.textContent = balance;
+  if (game.rewardOpen && upPearls.textContent !== balance) upPearls.textContent = balance;
+}
+
 function updateGameHud() {
   syncRoundHud();
   if (defenseRuleEl) defenseRuleEl.textContent = `按住鼠标左键 → 举盾防御，伤害 −${defensePercent()}%（松手再按可再举）`;
-  if (ruleWinEl) ruleWinEl.textContent = `存活 ${params.gameDuration} 秒且 AP ≥ ${params.winMinPoints} 即获胜`;
+  if (ruleWinEl) ruleWinEl.textContent = `存活 ${params.gameDuration} 秒通关，AP 归零立即结束`;
   if (diamondRuleEl) diamondRuleEl.textContent = `按鼠标右键 → 金刚模式，完全免伤 0.5~1 秒（需拿到金刚水母卡）`;
-  if (ghPearls) ghPearls.textContent = String(progress.pearls) + (progress.bobaLocked > 0 ? ' ◈' + progress.bobaLocked : '');
+  syncPearlBalance();
   const hearts = Math.max(1, Math.round(params.heartCount));
-  const fullHearts = Math.max(0, Math.min(hearts, Math.ceil((game.points / Math.max(1, effectiveMaxPoints())) * hearts)));
-  ghLife.textContent = '♥'.repeat(fullHearts) + '♡'.repeat(hearts - fullHearts) + ' ' + Math.max(0, Math.round(game.points));
+  const fullHearts = Math.max(0, Math.min(hearts, Math.ceil((game.points / Math.max(1, game.openingPoints)) * hearts)));
+  ghLife.textContent = '♥'.repeat(fullHearts) + '♡'.repeat(hearts - fullHearts) + ' ' + game.points + '/' + game.openingPoints;
   const secs = Math.max(0, Math.ceil(game.timeLeft));
   ghTime.textContent = secs + 's';
   ghTime.classList.toggle('urgent', secs <= 10);
@@ -3107,7 +3083,7 @@ function updateGame(dt, nowMs, scale) {
     return;
   }
 
-  // 局内不再弹道具卡：三选一只在通关结算界面出现，不打断游戏
+  if (game.points <= 0) { settleGame(); return; }
 
   // 开局入场延迟：期内不生成/更新/碰撞任何目标，画面只有水母（倒计时也不走，见下方）
   if (!game.targetsSpawned) {
@@ -3159,8 +3135,7 @@ function updateGame(dt, nowMs, scale) {
   window.jellyCue?.tick(game.timeLeft,game.timeLeft-dt);
   game.timeLeft = Math.max(0, game.timeLeft - dt);
   if (game.timeLeft <= 0) {
-    settleGame(game.points >= params.winMinPoints);
-    updateGameHud();
+    settleGame();
     return;
   }
 
@@ -3222,11 +3197,11 @@ function updateGame(dt, nowMs, scale) {
       game.flashUntil = nowMs + 220;
       game.jellyFlashUntil = nowMs + 700;   // 水母本体受击闪烁 0.7 秒
       spawnDamageEffects(center.x, center.y, dmg, { defended: game.defending, base: params.hitPenalty });
-      checkRebound(center.x, center.y);   // 触底反弹：必须早于 GAME OVER 判定，归零那一下也能救回
+      checkRebound(center.x, center.y);
       // 撞到的鱼退回右侧重新来
       f.x = w + f.drawW;
       if (game.points <= 0) {
-        settleGame(false);   // 点数归零 → GAME OVER
+        settleGame();   // 点数归零 → GAME OVER
         // GAME OVER 当帧立即收工（与倒计时归零同一条路径）：不再处理本帧剩余的鱼、
         // 鲨鱼、章鱼与回血猫。否则同帧吃到的猫会在 carryOverPearls() 已按 20% 折算之后
         // 仍按 100% 把珍珠加进余额（绕过失败惩罚），回血也会与已生成的结算文案对不上。
@@ -3272,10 +3247,10 @@ function updateGame(dt, nowMs, scale) {
       game.flashUntil = nowMs + 260;
       game.jellyFlashUntil = nowMs + 700;   // 撞鲨鱼：水母本体受击闪烁 0.7 秒
       spawnBossHitEffects(center.x, center.y, dmg, { defended: game.defending, base: params.bossPenalty });
-      checkRebound(center.x, center.y);   // 触底反弹：鲨鱼的致命一击同样可被救回
+      checkRebound(center.x, center.y);
       game.bosses.splice(i, 1);              // 被撞不生成新鲨鱼，等下一条按规则登场
       if (game.points <= 0) {
-        settleGame(false);
+        settleGame();
         // 同小鱼分支：GAME OVER 当帧立即收工，剩余鲨鱼/章鱼/回血猫本帧不再结算
         updateGameHud();
         return;
@@ -3350,7 +3325,7 @@ function updateGame(dt, nowMs, scale) {
     if (Math.hypot(dx, dy) < center.r + fr) {
       // 满血判定必须在回血前：AP 已达当前上限（含生命彩蛋剩余额度）视为满血
       const wasFull = game.points >= effectiveMaxPoints() - 1e-6;
-      // 回血：AP 同步 +flowerBonus（不超过当前生命上限；额度用完后上限即 100，不会超过 100）
+      // 回血：AP 同步 +flowerBonus（不超过当前关卡的回血上限）
       game.points = Math.min(effectiveMaxPoints(), game.points + params.flowerBonus);
       game.healFlashUntil = nowMs + 400;
       // 初始规则：满血吃猫 → 改发珍珠奖励（默认 1 颗），仅在开启成长时到账
@@ -3935,7 +3910,7 @@ function drawFishLayer(nowMs) {
       asciiCtx.fill();
       asciiCtx.restore();
     } else if (eff.kind === 'killingText') {
-      // 撞 boss：旁边大字 KILLING！AP-40，红字黑描边 + 辉光，弹入放大
+      // 撞 boss：旁边大字 KILLING！AP-N，红字黑描边 + 辉光，弹入放大
       const pop = t < 0.18 ? 0.5 + (t / 0.18) * 0.75 : 1.25 - ((t - 0.18) / 0.82) * 0.25;
       const size = 26;
       asciiCtx.save();
@@ -4226,12 +4201,12 @@ function tryDodge(nowMs) {
   return true;
 }
 
-// 触底反弹：整轮仅一次。扣血后 AP 跌破阈值即回血到目标值，能把「这一下打光 AP」也救回来。
+// 触底反弹：整轮仅一次，仅在扣血后仍存活且血量低于阈值时触发。
 // 标记存在 progress 而非 game —— restartGame 每局都会执行，不能重置；GAME OVER / NEW RUN 才清零。
 function checkRebound(x, y) {
   if (progress.reboundUsed) return;
   if ((progress.relics.rebound || 0) <= 0) return;   // 没选到这张卡则不触发
-  if (game.points >= params.reboundThreshold) return;
+  if (game.points <= 0 || game.points >= params.reboundThreshold) return;
   progress.reboundUsed = true;
   const before = game.points;
   // 回血目标按当前叠层数实时算：50 + 5×(层数−1)，不依赖跨局参数重放，避免层数与目标脱钩

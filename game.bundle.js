@@ -20468,8 +20468,8 @@ void main() {
     // 小鱼大小倍率（调大，看得更清楚）
     flowerCount: 10,
     // 单局回血猫总数（默认 10 只）：在 60 秒内按时间轴均匀投放，吃掉不补位
-    flowerBonus: 4,
-    // 碰到回血猫加的点数（AP+4，LV.1 基线）
+    flowerBonus: 3,
+    // 每只回血猫基础回复 3 AP
     fullHpCatPearl: 1,
     // 满血吃猫奖励珍珠：AP 已满（≥当前上限）时吃到小猫改发珍珠，0=关闭
     keepUnlockCount: 1,
@@ -20485,18 +20485,22 @@ void main() {
     // 同屏章鱼数量（默认 2 只，初始数量增加一点）
     heartCount: 3,
     // 爱心数量（视觉血条分段数）
-    maxPoints: 100,
-    // 满点数：3 颗爱心平分，撞鱼掉点直到归零（生命彩蛋的额外额度不计入此处）
-    hitPenalty: 10,
-    // 撞鱼实际扣除的点数（AP-10）
+    maxPoints: 30,
+    // 第一关基础血量，每关重新加满
+    pointsPerLevel: 10,
+    // 每过一关，下一关增加的基础血量
+    pointsCap: 100,
+    // 基础血量上限，生命彩蛋另算
+    hitPenalty: 5,
+    // 首关小鱼基础伤害（AP）
     reboundThreshold: 30,
-    // 触底反弹：AP 低于此值时触发（绝对值，不随上限缩放）
+    // 触底反弹：AP 大于 0 且低于此值时触发（绝对值，不随上限缩放）
     reboundTarget: 50,
     // 触底反弹：回血目标 AP（每叠一层 +reboundStackBonus）
     reboundStackBonus: 5,
     // 触底反弹：每叠一层回血目标 +5 AP
-    bossPenalty: 40,
-    // 撞到大 boss（鲨鱼）扣除的点数
+    bossPenalty: 20,
+    // 首关鲨鱼基础伤害（AP）
     bossSize: 1.5,
     // 鲨鱼大小倍率（1.5 = 放大到 150%）
     bossFrameMs: 180,
@@ -20513,8 +20517,8 @@ void main() {
     // 金刚模式免伤时长上限（秒）：叠满 2 层时取 1.0s
     diamondComboWindow: 260,
     // 方向键 ← → 备用通道的容错窗口（ms）：两键按下时刻差 ≤ 该值即算同一次手势（主触发为鼠标右键）
-    bonusPerCard: 10,
-    // 生命彩蛋：每层赠送的额外生命额度（点）→ 1 层开局 110 AP，2 层 120 AP
+    bonusPerCard: 5,
+    // 生命彩蛋：每层赠送的额外生命额度（点），每关重新发放
     dodgeChancePerCard: 0.1,
     // 水母之舞：第 1 层闪避概率 10%，之后每层 +10% → 1 层 10% / 2 层 20% / 3 层 30% / 4 层 40%（被动触发），撞小鱼/章鱼/鲨鱼时判定
     defenseReduction: 0.4,
@@ -20540,12 +20544,11 @@ void main() {
     catDeadline: 59.5,
     // 回血猫走完画面的截止时间（秒）：按整场 60s 均匀排程，末只也能完整离场
     // 投放时间轴按「最慢那只的横穿耗时」反推最晚入场时间，保证面板显示几只就真能吃到几只
-    winMinPoints: 65,
-    // 胜利最低 AP（绝对值）：满血100时 AP≥65 获胜；生命彩蛋抬高上限后仍按 65 分判定
-    rankSPoints: 95,
-    // S 级门槛（绝对值）：剩余 AP ≥95 分
-    rankAPoints: 80,
-    // A 级门槛（绝对值）：≥80 分；达标线以上但不足 A 为 B
+    // 计时结束时 AP > 0 即通关。按剩余血量占本关开局血量的百分比评级。
+    rankSPercent: 90,
+    // S 级最低剩余百分比
+    rankAPercent: 60,
+    // A 级最低剩余百分比，仍存活但低于此值为 B 级
     // --- 通关奖励 REWARD（局末三选一，道具下一局生效） ---
     rewardEnabled: true,
     // 通关后是否弹出三选一道具
@@ -20587,10 +20590,10 @@ void main() {
     // A 级珍珠（灵动水母）
     pearlsRankB: 15,
     // B 级珍珠（幸存者）
-    bobaLockRatio: 0.5,
-    // 珍珠奶茶：锁定当前珍珠的比例
-    bobaReturnMul: 1.5,
-    // 珍珠奶茶：下下局返还倍数（1.5 = 本金 + 50% 收益）
+    bobaBonusRatio: 0.3,
+    // 珍珠奶茶：通关时按当局所得额外赠送
+    bobaBonusRounds: 2,
+    // 选卡后生效的局数
     showGameHud: true,
     // 显示珍珠/生命/时间 HUD
     tentacleThickness: 1,
@@ -21066,6 +21069,7 @@ void main() {
   var JELLY_DECO_IMG = "data:image/png;base64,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";
   var HEAL_FLOWER_IMG = "data:image/webp;base64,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";
   var ghPearls = document.getElementById("gh-pearls");
+  var upPearls = document.getElementById("up-pearls");
   var ghLife = document.getElementById("gh-life");
   var ghTime = document.getElementById("gh-time");
   var roundHudValue = document.getElementById("round-hud-value");
@@ -21075,6 +21079,9 @@ void main() {
   var startTitleEl = document.getElementById("start-title");
   var goTitleEl = document.getElementById("go-title");
   var goSubEl = document.getElementById("go-sub");
+  var goLifeEl = document.getElementById("go-life");
+  var goLifeGainEl = document.getElementById("go-life-gain");
+  var goLifeRangeEl = document.getElementById("go-life-range");
   var goHintEl = document.getElementById("go-hint");
   var goRankEl = document.getElementById("go-rank");
   var rankLetterEl = document.getElementById("rank-letter");
@@ -21183,15 +21190,15 @@ void main() {
       t = t || params;
       t.flowerCount += 2;
     } },
-    { id: "rebound", art: "rebound", icon: "\u219F", name: "\u89E6\u5E95\u53CD\u5F39", en: "REBOUND", badge: "\u219250", type: "\u4FDD\u547D", desc: "AP<30 \u65F6\u56DE\u8840\u5230 50\uFF0C\u6574\u8F6E\u4EC5\u89E6\u53D1\u4E00\u6B21\uFF08\u6BCF\u5C42 +5\uFF09", unlocked: false, need: 50, max: 4, apply: () => {
+    { id: "rebound", art: "rebound", icon: "\u219F", name: "\u89E6\u5E95\u53CD\u5F39", en: "REBOUND", badge: "\u219250", type: "\u4FDD\u547D", desc: "0 < AP < 30 \u65F6\u56DE\u8840\u5230 50\uFF0C\u6574\u8F6E\u4EC5\u89E6\u53D1\u4E00\u6B21\uFF08\u6BCF\u5C42 +5\uFF09", unlocked: false, need: 50, max: 4, apply: () => {
     } },
     { id: "evade", art: "diamond-jelly", icon: "\u2726", name: "\u91D1\u521A\u6C34\u6BCD", en: "DIAMOND JELLY", badge: "0.5s", type: "\u65E0\u654C", desc: "\u91D1\u521A\u6A21\u5F0F\uFF1A\u6309\u9F20\u6807\u53F3\u952E\u89E6\u53D1\uFF0C\u6BCF\u5C42\u5B8C\u5168\u514D\u4F24 0.5 \u79D2\uFF0C\u6700\u591A\u53E0 2 \u5C42\u81F3 1.0 \u79D2", unlocked: false, need: 70, max: 2, apply: () => {
     } },
     { id: "dance", art: "jelly-dance", icon: "\u224B", name: "\u6C34\u6BCD\u4E4B\u821E", en: "JELLY DANCE", badge: "10%", type: "\u95EA\u907F", desc: "\u88AB\u5C0F\u9C7C/\u7AE0\u9C7C/\u9CA8\u9C7C\u547D\u4E2D\u65F6\u7B2C 1 \u5C42 10% \u6982\u7387\u95EA\u907F\uFF08\u6574\u6B21\u78B0\u649E\u65E0\u6548\uFF09\uFF0C\u4E4B\u540E\u6BCF\u5C42\u518D +10%\uFF0C\u53E0 4 \u5C42\u81F3 40%", unlocked: false, need: 40, max: 4, apply: () => {
     } },
-    { id: "heal", art: "catnip", icon: "\u273F", name: "\u732B\u8584\u8377", en: "CATNIP", badge: "+1.5", type: "\u56DE\u8840", desc: "\u5403\u5230\u5C0F\u732B\u56DE\u8840 +1.5 AP", unlocked: false, need: 25, max: 4, apply: (t) => {
+    { id: "heal", art: "catnip", icon: "\u273F", name: "\u732B\u8584\u8377", en: "CATNIP", badge: "+1", type: "\u56DE\u8840", desc: "\u6BCF\u5C42\u4F7F\u5403\u732B\u56DE\u8840\u589E\u52A0 1 AP", unlocked: false, need: 25, max: 4, apply: (t) => {
       t = t || params;
-      t.flowerBonus += 1.5;
+      t.flowerBonus += 1;
     } },
     { id: "freeze", art: "heating-up", icon: "\u27A4", name: "\u52A0\u70ED\u4E2D", en: "HEATING UP", badge: "\u221215%", type: "\u63A7\u5236", desc: "\u7AE0\u9C7C\u5B9A\u8EAB\u65F6\u95F4 \u221215%\uFF08\u4E0B\u9650 1s\uFF09", unlocked: false, need: 20, max: 3, apply: (t) => {
       t = t || params;
@@ -21205,10 +21212,9 @@ void main() {
       t = t || params;
       t.bossPenalty = Math.max(8, t.bossPenalty - 10);
     } },
-    { id: "time", art: "life-egg", icon: "\u25F7", name: "\u751F\u547D\u5F69\u86CB", en: "LIFE EGG", badge: "+10 AP", type: "\u751F\u547D", desc: "\u6BCF\u5173\u5F00\u5C40\u591A\u9001 10 \u70B9\u751F\u547D\u989D\u5EA6\uFF08\u6EE1\u8840 110\uFF09\uFF1B\u6389\u8840\u4F18\u5148\u6263\u989D\u5EA6\uFF0C\u989D\u5EA6\u7528\u5B8C\u4E0A\u9650\u56DE\u5230 100\uFF0C\u6700\u591A\u53E0 2 \u5C42\u81F3 120", unlocked: false, need: 70, max: 2, apply: () => {
+    { id: "time", art: "life-egg", icon: "\u25F7", name: "\u751F\u547D\u5F69\u86CB", en: "LIFE EGG", badge: "+5 AP", type: "\u751F\u547D", desc: "\u6BCF\u5173\u5F00\u5C40\u6BCF\u5C42\u989D\u5916\u83B7\u5F97 5 AP\uFF0C\u6700\u591A\u4E24\u5C42\u3002\u53D7\u4F24\u5148\u6263\u989D\u5916\u8840\u91CF", unlocked: false, need: 70, max: 2, apply: () => {
     } },
-    // 珍珠奶茶是一次性资金操作，不是每局重放的持续 buff：锁定在 confirmReward 执行，返还在 restartGame 开局执行。
-    { id: "boba", art: "boba-milk-tea", icon: "\u25C9", name: "\u73CD\u73E0\u5976\u8336", en: "BOBA MILK TEA", badge: "\xD71.5", type: "\u6295\u8D44", desc: "\u9501\u5B9A\u5F53\u524D 50% \u73CD\u73E0\uFF0C\u4E0B\u5C40\u4E0D\u53EF\u7528\uFF1B\u4E0B\u4E0B\u5C40\u8FD4\u8FD8 1.5 \u500D\uFF08\u51C0\u8D5A 50%\uFF09", unlocked: false, need: 45, max: 1, apply: () => {
+    { id: "boba", art: "boba-milk-tea", icon: "\u25C9", name: "\u73CD\u73E0\u5976\u8336", en: "BOBA MILK TEA", badge: "+30%", type: "\u73CD\u73E0\u52A0\u6210", desc: "\u63A5\u4E0B\u6765\u4E24\u5C40\uFF0C\u6BCF\u5C40\u901A\u5173\u989D\u5916\u83B7\u5F97\u672C\u5C40\u73CD\u73E0\u7684 30%", unlocked: false, need: 45, max: 1, apply: () => {
     } }
   ];
   var STACK_COST_RATIOS = {
@@ -21264,8 +21270,8 @@ void main() {
     bossCount: 2,
     bossSpeed: 1,
     flowerCount: 10,
-    hitPenalty: 10,
-    bossPenalty: 40,
+    hitPenalty: 5,
+    bossPenalty: 20,
     controlSeconds: 5,
     elementSpeed: 1,
     bossSize: 1.5,
@@ -21275,14 +21281,18 @@ void main() {
     defenseReduction: 0.4,
     defenseStackPerCard: 0.05,
     jellyScale: 0.4,
-    maxPoints: 100,
-    flowerBonus: 4
+    maxPoints: 30,
+    flowerBonus: 3
   };
   var difficultyBaseline = null;
-  function buildLevelBase() {
+  function buildLevelBase(lv) {
     const base = {};
     const b = difficultyBaseline || DIFFICULTY_BASE;
     for (const k of Object.keys(DIFFICULTY_BASE)) base[k] = b[k];
+    for (let i = 0; i <= lv && i < DIFFICULTY_STEPS.length; i++) {
+      base.hitPenalty += DIFFICULTY_STEPS[i].hitAdd;
+      base.bossPenalty += DIFFICULTY_STEPS[i].bossHitAdd;
+    }
     const baseCats = base.flowerCount;
     for (const card of RELIC_POOL) {
       const n = relicLevel(card);
@@ -21327,12 +21337,8 @@ void main() {
     // id -> true：这张卡已经被选过（使用过）至少一次（跟存档走；仅作记录，定价改看层数）
     reboundUsed: false,
     // 触底反弹整轮仅一次：是否已触发（跨局保留，轮末清零）
-    bobaLocked: 0,
-    // 珍珠奶茶：当前被锁定的珍珠（结算时冻结，下局不可用）
-    bobaPending: 0,
-    // 珍珠奶茶：选卡登记，下一局结算拿到 K1 后锁定 50%
-    bobaRefundPending: 0,
-    // 珍珠奶茶：已锁定，下一局结算拿到 K2 后返还 1.5 倍
+    bobaRoundsLeft: 0,
+    // 剩余生效局数，满级卡跨轮保留时不重复激活
     relicScope: "run-v9"
     // 存档标记：珍珠跨轮折算保留 + 开局抽卡 + 结转池(carryPool)与本轮余额分开记账
     //   ↑ 版本号变更会让旧存档自动失效并清零（scope 不匹配 → else 分支归零）
@@ -21343,6 +21349,7 @@ void main() {
         scope: progress.relicScope,
         pearls: progress.pearls,
         carryPool: progress.carryPool,
+        bobaRoundsLeft: progress.bobaRoundsLeft,
         wins: progress.wins,
         runs: progress.runs,
         runNo: progress.runNo,
@@ -21362,9 +21369,7 @@ void main() {
   function loadProgress() {
     progress.streak = 0;
     progress.reboundUsed = false;
-    progress.bobaLocked = 0;
-    progress.bobaPending = 0;
-    progress.bobaRefundPending = 0;
+    progress.bobaRoundsLeft = 0;
     progress.pearls = 0;
     progress.carryPool = 0;
     progress.wins = 0;
@@ -21400,15 +21405,16 @@ void main() {
   function isMaxedCard(c) {
     return relicLevel(c) >= c.max;
   }
-  function lifeBonusLayers() {
-    return progress.relics.time || 0;
+  function lifeBonus() {
+    return Math.max(0, (progress.relics.time || 0) * Math.round(params.bonusPerCard));
   }
   function effectiveMaxPoints() {
-    return params.maxPoints + Math.max(0, game.bonusPoints || 0);
+    return params.maxPoints + game.bonusPoints;
   }
-  function grantLifeBonus() {
-    game.bonusPoints = Math.max(0, lifeBonusLayers() * Math.round(params.bonusPerCard));
-    game.points = params.maxPoints + game.bonusPoints;
+  function startLevelHealth() {
+    game.bonusPoints = lifeBonus();
+    game.openingPoints = effectiveMaxPoints();
+    game.points = game.openingPoints;
   }
   function applyDamage(dmg) {
     const d = Math.max(0, Math.round(dmg));
@@ -21447,20 +21453,21 @@ void main() {
     return { newly, all: Object.keys(progress.kept), candidates, maxed };
   }
   var DIFFICULTY_STEPS = [
-    // desc            fishAdd fishMul octoMul bossMul bossSpd catMul hitAdd bossHitMul freezeMul rangeMul speedMul rushMul rangeAbs bossSizeMul
-    { desc: "\u6807\u51C6\u96BE\u5EA6", fishAdd: 0, fishMul: 1, octoMul: 1, bossMul: 1, bossSpd: 1, catMul: 1, hitAdd: 0, bossHitMul: 1, freezeMul: 1, rangeMul: 1, speedMul: 1, rushMul: 1 },
-    { desc: "\u5C0F\u9C7C\u6570\u91CF/\u901F\u5EA6\xD72\xB7\u65E0\u51B2\u523A", fishAdd: 4, fishMul: 2, octoMul: 1, bossMul: 1, bossSpd: 1, catMul: 1, hitAdd: 0, bossHitMul: 1, freezeMul: 1, rangeMul: 1, speedMul: 1, rushMul: 0 },
-    { desc: "\u7AE0\u9C7C\xD73", fishAdd: 0, fishMul: 1, octoMul: 3, bossMul: 1, bossSpd: 1, catMul: 1, hitAdd: 0, bossHitMul: 1, freezeMul: 1, rangeMul: 1, speedMul: 1, rushMul: 1 },
-    { desc: "\u7AE0\u9C7C\u7D2F\u8BA1\xD74\xB7\u4F24\u5BB3+3", fishAdd: 0, fishMul: 1.5, octoMul: 1.333, bossMul: 1, bossSpd: 1, catMul: 1, hitAdd: 3, bossHitMul: 1, freezeMul: 1, rangeMul: 1, speedMul: 1, rushMul: 1 },
-    { desc: "\u9CA8\u9C7C\xD73\xB7\u9CA8\u9C7C\u63D0\u901F", fishAdd: 0, fishMul: 1, octoMul: 1, bossMul: 3, bossSpd: 1.15, catMul: 1, hitAdd: 0, bossHitMul: 1, freezeMul: 1, rangeMul: 1, speedMul: 1, rushMul: 1 },
-    { desc: "\u5173\u5361\u65E0\u81EA\u5E26\u56DE\u8840\u732B\xB7\u4F24\u5BB3+2", fishAdd: 0, fishMul: 1, octoMul: 1, bossMul: 1, bossSpd: 1, catMul: 0, hitAdd: 2, bossHitMul: 1, freezeMul: 1, rangeMul: 1, speedMul: 1, rushMul: 1 },
-    { desc: "\u8303\u56F4\u221215%\xB7\u56DE\u8840\u732B\u6062\u590D\xB7\u5168\u573A\u63D0\u901F", fishAdd: 0, fishMul: 1, octoMul: 1, bossMul: 1, bossSpd: 1, catMul: 1, hitAdd: 0, bossHitMul: 1, freezeMul: 1, rangeMul: 1, speedMul: 1.5, rushMul: 1, rangeAbs: 0.85 },
-    { desc: "\u5B9A\u8EAB\u66F4\u4E45\xB7\u9CA8\u9C7C\u63D0\u901F\xB7\u732B\xD71.5\xB7\u8303\u56F4\u56DE\u521D\u59CB", fishAdd: 0, fishMul: 1, octoMul: 1, bossMul: 1, bossSpd: 1.4, catMul: 1.5, hitAdd: 0, bossHitMul: 1, freezeMul: 1.5, rangeMul: 1, speedMul: 1, rushMul: 1, rangeAbs: 1 },
-    { desc: "\u7EC8\u5C40\u56F4\u653B\xB7\u9C7C+4\xB7\u7AE0\u9C7C+25%\xB7\u649E\u9CA8\xD71.4\xB7\u8303\u56F4\u221215%\xB7\u9CA8\u9C7C\u653E\u5927", fishAdd: 4, fishMul: 1, octoMul: 1.25, bossMul: 1, bossSpd: 1, catMul: 1, hitAdd: 0, bossHitMul: 1.4, freezeMul: 1, rangeMul: 1, speedMul: 1, rushMul: 1, rangeAbs: 0.85, bossSizeMul: 1.3 }
+    // desc            fishAdd fishMul octoMul bossMul bossSpd catMul hitAdd bossHitAdd freezeMul rangeMul speedMul rushMul rangeAbs bossSizeMul
+    { desc: "\u6807\u51C6\u96BE\u5EA6", fishAdd: 0, fishMul: 1, octoMul: 1, bossMul: 1, bossSpd: 1, catMul: 1, hitAdd: 0, bossHitAdd: 0, freezeMul: 1, rangeMul: 1, speedMul: 1, rushMul: 1 },
+    { desc: "\u5C0F\u9C7C\u6570\u91CF/\u901F\u5EA6\xD72\xB7\u65E0\u51B2\u523A", fishAdd: 4, fishMul: 2, octoMul: 1, bossMul: 1, bossSpd: 1, catMul: 1, hitAdd: 0, bossHitAdd: 0, freezeMul: 1, rangeMul: 1, speedMul: 1, rushMul: 0 },
+    { desc: "\u7AE0\u9C7C\xD73", fishAdd: 0, fishMul: 1, octoMul: 3, bossMul: 1, bossSpd: 1, catMul: 1, hitAdd: 0, bossHitAdd: 0, freezeMul: 1, rangeMul: 1, speedMul: 1, rushMul: 1 },
+    { desc: "\u7AE0\u9C7C\u7D2F\u8BA1\xD74\xB7\u649E\u9C7C+3\xB7\u649E\u9CA8+10", fishAdd: 0, fishMul: 1.25, octoMul: 1.333, bossMul: 1, bossSpd: 1, catMul: 1, hitAdd: 3, bossHitAdd: 10, freezeMul: 1, rangeMul: 1, speedMul: 1, rushMul: 1 },
+    { desc: "\u9CA8\u9C7C\xD73\xB7\u9CA8\u9C7C\u63D0\u901F", fishAdd: 0, fishMul: 1.1, octoMul: 1, bossMul: 3, bossSpd: 1.15, catMul: 1, hitAdd: 0, bossHitAdd: 0, freezeMul: 1, rangeMul: 1, speedMul: 1, rushMul: 1 },
+    { desc: "\u5173\u5361\u65E0\u81EA\u5E26\u56DE\u8840\u732B\xB7\u649E\u9C7C+2", fishAdd: 0, fishMul: 12 / 11, octoMul: 1, bossMul: 1, bossSpd: 1, catMul: 0, hitAdd: 2, bossHitAdd: 0, freezeMul: 1, rangeMul: 1, speedMul: 1, rushMul: 1 },
+    { desc: "\u8303\u56F4\u221215%\xB7\u56DE\u8840\u732B\u6062\u590D\xB7\u5168\u573A\u63D0\u901F\xB7\u649E\u9CA8+10", fishAdd: 0, fishMul: 1, octoMul: 1, bossMul: 1, bossSpd: 1, catMul: 1, hitAdd: 0, bossHitAdd: 10, freezeMul: 1, rangeMul: 1, speedMul: 1.5, rushMul: 1, rangeAbs: 0.85 },
+    { desc: "\u5B9A\u8EAB\u66F4\u4E45\xB7\u9CA8\u9C7C\u63D0\u901F\xB7\u732B\xD71.5\xB7\u8303\u56F4\u56DE\u521D\u59CB", fishAdd: 0, fishMul: 1, octoMul: 1, bossMul: 1, bossSpd: 1.4, catMul: 1.5, hitAdd: 0, bossHitAdd: 0, freezeMul: 1.5, rangeMul: 1, speedMul: 1, rushMul: 1, rangeAbs: 1 },
+    { desc: "\u7EC8\u5C40\u56F4\u653B\xB7\u9C7C+4\xB7\u7AE0\u9C7C+25%\xB7\u649E\u9CA8+20\xB7\u8303\u56F4\u221215%\xB7\u9CA8\u9C7C\u653E\u5927", fishAdd: 4, fishMul: 1, octoMul: 1.25, bossMul: 1, bossSpd: 1, catMul: 1, hitAdd: 0, bossHitAdd: 20, freezeMul: 1, rangeMul: 1, speedMul: 1, rushMul: 1, rangeAbs: 0.85, bossSizeMul: 1.3 }
   ];
   function simulateDifficulty(base, lv) {
     const c = {};
     for (const k of Object.keys(DIFFICULTY_BASE)) c[k] = base[k];
+    c.maxPoints = Math.min(params.pointsCap, base.maxPoints + lv * params.pointsPerLevel);
     const baseX = c.followRangeX, baseY = c.followRangeY, baseBoss = c.bossSize;
     const cardCats = Math.max(0, base.cardCats || 0);
     let suppressedCatCount = null;
@@ -21482,8 +21489,6 @@ void main() {
         }
         c.flowerCount = Math.max(0, Math.round(c.flowerCount * d.catMul));
       }
-      c.hitPenalty = Math.max(1, c.hitPenalty + d.hitAdd);
-      c.bossPenalty = Math.max(1, Math.round(c.bossPenalty * d.bossHitMul));
       c.controlSeconds = +(c.controlSeconds * d.freezeMul).toFixed(2);
       if (d.rangeAbs != null) {
         c.followRangeX = +(baseX * d.rangeAbs).toFixed(3);
@@ -21499,7 +21504,7 @@ void main() {
     return c;
   }
   function applyDifficulty(lv) {
-    const c = simulateDifficulty(buildLevelBase(), lv);
+    const c = simulateDifficulty(buildLevelBase(lv), lv);
     for (const k of Object.keys(c)) params[k] = c[k];
   }
   function difficultyLevel() {
@@ -21537,7 +21542,7 @@ void main() {
     const prev = computeLevelStats(lv - 1);
     const pct = (v) => Math.round(v * 100) + "%";
     if (cur.fish !== prev.fish) out.push("\u5C0F\u9C7C " + prev.fish + " \u2192 " + cur.fish + " \u6761");
-    if (cur.fishSpd !== prev.fishSpd) out.push("\u5C0F\u9C7C\u901F\u5EA6 \xD7" + (cur.fishSpd / prev.fishSpd).toFixed(1).replace(".0", ""));
+    if (cur.fishSpd !== prev.fishSpd) out.push("\u5C0F\u9C7C\u901F\u5EA6 \xD7" + +(cur.fishSpd / prev.fishSpd).toFixed(2));
     if (cur.octo !== prev.octo) out.push("\u7AE0\u9C7C " + prev.octo + " \u2192 " + cur.octo + " \u53EA");
     if (cur.freeze !== prev.freeze) out.push("\u7AE0\u9C7C\u5B9A\u8EAB " + prev.freeze + "s \u2192 " + cur.freeze + "s");
     if (cur.boss !== prev.boss) out.push("\u9CA8\u9C7C " + prev.boss + " \u2192 " + cur.boss + " \u6761");
@@ -21565,7 +21570,7 @@ void main() {
     }
   }));
   function computeLevelStats(lv) {
-    const c = simulateDifficulty(buildLevelBase(), lv);
+    const c = simulateDifficulty(buildLevelBase(lv), lv);
     return {
       fish: c.fishCount,
       fishSpd: c.fishSpeed,
@@ -21580,7 +21585,9 @@ void main() {
       spd: c.elementSpeed,
       rush: c.rushSeconds,
       bossSize: c.bossSize,
-      fishBonus: c.flowerBonus
+      fishBonus: c.flowerBonus,
+      basePoints: c.maxPoints,
+      openingPoints: c.maxPoints + lifeBonus()
     };
   }
   function carryOverPearls() {
@@ -21592,6 +21599,7 @@ void main() {
     return carry;
   }
   function resetProgress() {
+    game.lastEarlyOffers = [];
     progress.pearls = 0;
     progress.carryPool = 0;
     progress.wins = 0;
@@ -21604,9 +21612,7 @@ void main() {
     progress.used = {};
     progress.paidThisRun = {};
     progress.reboundUsed = false;
-    progress.bobaLocked = 0;
-    progress.bobaPending = 0;
-    progress.bobaRefundPending = 0;
+    progress.bobaRoundsLeft = 0;
     game.runNoBumped = false;
     saveProgress();
   }
@@ -21618,6 +21624,8 @@ void main() {
   }
   loadProgress();
   var game = {
+    openingPoints: params.maxPoints,
+    // 评级分母固定为本关开局血量
     points: params.maxPoints,
     // 当前点数（满 = maxPoints + 生命彩蛋剩余额度），归零则 GAME OVER
     bonusPoints: 0,
@@ -21692,6 +21700,8 @@ void main() {
     // 通关三选一面板是否打开
     rewardCards: [],
     // 本局通关抽出的候选道具（当前显示的那一页）
+    lastEarlyOffers: [],
+    // 前三关上次展示的首批卡牌，用于轮换选项
     rewardInitialCards: [],
     // 第 1 页：本局最初抽出的三选一
     rewardRerolledCards: [],
@@ -22197,7 +22207,7 @@ void main() {
     game.difficulty = 0;
     resetRewardRun();
     game.bonusPoints = 0;
-    game.points = params.maxPoints;
+    game.openingPoints = game.points = params.maxPoints;
     game.timeLeft = params.gameDuration;
     game.won = false;
     game.over = false;
@@ -22408,10 +22418,6 @@ void main() {
     snapshotRunParams();
     game.difficulty = difficultyLevel();
     syncRoundHud();
-    for (const c of RELIC_POOL) {
-      const n = relicLevel(c);
-      for (let i = 0; i < n; i++) c.apply();
-    }
     applyDifficulty(game.difficulty);
     if (gui) gui.controllersRecursive().forEach((c) => c.updateDisplay());
   }
@@ -22458,11 +22464,12 @@ void main() {
   function rewardArt(c, level) {
     const image = new Image();
     image.decoding = "async";
-    image.src = "assets/cards/" + c.art + "/" + level + ".webp";
-    image.alt = c.name + " " + c.en + " \xB7 \u5F53\u524D " + level + "/" + c.max + " \u5C42";
+    image.src = "assets/cards/" + c.art + "/" + level + ".webp" + (["time", "rebound"].includes(c.id) ? "?v=hp90" : c.id === "boba" ? "?v=boba30" : c.id === "heal" ? "?v=heal1" : "");
+    image.alt = c.name + " " + c.en + " \xB7 \u5F53\u524D " + level + "/" + c.max + " \u5C42 \xB7 " + c.desc;
     return image;
   }
   function drawRewardCards() {
+    syncPearlBalance();
     upCardsEl.innerHTML = "";
     if (upNoticeEl) upNoticeEl.textContent = "";
     game.rewardCards.forEach((c, i) => {
@@ -22567,7 +22574,7 @@ void main() {
       if (upNoticeEl) upNoticeEl.textContent = "\u5361\u6C60\u5DF2\u65E0\u66F4\u591A\u53EF\u6362\u7684\u5361 \xB7 \u76F4\u63A5\u9009\u4E00\u5F20\u5427";
       return;
     }
-    const next = rollRewardCards(fresh);
+    const next = rollRewardCards(fresh, false, cost);
     if (!next.length) return;
     progress.pearls -= cost;
     saveProgress();
@@ -22678,6 +22685,7 @@ void main() {
     }
     progress.used[c.id] = true;
     progress.pearls -= cost;
+    syncPearlBalance();
     saveProgress();
     animateRewardTake(c, nowMs, cost, wasLocked);
   }
@@ -22685,8 +22693,8 @@ void main() {
     progress.relics[card.id] = relicLevel(card) + 1;
     let bobaNote = "";
     if (card.id === "boba") {
-      progress.bobaPending = 1;
-      bobaNote = " \xB7 \u4E0B\u5C40\u7ED3\u7B97\u9501\u5B9A " + Math.round(params.bobaLockRatio * 100) + "% \u73CD\u73E0 \xB7 \u4E0B\u4E0B\u5C40\u7ED3\u7B97\u8FD4\u8FD8 " + params.bobaReturnMul + " \u500D";
+      progress.bobaRoundsLeft = params.bobaBonusRounds;
+      bobaNote = " \xB7 \u63A5\u4E0B\u6765 " + progress.bobaRoundsLeft + " \u5C40\u901A\u5173\u73CD\u73E0 +" + Math.round(params.bobaBonusRatio * 100) + "%";
     }
     saveProgress();
     const isRunStartPick = game.rewardMode === "runStart";
@@ -22716,7 +22724,7 @@ void main() {
     spawnRewardEffect(card, nowMs);
     updateGameHud();
   }
-  function rollRewardCards(pool, isRunStart) {
+  function rollRewardCards(pool, isRunStart, rerollCost = 0) {
     const n = Math.min(params.rewardChoiceCount, pool.length);
     if (!n) return [];
     const shuffled = pool.slice();
@@ -22725,36 +22733,21 @@ void main() {
       [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
     }
     let cards = shuffled.slice(0, n);
-    if (!isRunStart && progress.wins <= 3 && n >= 3) {
-      const byNeed = (a, b) => a.need - b.need;
-      const starters = shuffled.filter((c) => c.need === 0);
-      const affordableLocks = shuffled.filter((c) => c.need > 0 && !isCardUnlocked(c) && progress.pearls >= c.need).sort(byNeed);
-      const unlockedSpare = shuffled.filter((c) => isCardUnlocked(c) && c.need > 0 && relicLevel(c) < c.max && progress.pearls >= stackCost(c, relicLevel(c))).sort(byNeed);
-      const firstCards = starters.slice(0, 2);
-      const special = affordableLocks[0] || unlockedSpare[0] || shuffled.slice().sort(byNeed)[0];
-      if (special && !firstCards.includes(special)) firstCards.push(special);
-      const usable2 = (c) => {
-        const k = nextPickCost(c);
-        return k !== null && progress.pearls >= k;
-      };
-      if (firstCards.length < n) {
-        for (const c of shuffled.filter(usable2).sort(byNeed)) {
-          if (firstCards.length >= n) break;
-          if (!firstCards.includes(c)) firstCards.push(c);
-        }
-      }
-      if (firstCards.length < n) {
-        for (const c of shuffled.slice().sort(byNeed)) {
-          if (firstCards.length >= n) break;
-          if (!firstCards.includes(c)) firstCards.push(c);
-        }
-      }
-      cards = firstCards.slice(0, n);
-    }
+    const budget = progress.pearls - rerollCost;
     const usable = (c) => {
-      const k = nextPickCost(c);
-      return k !== null && progress.pearls >= k;
+      const cost = nextPickCost(c);
+      return cost !== null && cost <= budget;
     };
+    if (!isRunStart && game.difficulty < 3) {
+      const recent = (c) => game.lastEarlyOffers.includes(c.id);
+      const rotate = (list) => list.sort((a, b) => Number(recent(a)) - Number(recent(b)));
+      const free = rotate(shuffled.filter((c) => c.need === 0));
+      const special = shuffled.filter((c) => c.need > 0);
+      const affordable = rotate(special.filter(usable));
+      const locked = special.filter((c) => !usable(c)).sort((a, b) => nextPickCost(a) - nextPickCost(b) || Number(recent(a)) - Number(recent(b)));
+      cards = [...free.slice(0, 1), ...affordable, ...free.slice(1), ...locked].slice(0, n);
+      if (!rerollCost) game.lastEarlyOffers = cards.map((c) => c.id);
+    }
     if (!cards.some(usable)) {
       const fallback = shuffled.find(usable);
       if (fallback) cards[n - 1] = fallback;
@@ -22949,7 +22942,7 @@ void main() {
     game.runPearlCat = 0;
     hideRoundBanner();
     game.bonusPoints = 0;
-    game.points = params.maxPoints;
+    game.openingPoints = game.points = params.maxPoints;
     game.timeLeft = params.gameDuration;
     game.won = false;
     game.over = false;
@@ -22975,7 +22968,7 @@ void main() {
     liTitleEl.textContent = brief.title;
     liChangesEl.innerHTML = brief.changes.map((t) => '<div class="li-change">' + t + "</div>").join("");
     const rushTxt = s.rush > 0 ? "\u5F00\u573A " + s.rush + "s \u51B2\u523A" : "\u65E0\u51B2\u523A";
-    liStatsEl.innerHTML = "\u5C0F\u9C7C " + s.fish + " \u6761 \xD7" + s.fishSpd + " \xB7 \u7AE0\u9C7C " + s.octo + " \u53EA \xB7 \u9CA8\u9C7C " + s.boss + " \u6761 \xD7" + s.bossSpd + "<br>\u56DE\u8840\u732B " + s.cat + " \u53EA \xB7 \u649E\u9C7C \u2212" + s.hit + " AP \xB7 \u649E\u9CA8 \u2212" + s.bossHit + " AP<br>\u5B9A\u8EAB " + s.freeze + "s \xB7 \u6D3B\u52A8\u8303\u56F4 " + Math.round(s.range * 100) + "% \xB7 \u5168\u573A \xD7" + s.spd + " \xB7 " + rushTxt;
+    liStatsEl.innerHTML = "\u5F00\u5C40 " + s.openingPoints + " AP \xB7 \u5C0F\u9C7C " + s.fish + " \u6761 \xD7" + s.fishSpd + " \xB7 \u7AE0\u9C7C " + s.octo + " \u53EA \xB7 \u9CA8\u9C7C " + s.boss + " \u6761 \xD7" + s.bossSpd + "<br>\u56DE\u8840\u732B " + s.cat + " \u53EA \xB7 \u649E\u9C7C \u2212" + s.hit + " AP \xB7 \u649E\u9CA8 \u2212" + s.bossHit + " AP<br>\u5B9A\u8EAB " + s.freeze + "s \xB7 \u6D3B\u52A8\u8303\u56F4 " + Math.round(s.range * 100) + "% \xB7 \u5168\u573A \xD7" + s.spd + " \xB7 " + rushTxt;
     levelIntroEl.classList.add("show");
   }
   function closeLevelIntro(nowMs) {
@@ -23072,7 +23065,7 @@ void main() {
     runSummaryEl.classList.remove("show");
     resetRewardRun();
     game.bonusPoints = 0;
-    game.points = params.maxPoints;
+    game.openingPoints = game.points = params.maxPoints;
     game.timeLeft = params.gameDuration;
     game.won = false;
     game.over = false;
@@ -23093,7 +23086,7 @@ void main() {
     game.runCleared = false;
     game.runNoBumped = false;
     prepareRun();
-    grantLifeBonus();
+    startLevelHealth();
     resetRewardRun();
     resetDefense();
     game.winStart = performance.now();
@@ -23123,33 +23116,14 @@ void main() {
     if (startPearlsEl) startPearlsEl.innerHTML = '<i class="px-pearl"></i>\u73CD\u73E0 ' + progress.pearls + " \xB7 " + progress.wins + "\u80DC/" + progress.runs;
     updateGameHud();
   }
-  function applyBobaAtSettle(allowLock) {
-    let note = "";
-    if (progress.bobaRefundPending) {
-      const locked = progress.bobaLocked;
-      const refund = Math.round(locked * params.bobaReturnMul);
-      progress.bobaLocked = 0;
-      progress.bobaRefundPending = 0;
-      if (refund > 0) {
-        progress.pearls += refund;
-        note = " \xB7 \u25C9\u5976\u8336\u8FD4\u8FD8 +" + refund;
-      }
-    }
-    if (allowLock !== false && progress.bobaPending) {
-      progress.bobaPending = 0;
-      const ratio = Math.max(0, Math.min(0.9, params.bobaLockRatio));
-      const locked = Math.floor(progress.pearls * ratio);
-      if (locked > 0) {
-        progress.pearls -= locked;
-        progress.bobaLocked = locked;
-        progress.bobaRefundPending = 1;
-        note += " \xB7 \u25C9\u5976\u8336\u9501\u5B9A " + locked + "\uFF08\u4E0B\u5C40\u7ED3\u7B97\u8FD4\u8FD8 " + Math.round(locked * params.bobaReturnMul) + "\uFF09";
-      }
-    }
-    return note;
+  function takeBobaBonus(won, earned) {
+    if (progress.bobaRoundsLeft <= 0) return 0;
+    progress.bobaRoundsLeft--;
+    return won ? Math.round(earned * params.bobaBonusRatio) : 0;
   }
-  function settleGame(won) {
-    if (game.over) return;
+  function settleGame() {
+    if (game.over || game.points > 0 && game.timeLeft > 0) return;
+    const won = game.points > 0;
     if (!won) window.jellyCue?.finish("fail");
     game.over = true;
     resetMoveKeys();
@@ -23158,19 +23132,20 @@ void main() {
     resetRewardRun();
     goRewardEl.style.display = "none";
     game.runComplete = won && game.difficulty >= params.difficultyMax - 1;
+    const scaledAP = game.points * 100;
+    const percent = Math.floor(scaledAP * 10 / game.openingPoints) / 10;
     const title = game.runComplete ? "RUN COMPLETE" : won ? "YOU WIN" : "GAME OVER";
-    const sub = game.runComplete ? "\u4E5D\u5C40\u901A\u5173 / ALL 9 ROUNDS CLEARED" : won ? `\u751F\u5B58\u6210\u529F / SURVIVED \xB7 AP\u2265${params.winMinPoints}` : "";
+    const sub = game.runComplete ? "\u4E5D\u5C40\u901A\u5173 / ALL 9 ROUNDS CLEARED" : won ? `\u751F\u5B58\u6210\u529F \xB7 \u5269\u4F59 ${game.points}/${game.openingPoints} AP \xB7 ${percent}%` : "";
     goTitleEl.textContent = title;
     goSubEl.textContent = sub;
     let grade = "B";
     if (won) {
-      const ap = Math.max(0, game.points);
       let titleCn, titleEn;
-      if (ap >= params.rankSPoints) {
+      if (scaledAP >= game.openingPoints * params.rankSPercent) {
         grade = "S";
         titleCn = "\u6DF1\u6D77\u5973\u738B";
         titleEn = "QUEEN OF THE DEEP";
-      } else if (ap >= params.rankAPoints) {
+      } else if (scaledAP >= game.openingPoints * params.rankAPercent) {
         grade = "A";
         titleCn = "\u7075\u52A8\u6C34\u6BCD";
         titleEn = "NIMBLE JELLYFISH";
@@ -23196,35 +23171,33 @@ void main() {
       } else {
         progress.streak = 0;
       }
+      const rankPearl = grade === "S" ? params.pearlsRankS : grade === "A" ? params.pearlsRankA : params.pearlsRankB;
+      const earn = won && !game.runComplete ? Math.max(1, Math.round(rankPearl)) : 0;
+      const catPart = game.runPearlCat;
+      const bonus = takeBobaBonus(won, earn + catPart);
+      game.runPearlRank = earn;
+      progress.pearls += earn + bonus;
       if (game.runComplete) {
-        const bobaNote = applyBobaAtSettle(false);
         progress.streak = 0;
         progress.relics = {};
         progress.unlocked = {};
         progress.paidThisRun = {};
         progress.carryPool = 0;
         progress.reboundUsed = false;
-        progress.bobaLocked = 0;
-        progress.bobaPending = 0;
-        progress.bobaRefundPending = 0;
+        progress.bobaRoundsLeft = 0;
         persistProgress();
         goEarnEl.style.display = "none";
         goUnlockEl.style.display = "block";
-        goUnlockEl.textContent = "\u672C\u8F6E\u5B8C\u6210 \xB7 \u5168\u90E8\u7D2F\u79EF\u6E05\u96F6\uFF08\u73CD\u73E0 / \u5361\u724C / \u5361\u724C\u6548\u679C\uFF09\xB7 \u5E86\u795D\u52A8\u753B\u7ED3\u675F\u540E\u81EA\u52A8\u56DE\u5230\u5F00\u59CB\u9875\uFF0C\u4ECE LV.1 \u5168\u65B0\u5F00\u59CB" + bobaNote;
+        goUnlockEl.textContent = "\u672C\u8F6E\u5B8C\u6210 \xB7 \u5168\u90E8\u7D2F\u79EF\u6E05\u96F6\uFF08\u73CD\u73E0 / \u5361\u724C / \u5361\u724C\u6548\u679C\uFF09\xB7 \u5E86\u795D\u52A8\u753B\u7ED3\u675F\u540E\u81EA\u52A8\u56DE\u5230\u5F00\u59CB\u9875\uFF0C\u4ECE LV.1 \u5168\u65B0\u5F00\u59CB" + (bonus ? " \xB7 \u73CD\u73E0\u5976\u8336 +" + bonus : "");
       } else if (won) {
-        const rankPearl = grade === "S" ? params.pearlsRankS : grade === "A" ? params.pearlsRankA : params.pearlsRankB;
-        const earn = Math.max(1, Math.round(rankPearl));
-        progress.pearls += earn;
-        game.runPearlRank = earn;
-        const bobaNote = applyBobaAtSettle(true);
         saveProgress();
         goUnlockEl.style.display = "block";
-        goUnlockEl.textContent = "\u2605 \u70B9\u51FB NEXT ROUND \u8FDB\u5165\u4E09\u9009\u4E00 \xB7 \u6697\u5361\u82B1\u73CD\u73E0\u5F00\u9501\u540E\u53EF\u9009" + bobaNote;
-        const catPart = game.runPearlCat;
-        const totalEarn = earn + catPart;
+        goUnlockEl.textContent = "\u2605 \u70B9\u51FB NEXT ROUND \u8FDB\u5165\u4E09\u9009\u4E00 \xB7 \u6697\u5361\u82B1\u73CD\u73E0\u5F00\u9501\u540E\u53EF\u9009";
+        const totalEarn = earn + catPart + bonus;
+        const bonusLine = bonus ? '<div class="dim">\u73CD\u73E0\u5976\u8336 +' + bonus + " \xB7 " + (progress.bobaRoundsLeft ? "\u5269\u4F59 " + progress.bobaRoundsLeft + " \u5C40" : "\u52A0\u6210\u7ED3\u675F") + "</div>" : "";
         const catLine = catPart > 0 ? " \xB7 \u6EE1\u8840\u5403\u732B +" + catPart : "";
         goEarnEl.style.display = "block";
-        goEarnEl.innerHTML = '<i class="px-pearl hero"></i><div class="go-earn-amount">+' + totalEarn + '<span class="unit"> PEARLS</span></div><div class="dim">RANK ' + grade + " \u5956\u52B1 +" + earn + catLine + " \xB7 \u7D2F\u8BA1 " + progress.pearls + " \xB7 " + progress.streak + " \u8FDE\u80DC \xB7 " + progress.wins + "\u80DC/" + progress.runs + "\u5C40" + bobaNote + "</div>";
+        goEarnEl.innerHTML = '<i class="px-pearl hero"></i><div class="go-earn-amount">+' + totalEarn + '<span class="unit"> PEARLS</span></div><div class="dim">RANK ' + grade + " \u5956\u52B1 +" + earn + catLine + " \xB7 \u7D2F\u8BA1 " + progress.pearls + " \xB7 " + progress.streak + " \u8FDE\u80DC \xB7 " + progress.wins + "\u80DC/" + progress.runs + "\u5C40</div>" + bonusLine;
       } else {
         const roundPearls = Math.max(0, Math.floor(progress.pearls));
         const carry = carryOverPearls();
@@ -23240,9 +23213,6 @@ void main() {
           candidates: (keptRes.candidates || []).slice()
         };
         progress.reboundUsed = false;
-        progress.bobaLocked = 0;
-        progress.bobaPending = 0;
-        progress.bobaRefundPending = 0;
         restoreRunParams();
         if (gui) gui.controllersRecursive().forEach((c) => c.updateDisplay());
         goEarnEl.style.display = "none";
@@ -23253,6 +23223,13 @@ void main() {
     } else {
       goEarnEl.style.display = "none";
       goUnlockEl.style.display = "none";
+    }
+    goLifeEl.hidden = !won || game.runComplete;
+    if (!goLifeEl.hidden) {
+      const nextBase = computeLevelStats(difficultyLevel()).basePoints;
+      const gain = nextBase - params.maxPoints;
+      goLifeGainEl.textContent = gain > 0 ? "+" + gain + " AP" : nextBase + " AP";
+      goLifeRangeEl.textContent = gain > 0 ? params.maxPoints + " \u2192 " + nextBase : nextBase >= params.pointsCap ? "\u5DF2\u8FBE\u4E0A\u9650" : "";
     }
     game.rewardPending = won && !game.runComplete && params.rewardEnabled && RELIC_POOL.some(canOfferRelic);
     updateGoAction(won);
@@ -23273,7 +23250,7 @@ void main() {
     prepareRun();
     resetRewardRun();
     goRewardEl.style.display = "none";
-    grantLifeBonus();
+    startLevelHealth();
     game.timeLeft = params.gameDuration;
     game.won = false;
     game.over = false;
@@ -23299,15 +23276,20 @@ void main() {
     const stageText = "\u7B2C " + stage + " \u5173 \xB7 LV." + stage;
     if (stageHudValue && stageHudValue.textContent !== stageText) stageHudValue.textContent = stageText;
   }
+  function syncPearlBalance() {
+    const balance = String(progress.pearls);
+    if (ghPearls.textContent !== balance) ghPearls.textContent = balance;
+    if (game.rewardOpen && upPearls.textContent !== balance) upPearls.textContent = balance;
+  }
   function updateGameHud() {
     syncRoundHud();
     if (defenseRuleEl) defenseRuleEl.textContent = `\u6309\u4F4F\u9F20\u6807\u5DE6\u952E \u2192 \u4E3E\u76FE\u9632\u5FA1\uFF0C\u4F24\u5BB3 \u2212${defensePercent()}%\uFF08\u677E\u624B\u518D\u6309\u53EF\u518D\u4E3E\uFF09`;
-    if (ruleWinEl) ruleWinEl.textContent = `\u5B58\u6D3B ${params.gameDuration} \u79D2\u4E14 AP \u2265 ${params.winMinPoints} \u5373\u83B7\u80DC`;
+    if (ruleWinEl) ruleWinEl.textContent = `\u5B58\u6D3B ${params.gameDuration} \u79D2\u901A\u5173\uFF0CAP \u5F52\u96F6\u7ACB\u5373\u7ED3\u675F`;
     if (diamondRuleEl) diamondRuleEl.textContent = `\u6309\u9F20\u6807\u53F3\u952E \u2192 \u91D1\u521A\u6A21\u5F0F\uFF0C\u5B8C\u5168\u514D\u4F24 0.5~1 \u79D2\uFF08\u9700\u62FF\u5230\u91D1\u521A\u6C34\u6BCD\u5361\uFF09`;
-    if (ghPearls) ghPearls.textContent = String(progress.pearls) + (progress.bobaLocked > 0 ? " \u25C8" + progress.bobaLocked : "");
+    syncPearlBalance();
     const hearts = Math.max(1, Math.round(params.heartCount));
-    const fullHearts = Math.max(0, Math.min(hearts, Math.ceil(game.points / Math.max(1, effectiveMaxPoints()) * hearts)));
-    ghLife.textContent = "\u2665".repeat(fullHearts) + "\u2661".repeat(hearts - fullHearts) + " " + Math.max(0, Math.round(game.points));
+    const fullHearts = Math.max(0, Math.min(hearts, Math.ceil(game.points / Math.max(1, game.openingPoints) * hearts)));
+    ghLife.textContent = "\u2665".repeat(fullHearts) + "\u2661".repeat(hearts - fullHearts) + " " + game.points + "/" + game.openingPoints;
     const secs = Math.max(0, Math.ceil(game.timeLeft));
     ghTime.textContent = secs + "s";
     ghTime.classList.toggle("urgent", secs <= 10);
@@ -23492,6 +23474,10 @@ void main() {
       updateGameHud();
       return;
     }
+    if (game.points <= 0) {
+      settleGame();
+      return;
+    }
     if (!game.targetsSpawned) {
       game.spawnDelayLeft = Math.max(0, game.spawnDelayLeft - dt);
       if (game.spawnDelayLeft > 0) {
@@ -23539,8 +23525,7 @@ void main() {
     window.jellyCue?.tick(game.timeLeft, game.timeLeft - dt);
     game.timeLeft = Math.max(0, game.timeLeft - dt);
     if (game.timeLeft <= 0) {
-      settleGame(game.points >= params.winMinPoints);
-      updateGameHud();
+      settleGame();
       return;
     }
     const w = asciiCanvas.width;
@@ -23597,7 +23582,7 @@ void main() {
         checkRebound(center.x, center.y);
         f.x = w + f.drawW;
         if (game.points <= 0) {
-          settleGame(false);
+          settleGame();
           updateGameHud();
           return;
         }
@@ -23641,7 +23626,7 @@ void main() {
         checkRebound(center.x, center.y);
         game.bosses.splice(i, 1);
         if (game.points <= 0) {
-          settleGame(false);
+          settleGame();
           updateGameHud();
           return;
         }
@@ -24535,7 +24520,7 @@ void main() {
   function checkRebound(x, y) {
     if (progress.reboundUsed) return;
     if ((progress.relics.rebound || 0) <= 0) return;
-    if (game.points >= params.reboundThreshold) return;
+    if (game.points <= 0 || game.points >= params.reboundThreshold) return;
     progress.reboundUsed = true;
     const before = game.points;
     const layers = progress.relics.rebound || 0;

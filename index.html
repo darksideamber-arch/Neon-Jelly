@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NEON JELLY / 字符水母</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./styles.css?v=20261215-pearl-step">
+  <link rel="stylesheet" href="./styles.css?v=20261216-pearl-balance">
 
 </head>
 <body>
@@ -21,7 +21,7 @@
       <button type="button" class="ui-btn ui-close" data-ui-action="close" title="关闭 / CLOSE">×</button>
     </div>
     <div class="gh-line gh-time-line"><span id="gh-time-label">TIME 剩余</span><span id="gh-time">60s</span></div>
-    <div class="gh-line"><span>AP 点数</span><span id="gh-life">♥♥♥</span></div>
+    <div class="gh-line"><span>AP 血量</span><span id="gh-life">♥♥♥</span></div>
     <div class="gh-line gh-sep"><span><i class="px-pearl"></i>PEARL 珍珠</span><span id="gh-pearls">0</span></div>
   </div>
 
@@ -45,6 +45,11 @@
       <div class="go-earn" id="go-earn" style="display:none"></div>
       <div class="go-title" id="go-title">GAME OVER</div>
       <div class="go-sub" id="go-sub">游戏结束</div>
+      <div class="go-life" id="go-life" hidden>
+        <span>下关基础生命值</span>
+        <strong id="go-life-gain"></strong>
+        <span id="go-life-range"></span>
+      </div>
       <div class="go-unlock" id="go-unlock" style="display:none"></div>
       <div class="go-unlock" id="go-reward" style="display:none"></div>
       <div class="go-hint" id="go-hint">点击画面 或 按空格 / CLICK OR PRESS SPACE TO RESTART 重新开始</div>
@@ -72,9 +77,9 @@
       <div class="go-rules">
         <div id="rule-move">选择鼠标或 WASD → 带动水母躲避障碍</div>
         <div id="defense-rule">按住鼠标左键 → 举盾减伤</div>
-        <div id="rule-win">存活 60 秒且 AP ≥ 65% 上限即获胜</div>
+        <div id="rule-win">存活 60 秒通关，AP 归零立即结束</div>
         <div id="diamond-rule">获得金刚水母卡后，按鼠标右键完全免伤</div>
-        <div class="start-more">小猫、章鱼、鲨鱼和卡牌效果会在关卡中逐步说明</div>
+        <div class="start-more">首关 30 AP，每过一关 +10，基础上限 100</div>
         <div id="start-pearls"><i class="px-pearl"></i>珍珠 0 · 累计 0 胜</div>
         <button type="button" class="start-reset" id="start-reset-btn">清空存档 · 从零开始 / RESET SAVE</button>
       </div>
@@ -104,7 +109,11 @@
   <div id="reward-overlay">
     <div class="up-box">
       <div class="hud-title"><span id="up-title">CLEAR BONUS! 通关奖励</span><b class="win-btns" aria-hidden="true"><i>−</i><i>□</i><i>×</i></b></div>
-      <div class="up-sub" id="up-sub">点击卡牌下方价格框 · 付费即生效 · 重复选卡按叠层比例付费 · 下一局生效 · GAME OVER</div>
+      <div class="up-balance" role="status" aria-atomic="true">
+        <i class="px-pearl" aria-hidden="true"></i>
+        <span>可用珍珠</span>
+        <strong id="up-pearls">0</strong>
+      </div>
       <div class="up-cards" id="up-cards"></div>
       <div class="up-reroll hidden" id="up-reroll">
         <button type="button" class="rr-btn" id="rr-btn"><i class="px-pearl"></i><span id="rr-label">消耗 2 珍珠 · 换一批 / REROLL</span></button>
@@ -219,6 +228,6 @@
     }, 15000);
   </script>
   <script defer src="./ui-sound.js?v=chime1"></script>
-  <script defer src="./game.bundle.js?v=20261215-pearl-step"></script>
+  <script defer src="./game.bundle.js?v=20261216-pearl-balance"></script>
 </body>
 </html>

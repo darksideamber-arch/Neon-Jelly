@@ -214,6 +214,49 @@ body.dragging { cursor: grabbing; }
 #game-over .go-rank { order: 2; }
 #game-over .go-earn { order: 3; }
 #game-over .go-sub { order: 4; }
+#game-over .go-life:not([hidden]) {
+  order: 5;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 1px 0 13px;
+  padding: 8px 16px;
+  background: #300d24;
+  border-inline: 4px solid var(--px-pink);
+  color: white;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 1px;
+}
+.go-life::before {
+  content: "";
+  width: 22px;
+  height: 18px;
+  background: var(--px-pink);
+  clip-path: polygon(0 11%,9% 11%,9% 0,36% 0,36% 11%,45% 11%,45% 22%,55% 22%,55% 11%,64% 11%,64% 0,91% 0,91% 11%,100% 11%,100% 44%,91% 44%,91% 55%,82% 55%,82% 66%,73% 66%,73% 77%,64% 77%,64% 88%,55% 88%,55% 100%,45% 100%,45% 88%,36% 88%,36% 77%,27% 77%,27% 66%,18% 66%,18% 55%,9% 55%,9% 44%,0 44%);
+}
+#go-life-gain {
+  color: #ff72ba;
+  font: 17px/1.4 "Press Start 2P", monospace;
+  letter-spacing: 0;
+  text-shadow: 0 0 10px #ff309482;
+}
+#go-life-range {
+  font: 700 16px/1.4 "PingFang SC", system-ui, sans-serif;
+  color: #ffdaed;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #game-over.show .go-life:not([hidden]) { animation: life-gain-in .45s ease-out; }
+  @keyframes life-gain-in {
+    from { opacity: 0; transform: translateY(5px); }
+    60% { transform: scale(1.06); }
+    to { opacity: 1; transform: none; }
+  }
+}
 #game-over .go-score { order: 5; }
 #game-over .go-unlock { order: 6; }
 #game-over .go-hint { order: 7; }
@@ -261,7 +304,13 @@ body.dragging { cursor: grabbing; }
   display: none; align-items: center; justify-content: center;
   background: rgba(0, 0, 0, 0.72); pointer-events: none;
 }
-#reward-overlay.show { display: flex; pointer-events: auto; }
+#reward-overlay.show {
+  display: flex;
+  pointer-events: auto;
+  overflow: auto;
+  align-items: safe center;
+  justify-content: safe center;
+}
 .up-box {
   background-color: var(--card-bot);
   background-image: var(--ascii-texture), linear-gradient(160deg, var(--card-top), var(--card-bot));
@@ -271,7 +320,40 @@ body.dragging { cursor: grabbing; }
 }
 .up-box .hud-title { margin: 0 -30px 16px; padding: 10px 16px; }
 .up-head { font-size: 20px; font-weight: 700; letter-spacing: 4px; color: var(--px-pink); text-shadow: 0 0 10px rgba(255,64,160,.7); margin-bottom: 4px; }
-.up-sub { font-size: 11px; color: var(--px-dim); letter-spacing: 2px; margin-bottom: 18px; }
+.up-balance {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin: 0 auto 18px;
+  color: #fff5d0;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 2px;
+}
+.up-balance .px-pearl {
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  filter: drop-shadow(0 0 7px rgba(255,205,80,.55));
+}
+#up-pearls, #hud:has(#game-over.show.win) #gh-pearls {
+  font: 900 30px/1.25 "Press Start 2P", monospace;
+  letter-spacing: 1px;
+  color: #ffe470;
+  text-shadow: 0 2px #99501b, 0 0 12px rgba(255,195,40,.5);
+}
+#hud:has(#game-over.show.win) #gh-pearls { font-size: 20px; }
+#hud:has(#game-over.show.win) .gh-sep { align-items: center; padding-top: 9px; }
+#hud:has(#game-over.show.win) .gh-sep span:first-child { color: #fff5d0; }
+@media (max-height: 640px) {
+  .up-box { padding-bottom: 12px; }
+  .up-box .hud-title, .up-balance { margin-bottom: 10px; }
+  .up-box .up-hint { margin-top: 8px; }
+}
+@media (max-height: 620px), (max-width: 840px) {
+  .up-box { zoom: .86; }
+}
 .up-cards { display: flex; gap: 16px; justify-content: center; align-items: flex-start; }
 /* 卡牌列：卡面 + 下方珍珠价格框（点击价格框 = 付费并立即生效） */
 .up-col { display: flex; flex-direction: column; align-items: stretch; width: 176px; }

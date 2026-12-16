@@ -19,7 +19,7 @@ export const params = {
   fishSpeed: 1.5,          // 小鱼速度倍率（默认 1.5，初始速度再提高一点）
   fishSize: 1.6,           // 小鱼大小倍率（调大，看得更清楚）
   flowerCount: 10,         // 单局回血猫总数（默认 10 只）：在 60 秒内按时间轴均匀投放，吃掉不补位
-  flowerBonus: 4,          // 碰到回血猫加的点数（AP+4，LV.1 基线）
+  flowerBonus: 3,          // 每只回血猫基础回复 3 AP
   fullHpCatPearl: 1,       // 满血吃猫奖励珍珠：AP 已满（≥当前上限）时吃到小猫改发珍珠，0=关闭
   keepUnlockCount: 1,     // GAME OVER 时随机保留几张「已解锁卡」到下一轮（0 = 不保留）
   keepUnlockChance: 1,    // 每张保留卡的概率（1 = 必定保留；调低可让保留变成"看运气"）
@@ -29,12 +29,14 @@ export const params = {
                            // 真正有取舍的决策；10% 只能买最便宜的两张，选择空间太窄。
   controlCount: 2,         // 同屏章鱼数量（默认 2 只，初始数量增加一点）
   heartCount: 3,           // 爱心数量（视觉血条分段数）
-  maxPoints: 100,          // 满点数：3 颗爱心平分，撞鱼掉点直到归零（生命彩蛋的额外额度不计入此处）
-  hitPenalty: 10,          // 撞鱼实际扣除的点数（AP-10）
-  reboundThreshold: 30,    // 触底反弹：AP 低于此值时触发（绝对值，不随上限缩放）
+  maxPoints: 30,           // 第一关基础血量，每关重新加满
+  pointsPerLevel: 10,      // 每过一关，下一关增加的基础血量
+  pointsCap: 100,          // 基础血量上限，生命彩蛋另算
+  hitPenalty: 5,           // 首关小鱼基础伤害（AP）
+  reboundThreshold: 30,    // 触底反弹：AP 大于 0 且低于此值时触发（绝对值，不随上限缩放）
   reboundTarget: 50,       // 触底反弹：回血目标 AP（每叠一层 +reboundStackBonus）
   reboundStackBonus: 5,    // 触底反弹：每叠一层回血目标 +5 AP
-  bossPenalty: 40,         // 撞到大 boss（鲨鱼）扣除的点数
+  bossPenalty: 20,         // 首关鲨鱼基础伤害（AP）
   bossSize: 1.5,           // 鲨鱼大小倍率（1.5 = 放大到 150%）
   bossFrameMs: 180,        // 鲨鱼逐帧动画每帧时长（越大越慢，原 GIF 为 150ms，这里调慢到 180）
   controlSeconds: 5,       // 碰到章鱼后水母被定身秒数
@@ -44,7 +46,7 @@ export const params = {
   diamondSecPerCard: 0.5, // 金刚水母：每层完全免伤秒数（1 层 0.5s，最多叠 2 层 → 1.0s）
   diamondMaxSec: 1.0,     // 金刚模式免伤时长上限（秒）：叠满 2 层时取 1.0s
   diamondComboWindow: 260, // 方向键 ← → 备用通道的容错窗口（ms）：两键按下时刻差 ≤ 该值即算同一次手势（主触发为鼠标右键）
-  bonusPerCard: 10,       // 生命彩蛋：每层赠送的额外生命额度（点）→ 1 层开局 110 AP，2 层 120 AP
+  bonusPerCard: 5,        // 生命彩蛋：每层赠送的额外生命额度（点），每关重新发放
   dodgeChancePerCard: 0.1, // 水母之舞：第 1 层闪避概率 10%，之后每层 +10% → 1 层 10% / 2 层 20% / 3 层 30% / 4 层 40%（被动触发），撞小鱼/章鱼/鲨鱼时判定
   defenseReduction: 0.4,   // 减伤比例：0.4 = 受到的 AP 伤害减少 40%
   defenseStackPerCard: 0.05, // 大大防御魔法：举盾减伤每层 +5%（与基础 −40% 加算，叠 4 层到 −60%）
@@ -58,9 +60,9 @@ export const params = {
   gameDuration: 60,        // 单局时长（秒）：撑到时间到即胜利
   catDeadline: 59.5,       // 回血猫走完画面的截止时间（秒）：按整场 60s 均匀排程，末只也能完整离场
                            // 投放时间轴按「最慢那只的横穿耗时」反推最晚入场时间，保证面板显示几只就真能吃到几只
-  winMinPoints: 65,        // 胜利最低 AP（绝对值）：满血100时 AP≥65 获胜；生命彩蛋抬高上限后仍按 65 分判定
-  rankSPoints: 95,         // S 级门槛（绝对值）：剩余 AP ≥95 分
-  rankAPoints: 80,         // A 级门槛（绝对值）：≥80 分；达标线以上但不足 A 为 B
+  // 计时结束时 AP > 0 即通关。按剩余血量占本关开局血量的百分比评级。
+  rankSPercent: 90,        // S 级最低剩余百分比
+  rankAPercent: 60,        // A 级最低剩余百分比，仍存活但低于此值为 B 级
   // --- 通关奖励 REWARD（局末三选一，道具下一局生效） ---
   rewardEnabled: true,        // 通关后是否弹出三选一道具
   rewardChoiceCount: 3,       // 通关奖励候选卡数量
@@ -84,8 +86,8 @@ export const params = {
   pearlsRankS: 25,            // S 级珍珠（深海女王）
   pearlsRankA: 20,            // A 级珍珠（灵动水母）
   pearlsRankB: 15,            // B 级珍珠（幸存者）
-  bobaLockRatio: 0.5,         // 珍珠奶茶：锁定当前珍珠的比例
-  bobaReturnMul: 1.5,         // 珍珠奶茶：下下局返还倍数（1.5 = 本金 + 50% 收益）
+  bobaBonusRatio: 0.30,      // 珍珠奶茶：通关时按当局所得额外赠送
+  bobaBonusRounds: 2,        // 选卡后生效的局数
   showGameHud: true,       // 显示珍珠/生命/时间 HUD
   tentacleThickness: 1.0,  // 触须粗细倍率（1.0 为已加粗基准，可继续调大/调小）
   bubbleSpread: 1.25,      // 泡泡分散范围倍率
