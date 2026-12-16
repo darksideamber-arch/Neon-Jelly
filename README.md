@@ -6,7 +6,7 @@
 
 ## 在线试玩与下载
 
-**[在线试玩](https://darksideamber-arch.github.io/Neon-Jelly/)**　|　**[下载电脑离线版（ZIP，约 8.5 MB）](https://github.com/darksideamber-arch/Neon-Jelly/releases/download/offline-2026-12-16/NeonJelly-Offline.zip)**
+**[在线试玩](https://darksideamber-arch.github.io/Neon-Jelly/)**　|　**[下载电脑离线版（ZIP，约 5.3 MB）](https://github.com/darksideamber-arch/Neon-Jelly/releases/download/offline-2026-12-16/NeonJelly-Offline.zip)**
 
 离线版适用于 Windows 和 macOS，无需安装、登录或联网。压缩包内含游戏和中文玩法说明。
 
