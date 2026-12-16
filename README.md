@@ -4,11 +4,17 @@
 
 游戏支持鼠标和 WASD 两种移动方式，不使用摄像头，也没有手势识别功能。
 
-## 在线试玩
+## 在线试玩与下载
 
-https://darksideamber-arch.github.io/Neon-Jelly/
+**[在线试玩](https://darksideamber-arch.github.io/Neon-Jelly/)**　|　**[下载电脑离线版（ZIP，约 8.5 MB）](https://github.com/darksideamber-arch/Neon-Jelly/releases/download/offline-2026-12-16/NeonJelly-Offline.zip)**
 
-建议使用桌面版 Chrome、Edge 或 Safari。手机端可以打开，但操作体验并非当前优化重点。
+离线版适用于 Windows 和 macOS，无需安装、登录或联网。压缩包内含游戏和中文玩法说明。
+
+1. 下载并解压 `NeonJelly-Offline.zip`。
+2. 双击 `NeonJelly-Offline.html`。如果没有自动打开浏览器，请右键选择“打开方式”，用 Chrome 或 Edge 打开。
+3. 选择鼠标或 WASD 操控，再点击 **START GAME** 或按空格开始。
+
+也可以在 [GitHub Releases](https://github.com/darksideamber-arch/Neon-Jelly/releases/tag/offline-2026-12-16) 查看版本说明。分享给朋友时，直接发送上面的下载链接即可。
 
 ## 开始游戏
 
@@ -137,7 +143,7 @@ https://darksideamber-arch.github.io/Neon-Jelly/
 
 ## 本地运行
 
-解压完整游戏目录后，直接双击 `index.html` 即可在浏览器中运行。也可以在项目目录启动静态服务器：
+如果下载的是仓库源码，请解压完整目录后双击 `index.html` 运行游戏。也可以在项目目录启动静态服务器：
 
 ```bash
 python3 -m http.server 8000
