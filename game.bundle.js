@@ -22461,12 +22461,48 @@ void main() {
     runSummaryEl.classList.remove("show");
     if (goAgainEl) goAgainEl.textContent = "PLAY AGAIN?";
   }
+  var rewardArtCache = /* @__PURE__ */ new Map();
+  function rewardArtUrl(c, level) {
+    return "assets/cards/" + c.art + "/" + level + ".webp" + (["time", "rebound"].includes(c.id) ? "?v=hp90" : c.id === "boba" ? "?v=boba30" : c.id === "heal" ? "?v=heal1" : "");
+  }
+  function preloadRewardArt(c, level) {
+    const url = rewardArtUrl(c, level);
+    let image = rewardArtCache.get(url);
+    if (!image) {
+      image = new Image();
+      image.decoding = "async";
+      image.src = url;
+      image.decode?.().catch(() => {
+      });
+      rewardArtCache.set(url, image);
+    }
+    return image;
+  }
   function rewardArt(c, level) {
-    const image = new Image();
+    const image = preloadRewardArt(c, level).cloneNode(false);
     image.decoding = "async";
-    image.src = "assets/cards/" + c.art + "/" + level + ".webp" + (["time", "rebound"].includes(c.id) ? "?v=hp90" : c.id === "boba" ? "?v=boba30" : c.id === "heal" ? "?v=heal1" : "");
     image.alt = c.name + " " + c.en + " \xB7 \u5F53\u524D " + level + "/" + c.max + " \u5C42 \xB7 " + c.desc;
     return image;
+  }
+  function ensureRewardNextArt(c, card) {
+    if (!card || card.querySelector(".uc-next-art")) return;
+    const nextLevel = relicLevel(c) + 1;
+    if (nextLevel > c.max) return;
+    const next = rewardArt(c, nextLevel);
+    next.hidden = true;
+    next.className = "uc-next-art";
+    card.appendChild(next);
+  }
+  function selectRewardCard(i) {
+    if (i < 0 || i >= game.rewardCards.length) return;
+    game.rewardPick = i;
+    game.rewardPickSince = performance.now();
+    game.rewardIdleSince = game.rewardPickSince;
+    upCardsEl.querySelectorAll(".up-card").forEach((card2, index) => {
+      card2.classList.toggle("selected", index === i);
+    });
+    const card = upCardsEl.children[i]?.querySelector(".up-card");
+    ensureRewardNextArt(game.rewardCards[i], card);
   }
   function drawRewardCards() {
     syncPearlBalance();
@@ -22480,7 +22516,10 @@ void main() {
       col.className = "up-col";
       const card = document.createElement("div");
       const justUnlocked = game.rewardJustUnlockedId === c.id;
-      card.addEventListener("pointerenter", () => window.jellyCue?.hover());
+      card.addEventListener("pointerenter", () => {
+        window.jellyCue?.hover();
+        ensureRewardNextArt(c, card);
+      });
       card.className = "up-card" + (locked ? " locked" : "") + (justUnlocked ? " just-unlocked" : "") + (i === game.rewardPick ? " selected" : "");
       const art = rewardArt(c, artLevel);
       art.className = "uc-card-art";
@@ -22491,20 +22530,13 @@ void main() {
       card.addEventListener("click", (e) => {
         e.stopPropagation();
         if (game.rewardJustUnlockedId || game.rewardTakingId) return;
-        game.rewardPick = i;
         window.jellyCue?.play("select");
-        game.rewardPickSince = performance.now();
-        drawRewardCards();
+        selectRewardCard(i);
         if (upNoticeEl) upNoticeEl.textContent = "\u5DF2\u9009\u4E2D\u300C" + c.name + "\u300D\xB7 \u70B9\u51FB\u4E0B\u65B9\u4EF7\u683C\u6846\u4ED8\u8D39\u5E76\u751F\u6548";
       });
       col.appendChild(card);
+      if (i === game.rewardPick) ensureRewardNextArt(c, card);
       const cost = nextPickCost(c);
-      if (lv < c.max && (justUnlocked || cost !== null && progress.pearls >= cost)) {
-        const next = rewardArt(c, lv + 1);
-        next.hidden = true;
-        next.className = "uc-next-art";
-        card.appendChild(next);
-      }
       const priceBtn = document.createElement("button");
       priceBtn.type = "button";
       priceBtn.className = "uc-price";
@@ -24400,11 +24432,9 @@ void main() {
           confirmReward(performance.now());
         }
       } else if (e.code === "ArrowLeft") {
-        game.rewardPick = (game.rewardPick - 1 + n) % n;
-        drawRewardCards();
+        selectRewardCard((game.rewardPick - 1 + n) % n);
       } else if (e.code === "ArrowRight") {
-        game.rewardPick = (game.rewardPick + 1) % n;
-        drawRewardCards();
+        selectRewardCard((game.rewardPick + 1) % n);
       } else if (e.code === "Enter" || e.code === "Space") {
         confirmReward(performance.now());
       }

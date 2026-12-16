@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-13",
+  "version": "2026-12-16",
   "sourceOfTruth": "index.html RELIC_POOL",
   "imagePattern": "assets/cards/{art}/{level}.webp",
   "levelMeaning": "0 is the initial card face; 1..max are acquired stack states",

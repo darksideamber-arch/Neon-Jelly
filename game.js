@@ -1926,12 +1926,47 @@ function resetRewardRun() {
   runSummaryEl.classList.remove('show');
   if (goAgainEl) goAgainEl.textContent = 'PLAY AGAIN?';
 }
+const rewardArtCache = new Map();
+function rewardArtUrl(c, level) {
+  return 'assets/cards/' + c.art + '/' + level + '.webp' + (['time', 'rebound'].includes(c.id) ? '?v=hp90' : c.id === 'boba' ? '?v=boba30' : c.id === 'heal' ? '?v=heal1' : '');
+}
+function preloadRewardArt(c, level) {
+  const url = rewardArtUrl(c, level);
+  let image = rewardArtCache.get(url);
+  if (!image) {
+    image = new Image();
+    image.decoding = 'async';
+    image.src = url;
+    image.decode?.().catch(() => {});
+    rewardArtCache.set(url, image);
+  }
+  return image;
+}
 function rewardArt(c, level) {
-  const image = new Image();
+  const image = preloadRewardArt(c, level).cloneNode(false);
   image.decoding = 'async';
-  image.src = 'assets/cards/' + c.art + '/' + level + '.webp' + (['time', 'rebound'].includes(c.id) ? '?v=hp90' : c.id === 'boba' ? '?v=boba30' : c.id === 'heal' ? '?v=heal1' : '');
   image.alt = c.name + ' ' + c.en + ' · 当前 ' + level + '/' + c.max + ' 层 · ' + c.desc;
   return image;
+}
+function ensureRewardNextArt(c, card) {
+  if (!card || card.querySelector('.uc-next-art')) return;
+  const nextLevel = relicLevel(c) + 1;
+  if (nextLevel > c.max) return;
+  const next = rewardArt(c, nextLevel);
+  next.hidden = true;
+  next.className = 'uc-next-art';
+  card.appendChild(next);
+}
+function selectRewardCard(i) {
+  if (i < 0 || i >= game.rewardCards.length) return;
+  game.rewardPick = i;
+  game.rewardPickSince = performance.now();
+  game.rewardIdleSince = game.rewardPickSince;
+  upCardsEl.querySelectorAll('.up-card').forEach((card, index) => {
+    card.classList.toggle('selected', index === i);
+  });
+  const card = upCardsEl.children[i]?.querySelector('.up-card');
+  ensureRewardNextArt(game.rewardCards[i], card);
 }
 function drawRewardCards() {
   syncPearlBalance();
@@ -1945,7 +1980,10 @@ function drawRewardCards() {
     col.className = 'up-col';
     const card = document.createElement('div');
     const justUnlocked = game.rewardJustUnlockedId === c.id;
-    card.addEventListener("pointerenter", () => window.jellyCue?.hover());
+    card.addEventListener("pointerenter", () => {
+      window.jellyCue?.hover();
+      ensureRewardNextArt(c, card);
+    });
     card.className = 'up-card' + (locked ? ' locked' : '') + (justUnlocked ? ' just-unlocked' : '') + (i === game.rewardPick ? ' selected' : '');
     const art = rewardArt(c, artLevel);
     art.className = 'uc-card-art';
@@ -1959,22 +1997,15 @@ function drawRewardCards() {
     card.addEventListener('click', (e) => {
       e.stopPropagation();
       if (game.rewardJustUnlockedId || game.rewardTakingId) return;
-      game.rewardPick = i;
       window.jellyCue?.play("select");
-      game.rewardPickSince = performance.now();
-      drawRewardCards();
+      selectRewardCard(i);
       if (upNoticeEl) upNoticeEl.textContent = '已选中「' + c.name + '」· 点击下方价格框付费并生效';
     });
     col.appendChild(card);
+    // 只预载当前选中卡牌的下一层；其余卡牌在悬停或选中时再加载。
+    if (i === game.rewardPick) ensureRewardNextArt(c, card);
     // 卡牌下方的珍珠价格框：点击 = 支付对应珍珠 → 卡牌效果立即生效。
     const cost = nextPickCost(c);
-    // 只预载能选的下一层，解锁扣款后重绘也要保留第一层卡图。
-    if (lv < c.max && (justUnlocked || (cost !== null && progress.pearls >= cost))) {
-      const next = rewardArt(c, lv + 1);
-      next.hidden = true;
-      next.className = 'uc-next-art';
-      card.appendChild(next);
-    }
     const priceBtn = document.createElement('button');
     priceBtn.type = 'button';
     priceBtn.className = 'uc-price';
@@ -2113,7 +2144,7 @@ function animateRewardTake(c, nowMs, paidCost, wasLocked) {
     price.disabled = true;
     price.textContent = '第 ' + nextLevel + ' / ' + c.max + ' 层';
     const next = cardEl.querySelector('.uc-next-art');
-    // 360 × 480 卡图左上角的珍珠从 x=32、y=25 开始，每颗间隔约 31px。
+    // 卡图左上角珍珠的横向比例固定；以原始 360px 设计坐标换算百分比。
     cardEl.style.setProperty('--pearl-x', ((32 + 31 * (nextLevel - 1)) / 360 * 100) + '%');
     setTimeout(() => {
       if (!game.rewardOpen || game.rewardTakingId !== c.id || !cardEl.isConnected) return;
@@ -4087,9 +4118,9 @@ window.addEventListener('keydown', (e) => {
       const idx = Number(e.code.slice(5)) - 1;
       if (idx >= 0 && idx < n) { game.rewardPick = idx; confirmReward(performance.now()); }
     } else if (e.code === 'ArrowLeft') {
-      game.rewardPick = (game.rewardPick - 1 + n) % n; drawRewardCards();
+      selectRewardCard((game.rewardPick - 1 + n) % n);
     } else if (e.code === 'ArrowRight') {
-      game.rewardPick = (game.rewardPick + 1) % n; drawRewardCards();
+      selectRewardCard((game.rewardPick + 1) % n);
     } else if (e.code === 'Enter' || e.code === 'Space') {
       confirmReward(performance.now());
     }
