@@ -1356,23 +1356,21 @@ function makeBoss(rush = false) {
   const pixelScale = Math.min(w * 0.34, 210) * params.bossSize / 500;
   const drawW = bossWidth * pixelScale;
   const drawH = bossHeight * pixelScale;
-  const bobAmp = (9 + Math.random() * 8) * 0.35;   // 实际摆动幅度（更新时乘了 0.35）
-  // 鲨鱼体型大，同样收在安全区内（自动扣除自身半高，不会贴边）
-  const baseY = randomSafeBaseY(h, drawH, bobAmp);
+  const { lo, hi } = safeYRange(h, drawH);
+  const phase = Math.random() * Math.PI * 2;
+  const baseY = (lo + hi + (hi - lo) * Math.sin(phase)) / 2;
   const baseSpeed = 38 + Math.random() * 18;
   return {
     x: w + drawW / 2,
     y: baseY,
-    baseY,
     drawW,
     drawH,
     contactResolved: false,
     speed: (rush ? baseSpeed * 1.6 : baseSpeed) * params.bossSpeed,   // 冲刺期鲨鱼更快；难度倍率可再提速
     rush,                                        // 是否为末尾加速登场的那条
     frameMs: rush ? Math.max(70, params.bossFrameMs * 0.6) : params.bossFrameMs,  // 帧动画更快
-    phase: Math.random() * Math.PI * 2,
-    bobAmp: 9 + Math.random() * 8,
-    bobSpeed: 0.7 + Math.random() * 0.5
+    phase,
+    swimPeriod: 4.5 + Math.random() * 0.6
   };
 }
 
@@ -3321,23 +3319,26 @@ function updateGame(dt, nowMs, scale) {
   for (let i = game.bosses.length - 1; i >= 0; i--) {
     const b = game.bosses[i];
     b.x -= b.speed * dt * speedMul;            // 冲刺期所有鲨鱼再叠加全局提速
-    b.y = clampY(b.baseY + Math.sin(nowMs * 0.001 * b.bobSpeed + b.phase) * b.bobAmp * 0.35, h, b.drawH);
+    b.phase = (b.phase + dt * 2 * Math.PI / b.swimPeriod) % (2 * Math.PI);
+    const { lo, hi } = safeYRange(h, b.drawH);
+    b.y = (lo + hi + (hi - lo) * Math.sin(b.phase)) / 2;
     const frame = bossFrameAt(b, nowMs);
     // 按当前尾浪的可见右缘离场，避免下一帧尾浪变长又在左边缘闪现。
     if (b.x - b.drawW / 2 + b.drawW * (frame?.width ?? bossWidth) / bossWidth <= 0) {
       game.bosses.splice(i, 1);                // 离场后不再循环生成，等下一条按规则登场
       continue;
     }
-    // 命中或闪避只结算一次，鲨鱼继续游动直到完全出屏。
-    if (b.contactResolved) continue;
+    // 同一次接触只结算一次，分离后可再次命中。
     const touching = bossTouchesBell(center, b, frame);
+    if (!touching) b.contactResolved = false;
     window.jellyCue?.contact(b, nowMs < game.diamondUntil && touching);
-    if (!invincible && touching) {
+    if (touching && !b.contactResolved && !invincible) {
       b.contactResolved = true;
       if (tryDodge(nowMs)) continue;
       window.jellyCue?.play(game.defending ? "shield" : "shark");
       const dmg = defenseAdjustedDamage(params.bossPenalty);
       applyDamage(dmg);
+      if (dmg > 0) game.bosses.splice(i, 1);
       game.invincibleUntil = nowMs + params.invincibleTime * 1000;
       invincible = true;   // 同帧内后续目标立即沿用新无敌帧
       game.flashUntil = nowMs + 260;

@@ -21916,13 +21916,13 @@ void main() {
     const pixelScale = Math.min(w * 0.34, 210) * params.bossSize / 500;
     const drawW = bossWidth * pixelScale;
     const drawH = bossHeight * pixelScale;
-    const bobAmp = (9 + Math.random() * 8) * 0.35;
-    const baseY = randomSafeBaseY(h, drawH, bobAmp);
+    const { lo, hi } = safeYRange(h, drawH);
+    const phase = Math.random() * Math.PI * 2;
+    const baseY = (lo + hi + (hi - lo) * Math.sin(phase)) / 2;
     const baseSpeed = 38 + Math.random() * 18;
     return {
       x: w + drawW / 2,
       y: baseY,
-      baseY,
       drawW,
       drawH,
       contactResolved: false,
@@ -21932,9 +21932,8 @@ void main() {
       // 是否为末尾加速登场的那条
       frameMs: rush ? Math.max(70, params.bossFrameMs * 0.6) : params.bossFrameMs,
       // 帧动画更快
-      phase: Math.random() * Math.PI * 2,
-      bobAmp: 9 + Math.random() * 8,
-      bobSpeed: 0.7 + Math.random() * 0.5
+      phase,
+      swimPeriod: 4.5 + Math.random() * 0.6
     };
   }
   function makeController() {
@@ -23691,21 +23690,24 @@ void main() {
     for (let i = game.bosses.length - 1; i >= 0; i--) {
       const b = game.bosses[i];
       b.x -= b.speed * dt * speedMul;
-      b.y = clampY(b.baseY + Math.sin(nowMs * 1e-3 * b.bobSpeed + b.phase) * b.bobAmp * 0.35, h, b.drawH);
+      b.phase = (b.phase + dt * 2 * Math.PI / b.swimPeriod) % (2 * Math.PI);
+      const { lo, hi } = safeYRange(h, b.drawH);
+      b.y = (lo + hi + (hi - lo) * Math.sin(b.phase)) / 2;
       const frame = bossFrameAt(b, nowMs);
       if (b.x - b.drawW / 2 + b.drawW * (frame?.width ?? bossWidth) / bossWidth <= 0) {
         game.bosses.splice(i, 1);
         continue;
       }
-      if (b.contactResolved) continue;
       const touching = bossTouchesBell(center, b, frame);
+      if (!touching) b.contactResolved = false;
       window.jellyCue?.contact(b, nowMs < game.diamondUntil && touching);
-      if (!invincible && touching) {
+      if (touching && !b.contactResolved && !invincible) {
         b.contactResolved = true;
         if (tryDodge(nowMs)) continue;
         window.jellyCue?.play(game.defending ? "shield" : "shark");
         const dmg = defenseAdjustedDamage(params.bossPenalty);
         applyDamage(dmg);
+        if (dmg > 0) game.bosses.splice(i, 1);
         game.invincibleUntil = nowMs + params.invincibleTime * 1e3;
         invincible = true;
         game.flashUntil = nowMs + 260;
