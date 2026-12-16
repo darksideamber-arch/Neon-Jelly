@@ -604,11 +604,51 @@ const fishImages = FISH_IMAGES.map((src) => {
 const healFlowerImg = new Image();
 healFlowerImg.src = HEAL_FLOWER_IMG;
 // 预加载大 boss 鲨鱼的逐帧动画 + 定身章鱼（珊瑚背景已移除）
-const bossFrames = BOSS_FRAMES.map((src) => {
+// 原 GIF 在 500×344 画布上绕圈。只循环向左的泳姿，去掉帧内位移，移动交给游戏坐标。
+const bossFrames = BOSS_FRAMES.slice(0, 3).map((src) => {
   const img = new Image();
   img.src = src;
   return img;
 });
+// 三帧从左至右的可见范围不同，统一对齐浪头和水线，保留尾浪的伸缩。
+const bossSwim = [0, 1, 2, 1];
+const bossCrops = [
+  { x: 243, width: 257 },
+  { x: 200, width: 263 },
+  { x: 131, width: 288 }
+];
+const bossWidth = 288, bossHeight = 132;
+function bossFrameAt(b, nowMs) {
+  const index = bossSwim[Math.floor(nowMs / b.frameMs) % bossSwim.length];
+  const ready = img => img.complete && img.naturalWidth > 0;
+  const i = ready(bossFrames[index]) ? index : bossFrames.findIndex(ready);
+  if (i < 0) return null;
+  const frame = bossCrops[i];
+  if (frame.rows) return frame;
+  // 内嵌 PNG 只在首次使用时读取一次。按行缓存实心像素段，忽略透明区和零星飞溅的水点。
+  const canvas = document.createElement('canvas');
+  canvas.width = frame.width;
+  canvas.height = bossHeight;
+  const ctx = canvas.getContext('2d');
+  frame.img = bossFrames[i];
+  ctx.drawImage(frame.img, -frame.x, 0);
+  const pixels = ctx.getImageData(0, 0, frame.width, bossHeight).data;
+  frame.rows = [];
+  for (let y = 0; y < bossHeight; y++) {
+    const spans = [];
+    let start = -1;
+    for (let x = 0; x <= frame.width; x++) {
+      const solid = x < frame.width && pixels[(y * frame.width + x) * 4 + 3] >= 128;
+      if (solid && start < 0) start = x;
+      if (!solid && start >= 0) {
+        if (x - start >= 10) spans.push([start, x]);
+        start = -1;
+      }
+    }
+    frame.rows.push(spans);
+  }
+  return frame;
+}
 const controlImg = new Image();
 controlImg.src = CONTROL_IMG;
 
@@ -1121,9 +1161,9 @@ const game = {
   healFlowers: [],          // 当前在场的回血猫（已投放且尚未离场/被吃）
   catSpawnPlan: [],         // 本关回血猫的投放计划（按时间排序）
   catSpawnIndex: 0,         // 已投放到计划中的第几只
-  bosses: [],          // 大 boss：鲨鱼 GIF，撞到掉 40 点
+  bosses: [],          // 鲨鱼伤害随关卡和护甲层数变化
   controllers: [],     // 章鱼：碰到后被定身 5 秒
-  bossSpawned: 0,      // 本局已生成的鲨鱼条数（最多 2：一条常规 + 一条冲刺期加速）
+  bossSpawned: 0,      // 本局已生成的鲨鱼条数
   bossTimer: 6,        // 首条 boss 出场延迟（秒）
   controlTimer: 4,     // 首次章鱼出场延迟（秒）
   controlUntil: 0,     // 定身结束时刻（performance.now 毫秒）
@@ -1313,18 +1353,20 @@ function resetHealFlowers() {
 function makeBoss(rush = false) {
   const w = asciiCanvas.width;
   const h = asciiCanvas.height;
-  const drawW = Math.min(w * 0.34, 210) * params.bossSize;
-  const drawH = drawW * (344 / 500);
+  const pixelScale = Math.min(w * 0.34, 210) * params.bossSize / 500;
+  const drawW = bossWidth * pixelScale;
+  const drawH = bossHeight * pixelScale;
   const bobAmp = (9 + Math.random() * 8) * 0.35;   // 实际摆动幅度（更新时乘了 0.35）
   // 鲨鱼体型大，同样收在安全区内（自动扣除自身半高，不会贴边）
   const baseY = randomSafeBaseY(h, drawH, bobAmp);
   const baseSpeed = 38 + Math.random() * 18;
   return {
-    x: w + drawW,
+    x: w + drawW / 2,
     y: baseY,
     baseY,
     drawW,
     drawH,
+    contactResolved: false,
     speed: (rush ? baseSpeed * 1.6 : baseSpeed) * params.bossSpeed,   // 冲刺期鲨鱼更快；难度倍率可再提速
     rush,                                        // 是否为末尾加速登场的那条
     frameMs: rush ? Math.max(70, params.bossFrameMs * 0.6) : params.bossFrameMs,  // 帧动画更快
@@ -2943,6 +2985,24 @@ function isInHitBowl(center, tx, ty, fr) {
   return Math.hypot(dx, dy) < center.r + fr;
 }
 
+// 与绘制共用同一帧和缩放。逐行与上半圆求交，即使鱼鳍中心在伞帽下方也能判定。
+function bossTouchesBell(center, b, frame) {
+  if (!frame) return false;
+  const scale = b.drawW / bossWidth;
+  const cx = (center.x - b.x + b.drawW / 2) / scale;
+  const cy = (center.y - b.y + b.drawH / 2) / scale;
+  const r = center.r / scale;
+  if (cx + r <= 0 || cx - r >= frame.width || cy <= 0 || cy - r >= bossHeight) return false;
+  for (let y = Math.max(0, Math.floor(cy - r)); y < Math.min(cy, bossHeight); y++) {
+    const dy = Math.max(0, cy - y - 1);
+    const half = Math.sqrt(r * r - dy * dy);
+    for (const [left, right] of frame.rows[y]) {
+      if (left < cx + half && right > cx - half) return true;
+    }
+  }
+  return false;
+}
+
 // 画面正中在 z=0 水母平面上的世界 y。
 // OrbitControls 会把相机朝向原点（rotation.x≈−0.04），相机自身 y 并不等于屏幕中心，
 // 因此必须把 NDC 中心射线反投影到 z=0 平面求真实中心，否则范围框/跟随区会整体上移。
@@ -3262,14 +3322,19 @@ function updateGame(dt, nowMs, scale) {
     const b = game.bosses[i];
     b.x -= b.speed * dt * speedMul;            // 冲刺期所有鲨鱼再叠加全局提速
     b.y = clampY(b.baseY + Math.sin(nowMs * 0.001 * b.bobSpeed + b.phase) * b.bobAmp * 0.35, h, b.drawH);
-    if (b.x < -b.drawW) {
+    const frame = bossFrameAt(b, nowMs);
+    // 按当前尾浪的可见右缘离场，避免下一帧尾浪变长又在左边缘闪现。
+    if (b.x - b.drawW / 2 + b.drawW * (frame?.width ?? bossWidth) / bossWidth <= 0) {
       game.bosses.splice(i, 1);                // 离场后不再循环生成，等下一条按规则登场
       continue;
     }
-    const fr = b.drawW * 0.28;
-    window.jellyCue?.contact(b, nowMs < game.diamondUntil && isInHitBowl(center, b.x, b.y, fr));
-    if (!invincible && isInHitBowl(center, b.x, b.y, fr)) {
-      if (tryDodge(nowMs)) { game.bosses.splice(i, 1); continue; }   // 闪避成功：鲨鱼掠过、不扣血
+    // 命中或闪避只结算一次，鲨鱼继续游动直到完全出屏。
+    if (b.contactResolved) continue;
+    const touching = bossTouchesBell(center, b, frame);
+    window.jellyCue?.contact(b, nowMs < game.diamondUntil && touching);
+    if (!invincible && touching) {
+      b.contactResolved = true;
+      if (tryDodge(nowMs)) continue;
       window.jellyCue?.play(game.defending ? "shield" : "shark");
       const dmg = defenseAdjustedDamage(params.bossPenalty);
       applyDamage(dmg);
@@ -3279,7 +3344,6 @@ function updateGame(dt, nowMs, scale) {
       game.jellyFlashUntil = nowMs + 700;   // 撞鲨鱼：水母本体受击闪烁 0.7 秒
       spawnBossHitEffects(center.x, center.y, dmg, { defended: game.defending, base: params.bossPenalty });
       checkRebound(center.x, center.y);
-      game.bosses.splice(i, 1);              // 被撞不生成新鲨鱼，等下一条按规则登场
       if (game.points <= 0) {
         settleGame();
         // 同小鱼分支：GAME OVER 当帧立即收工，剩余鲨鱼/章鱼/回血猫本帧不再结算
@@ -3657,14 +3721,11 @@ function drawFishLayer(nowMs) {
       asciiCtx.drawImage(f.img, f.x - f.drawW / 2, yy - f.drawH / 2, f.drawW, f.drawH);
     }
   }
-  // 大 boss：每帧独立画面循环播放（不累积），帧速由 bossFrameMs 控制
   for (const b of game.bosses) {
-    const yy = b.y;   // y 已在 updateGame 里围绕专属带摆动
-    const frameIdx = Math.floor(nowMs / (b.frameMs || params.bossFrameMs)) % bossFrames.length;
-    const frImg = bossFrames[frameIdx];
-    if (frImg && frImg.complete && frImg.naturalWidth) {
-      asciiCtx.drawImage(frImg, b.x - b.drawW / 2, yy - b.drawH / 2, b.drawW, b.drawH);
-    }
+    const frame = bossFrameAt(b, nowMs);
+    if (!frame) continue;
+    asciiCtx.drawImage(frame.img, frame.x, 0, frame.width, bossHeight,
+      b.x - b.drawW / 2, b.y - b.drawH / 2, b.drawW * frame.width / bossWidth, b.drawH);
   }
   // 定身章鱼
   for (const c of game.controllers) {
@@ -4213,7 +4274,7 @@ function triggerDiamond(nowMs) {
 }
 
 // 水母之舞（被动闪避）：被小鱼/章鱼/鲨鱼命中时按层数实时算概率（第 1 层 10%，每层 +10% → 4 层 40%）。
-// 闪避成功 = 整次碰撞无效：不扣血、不定身、目标退场、不触发受击无敌帧；失败走原扣血/定身结算。
+// 闪避成功 = 整次碰撞无效：不扣血、不定身、不触发受击无敌帧；失败走原扣血/定身结算。
 // 概率按当前层数实时算，不依赖跨局参数重放；回血猫是正向拾取，不参与闪避。
 function dodgeStacks() {
   const c = RELIC_POOL.find(x => x.id === 'dance');

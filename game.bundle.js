@@ -21170,11 +21170,49 @@ void main() {
   });
   var healFlowerImg = new Image();
   healFlowerImg.src = HEAL_FLOWER_IMG;
-  var bossFrames = BOSS_FRAMES.map((src) => {
+  var bossFrames = BOSS_FRAMES.slice(0, 3).map((src) => {
     const img = new Image();
     img.src = src;
     return img;
   });
+  var bossSwim = [0, 1, 2, 1];
+  var bossCrops = [
+    { x: 243, width: 257 },
+    { x: 200, width: 263 },
+    { x: 131, width: 288 }
+  ];
+  var bossWidth = 288;
+  var bossHeight = 132;
+  function bossFrameAt(b, nowMs) {
+    const index = bossSwim[Math.floor(nowMs / b.frameMs) % bossSwim.length];
+    const ready = (img) => img.complete && img.naturalWidth > 0;
+    const i = ready(bossFrames[index]) ? index : bossFrames.findIndex(ready);
+    if (i < 0) return null;
+    const frame = bossCrops[i];
+    if (frame.rows) return frame;
+    const canvas = document.createElement("canvas");
+    canvas.width = frame.width;
+    canvas.height = bossHeight;
+    const ctx = canvas.getContext("2d");
+    frame.img = bossFrames[i];
+    ctx.drawImage(frame.img, -frame.x, 0);
+    const pixels = ctx.getImageData(0, 0, frame.width, bossHeight).data;
+    frame.rows = [];
+    for (let y = 0; y < bossHeight; y++) {
+      const spans = [];
+      let start = -1;
+      for (let x = 0; x <= frame.width; x++) {
+        const solid = x < frame.width && pixels[(y * frame.width + x) * 4 + 3] >= 128;
+        if (solid && start < 0) start = x;
+        if (!solid && start >= 0) {
+          if (x - start >= 10) spans.push([start, x]);
+          start = -1;
+        }
+      }
+      frame.rows.push(spans);
+    }
+    return frame;
+  }
   var controlImg = new Image();
   controlImg.src = CONTROL_IMG;
   var RELIC_POOL = [
@@ -21677,11 +21715,11 @@ void main() {
     catSpawnIndex: 0,
     // 已投放到计划中的第几只
     bosses: [],
-    // 大 boss：鲨鱼 GIF，撞到掉 40 点
+    // 鲨鱼伤害随关卡和护甲层数变化
     controllers: [],
     // 章鱼：碰到后被定身 5 秒
     bossSpawned: 0,
-    // 本局已生成的鲨鱼条数（最多 2：一条常规 + 一条冲刺期加速）
+    // 本局已生成的鲨鱼条数
     bossTimer: 6,
     // 首条 boss 出场延迟（秒）
     controlTimer: 4,
@@ -21875,17 +21913,19 @@ void main() {
   function makeBoss(rush = false) {
     const w = asciiCanvas.width;
     const h = asciiCanvas.height;
-    const drawW = Math.min(w * 0.34, 210) * params.bossSize;
-    const drawH = drawW * (344 / 500);
+    const pixelScale = Math.min(w * 0.34, 210) * params.bossSize / 500;
+    const drawW = bossWidth * pixelScale;
+    const drawH = bossHeight * pixelScale;
     const bobAmp = (9 + Math.random() * 8) * 0.35;
     const baseY = randomSafeBaseY(h, drawH, bobAmp);
     const baseSpeed = 38 + Math.random() * 18;
     return {
-      x: w + drawW,
+      x: w + drawW / 2,
       y: baseY,
       baseY,
       drawW,
       drawH,
+      contactResolved: false,
       speed: (rush ? baseSpeed * 1.6 : baseSpeed) * params.bossSpeed,
       // 冲刺期鲨鱼更快；难度倍率可再提速
       rush,
@@ -23355,6 +23395,22 @@ void main() {
     const dx = tx - center.x;
     return Math.hypot(dx, dy) < center.r + fr;
   }
+  function bossTouchesBell(center, b, frame) {
+    if (!frame) return false;
+    const scale = b.drawW / bossWidth;
+    const cx = (center.x - b.x + b.drawW / 2) / scale;
+    const cy = (center.y - b.y + b.drawH / 2) / scale;
+    const r = center.r / scale;
+    if (cx + r <= 0 || cx - r >= frame.width || cy <= 0 || cy - r >= bossHeight) return false;
+    for (let y = Math.max(0, Math.floor(cy - r)); y < Math.min(cy, bossHeight); y++) {
+      const dy = Math.max(0, cy - y - 1);
+      const half = Math.sqrt(r * r - dy * dy);
+      for (const [left, right] of frame.rows[y]) {
+        if (left < cx + half && right > cx - half) return true;
+      }
+    }
+    return false;
+  }
   function jellyViewCenterY() {
     camera.updateMatrixWorld();
     const ray = new Vector3(0, 0, 0.5).unproject(camera).sub(camera.position);
@@ -23636,17 +23692,17 @@ void main() {
       const b = game.bosses[i];
       b.x -= b.speed * dt * speedMul;
       b.y = clampY(b.baseY + Math.sin(nowMs * 1e-3 * b.bobSpeed + b.phase) * b.bobAmp * 0.35, h, b.drawH);
-      if (b.x < -b.drawW) {
+      const frame = bossFrameAt(b, nowMs);
+      if (b.x - b.drawW / 2 + b.drawW * (frame?.width ?? bossWidth) / bossWidth <= 0) {
         game.bosses.splice(i, 1);
         continue;
       }
-      const fr = b.drawW * 0.28;
-      window.jellyCue?.contact(b, nowMs < game.diamondUntil && isInHitBowl(center, b.x, b.y, fr));
-      if (!invincible && isInHitBowl(center, b.x, b.y, fr)) {
-        if (tryDodge(nowMs)) {
-          game.bosses.splice(i, 1);
-          continue;
-        }
+      if (b.contactResolved) continue;
+      const touching = bossTouchesBell(center, b, frame);
+      window.jellyCue?.contact(b, nowMs < game.diamondUntil && touching);
+      if (!invincible && touching) {
+        b.contactResolved = true;
+        if (tryDodge(nowMs)) continue;
         window.jellyCue?.play(game.defending ? "shield" : "shark");
         const dmg = defenseAdjustedDamage(params.bossPenalty);
         applyDamage(dmg);
@@ -23656,7 +23712,6 @@ void main() {
         game.jellyFlashUntil = nowMs + 700;
         spawnBossHitEffects(center.x, center.y, dmg, { defended: game.defending, base: params.bossPenalty });
         checkRebound(center.x, center.y);
-        game.bosses.splice(i, 1);
         if (game.points <= 0) {
           settleGame();
           updateGameHud();
@@ -23986,12 +24041,19 @@ void main() {
         }
       }
       for (const b of game.bosses) {
-        const yy = b.y;
-        const frameIdx = Math.floor(nowMs / (b.frameMs || params.bossFrameMs)) % bossFrames.length;
-        const frImg = bossFrames[frameIdx];
-        if (frImg && frImg.complete && frImg.naturalWidth) {
-          asciiCtx.drawImage(frImg, b.x - b.drawW / 2, yy - b.drawH / 2, b.drawW, b.drawH);
-        }
+        const frame = bossFrameAt(b, nowMs);
+        if (!frame) continue;
+        asciiCtx.drawImage(
+          frame.img,
+          frame.x,
+          0,
+          frame.width,
+          bossHeight,
+          b.x - b.drawW / 2,
+          b.y - b.drawH / 2,
+          b.drawW * frame.width / bossWidth,
+          b.drawH
+        );
       }
       for (const c of game.controllers) {
         const yy = c.y;
