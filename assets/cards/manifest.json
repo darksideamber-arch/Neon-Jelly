@@ -1,13 +1,13 @@
 {
-  "version": "2026-12-16",
-  "sourceOfTruth": "index.html RELIC_POOL",
+  "version": "2026-12-19",
+  "sourceOfTruth": "game.js RELIC_POOL",
   "imagePattern": "assets/cards/{art}/{level}.webp",
   "levelMeaning": "0 is the initial card face; 1..max are acquired stack states",
   "cards": [
     { "id": "reduce", "art": "mega-defense", "name": "大大防御魔法", "max": 4, "need": 0 },
     { "id": "slim", "art": "yoga-jelly", "name": "瑜伽水母", "max": 4, "need": 40 },
-    { "id": "cat", "art": "cat-hotline", "name": "猫咪热线", "max": 3, "need": 0 },
-    { "id": "rebound", "art": "rebound", "name": "触底反弹", "max": 4, "need": 50 },
+    { "id": "cat", "art": "cat-hotline", "name": "猫咪热线", "max": 3, "need": 40, "stackPrices": [17, 22] },
+    { "id": "rebound", "art": "rebound", "name": "触底反弹", "max": 4, "need": 80 },
     { "id": "evade", "art": "diamond-jelly", "name": "金刚水母", "max": 2, "need": 70 },
     { "id": "dance", "art": "jelly-dance", "name": "水母之舞", "max": 4, "need": 40 },
     { "id": "heal", "art": "catnip", "name": "猫薄荷", "max": 4, "need": 25 },
@@ -15,6 +15,6 @@
     { "id": "soft", "art": "soft-tentacle", "name": "柔软触手", "max": 3, "need": 30 },
     { "id": "armor", "art": "shark-armor", "name": "鲨鱼护甲", "max": 3, "need": 50 },
     { "id": "time", "art": "life-egg", "name": "生命彩蛋", "max": 2, "need": 70 },
-    { "id": "boba", "art": "boba-milk-tea", "name": "珍珠奶茶", "max": 1, "need": 45 }
+    { "id": "boba", "art": "boba-milk-tea", "name": "珍珠奶茶", "max": 1, "need": 15 }
   ]
 }

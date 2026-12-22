@@ -20434,23 +20434,29 @@ void main() {
   // game-config.js
   var params = {
     smoothness: 0.3,
-    // 鼠标跟随平滑度（0.3≈120ms 追到 90%）
-    keyboardMoveSpeed: 1.2,
-    // WASD 每秒移动的归一化距离（兼顾躲避精度与后期速度）
+    // 仅开场、待机演出
+    mouseSnapPx: 4,
+    // 微调直接到位
+    mouseLagPx: 16,
+    // 快速移动时最大缓冲距离，单位为 CSS 像素
+    keyboardMoveSpeed: 0.9,
+    // WASD 横纵、斜向的速度，按每秒屏高计算
+    keyboardRampSec: 0.06,
+    // 55% 起步，到达匀速的时间
+    calmSlowPercent: 50,
+    // 静谧海域的水母减速百分比，鼠标与 WASD 共用
     followRangeX: 1,
     // 水平活动范围：1.0 = 伞帽/身体刚好贴住画面边缘
     followRangeY: 1,
     // 垂直活动范围：1.0 = 伞帽最高/最低端刚好贴住画面上下边
     jellyEdgePad: 0,
     // 水母贴画面边缘的留白比例（0=伞帽正好贴边，不越界）
-    topOverflow: 0.02,
-    // 上浮时伞帽顶端允许超出画面顶部的比例（占画面高度，0.02=2%）；下沉时伞帽裙边严格贴画面底边
     jellyScale: 0.4,
     // 水母固定大小（适当放大一点）
     hitboxMul: 1.38 / 1.42,
     // 受击判定半径 = 伞帽(1.42)投影半宽 × 此值 = 1.38 半径半碗，略小于伞帽。判定只在球心以上半碗生效，触须区不判
     showHitboxOutline: true,
-    // 在玩家水母上用细白线勾出真实 HITBOX 上半碗轮廓（纯视觉提示，不影响判定）
+    // 在玩家水母上用粉色虚线勾出真实 HITBOX 上半碗轮廓（纯视觉提示，不影响判定）
     bellBreath: 0.1,
     // 伞盖呼吸幅度：钟形横向收缩↔纵向拉伸的反相脉动（0=关闭，越大越明显）
     bellBreathSpeed: 2.8,
@@ -20464,51 +20470,52 @@ void main() {
     // 同屏小鱼数量（默认 4 条）
     fishSpeed: 1.5,
     // 小鱼速度倍率（默认 1.5，初始速度再提高一点）
+    fishWaveMin: 0.045,
+    // 小鱼单侧振幅占屏高的比例
+    fishWaveMax: 0.085,
     fishSize: 1.6,
     // 小鱼大小倍率（调大，看得更清楚）
     flowerCount: 10,
-    // 单局回血猫总数（默认 10 只）：在 60 秒内按时间轴均匀投放，吃掉不补位
+    // 单局回血猫总数（默认 10 只）：按本关时长均匀投放，吃掉不补位
     flowerBonus: 3,
     // 每只回血猫基础回复 3 AP
-    fullHpCatPearl: 1,
-    // 满血吃猫奖励珍珠：AP 已满（≥当前上限）时吃到小猫改发珍珠，0=关闭
+    fullHpCatPearls: [2, 4, 6],
+    // 满血吃猫奖励，每三关一档
+    stackPriceMultiplier: 1.1,
+    // 在原整数叠层费上调价，最后四舍五入
     keepUnlockCount: 1,
-    // GAME OVER 时随机保留几张「已解锁卡」到下一轮（0 = 不保留）
+    // 每次失败随机新增保留一张本轮付费首解卡，0 只保留已继承卡
     keepUnlockChance: 1,
-    // 每张保留卡的概率（1 = 必定保留；调低可让保留变成"看运气"）
-    carryPearlRatio: 0.2,
-    // 跨轮结转比例：GAME OVER 时把剩余珍珠的 20% 转入下一轮
-    // rationale：单轮产出约 160~250 珍珠，20% = 32~50 珍珠，
-    // 刚好够解锁一张中高档卡（30~45 档），让「开局抽卡」成为
-    // 真正有取舍的决策；10% 只能买最便宜的两张，选择空间太窄。
+    // 有符合条件的卡时必定抽取
+    carryPearlRatio: 0.25,
+    // 失败时按剩余珍珠的 25% 向上取整
     controlCount: 2,
     // 同屏章鱼数量（默认 2 只，初始数量增加一点）
     heartCount: 3,
     // 爱心数量（视觉血条分段数）
     maxPoints: 30,
-    // 第一关基础血量，每关重新加满
+    // 第一关基础血量
     pointsPerLevel: 10,
-    // 每过一关，下一关增加的基础血量
+    // 默认基础生命增量，第 8、9 关由关卡表指定
     pointsCap: 100,
     // 基础血量上限，生命彩蛋另算
     hitPenalty: 5,
     // 首关小鱼基础伤害（AP）
-    reboundThreshold: 30,
-    // 触底反弹：AP 大于 0 且低于此值时触发（绝对值，不随上限缩放）
-    reboundTarget: 50,
-    // 触底反弹：回血目标 AP（每叠一层 +reboundStackBonus）
-    reboundStackBonus: 5,
-    // 触底反弹：每叠一层回血目标 +5 AP
+    reboundPercent: [15, 20, 25, 30],
+    // 触底反弹，致命受击后按本关基础上限恢复的百分比
     bossPenalty: 20,
     // 首关鲨鱼基础伤害（AP）
-    bossSize: 1.5,
-    // 鲨鱼大小倍率（1.5 = 放大到 150%）
+    bossSize: 2,
+    // 鲨鱼基础尺寸，绘制和碰撞共用
     bossFrameMs: 180,
     // 鲨鱼逐帧动画每帧时长（越大越慢，原 GIF 为 150ms，这里调慢到 180）
-    controlSeconds: 5,
-    // 碰到章鱼后水母被定身秒数
-    invincibleTime: 1.2,
-    // 被撞后无敌时间（秒）
+    controlSeconds: 2,
+    // 首关定身时长，第 4、8 关分别调整为 3、4 秒
+    diamondCooldown: 5,
+    // 免伤结束后才开始冷却
+    ghostSpeed: 1.3,
+    // 幽灵水母的移速倍率
+    ghostSeconds: 1.5,
     // --- 鼠标左键防御 DEFENSE ---
     defenseEnabled: true,
     diamondSecPerCard: 0.5,
@@ -20517,49 +20524,53 @@ void main() {
     // 金刚模式免伤时长上限（秒）：叠满 2 层时取 1.0s
     diamondComboWindow: 260,
     // 方向键 ← → 备用通道的容错窗口（ms）：两键按下时刻差 ≤ 该值即算同一次手势（主触发为鼠标右键）
-    bonusPerCard: 5,
+    bonusPerCard: 8,
     // 生命彩蛋：每层赠送的额外生命额度（点），每关重新发放
-    dodgeChancePerCard: 0.1,
-    // 水母之舞：第 1 层闪避概率 10%，之后每层 +10% → 1 层 10% / 2 层 20% / 3 层 30% / 4 层 40%（被动触发），撞小鱼/章鱼/鲨鱼时判定
+    fishReductionPerCard: 1,
+    // 柔软触手每层减免的小鱼伤害
+    sharkReductionPerCard: 6,
+    // 鲨鱼护甲每层减免的鲨鱼伤害
+    dodgePercent: [8, 12, 16, 20],
+    // 水母之舞首层 8%，之后每层增加 4 个百分点
     defenseReduction: 0.4,
     // 减伤比例：0.4 = 受到的 AP 伤害减少 40%
     defenseStackPerCard: 0.05,
     // 大大防御魔法：举盾减伤每层 +5%（与基础 −40% 加算，叠 4 层到 −60%）
     defenseDuration: 1,
-    // 举盾持续时间（秒）：到时自动解除护盾，需张开手才能再次举盾
+    // 举盾持续时间（秒）：到时自动解除护盾，需松开左键才能再次举盾
     spawnDelay: 3,
-    // 开局入场延迟（秒）：开场动画时长=此值，动画结束后目标从右侧飘入
+    // 开场动画时长（秒），不计入本关倒计时
+    openingOffsetX: 0.2,
+    // 水母在中线左侧，首批生物在中线右侧，各偏移屏宽的 20%
     introEnabled: true,
     // 开场动画开关：放大居中展示水母 + 周边冒 ASCII 字符泡泡
     introZoom: 3,
     // 开场水母放大倍率（相对 jellyScale，3.0 = 300%）
     introCenterLift: 1.2,
     // 开场居中上抬补偿（×放大后尺寸）：触须很长，按伞盖中心对齐会整体偏下，上抬让视觉重心居中
-    rushSeconds: 15,
-    // 冲刺时长：仅 LV.1 最后 15 秒；难度表从 LV.2 起置 0 关闭冲刺
+    rushSeconds: 10,
+    // 仅首关最后 10 秒冲刺，LV.2 起关闭
     rushSpeedMul: 2,
-    // 冲刺期速度倍率（LV.1 最后 15 秒 ×2 = 速度提高 1 倍）
-    gameDuration: 60,
-    // 单局时长（秒）：撑到时间到即胜利
-    catDeadline: 59.5,
-    // 回血猫走完画面的截止时间（秒）：按整场 60s 均匀排程，末只也能完整离场
-    // 投放时间轴按「最慢那只的横穿耗时」反推最晚入场时间，保证面板显示几只就真能吃到几只
-    // 计时结束时 AP > 0 即通关。按剩余血量占本关开局血量的百分比评级。
-    rankSPercent: 90,
-    // S 级最低剩余百分比
-    rankAPercent: 60,
-    // A 级最低剩余百分比，仍存活但低于此值为 B 级
-    // --- 通关奖励 REWARD（局末三选一，道具下一局生效） ---
+    // 冲刺期间场上生物的水平游速倍率
+    gameDuration: 30,
+    // 首关时长，开场动画不计时（秒）
+    levelDurationStep: 6,
+    // 每过一关增加的秒数
+    maxGameDuration: 60,
+    // LV.6 起保持这个时长（秒）
+    clearHealRatio: 0.8,
+    // 通关时恢复缺失基础血量的比例，回复值四舍五入
+    // --- 通关奖励 REWARD（局末商店，道具下一关生效） ---
     rewardEnabled: true,
-    // 通关后是否弹出三选一道具
+    // 通关后是否弹出卡牌商店
     rewardChoiceCount: 3,
     // 通关奖励候选卡数量
     rewardIdleQuitMs: 3e5,
     // 选卡面板挂机多久弹出「是否退出游戏」询问（默认 5 分钟）
     rewardRerollCost: 2,
-    // 三选一换一批消耗珍珠（第 1 局起可用）
-    rewardRerollMinWins: 1,
-    // 通关几局后解锁换一批：1 = 第 1 局结束起出现按钮（让吃猫攒的珍珠有出口）
+    // 每次打开商店时的首次刷新价格
+    rewardRerollStep: 2,
+    // 每次成功刷新后增加的价格
     // --- 过场演出 CINEMATICS ---
     roundBannerEnabled: true,
     // 每局开场是否弹 ROUND N 街机字幕（LV.1 也弹 ROUND 1）
@@ -20576,20 +20587,21 @@ void main() {
     // 总局数上限（9 = LV.9 封顶）
     bossCount: 2,
     // 同屏鲨鱼目标数量（依次登场，最后一条冲刺期加速）
+    bossCrossSeconds: 10,
+    // 常规鲨鱼横穿一屏所需秒数，个体差异 ±10%，另叠关卡倍率
     bossSpeed: 1,
     // 鲨鱼速度倍率
-    elementSpeed: 1,
+    elementSpeed: 1.15,
     // 全局元素速度倍率（鱼/章鱼/鲨鱼/回血猫统一）
     // --- 局外成长 PROGRESS ---
     progressEnabled: true,
     // 是否开启珍珠与解锁
-    // 珍珠按评级直接发放（无分数系统，只看评级；可用 CONFIG 调）
-    pearlsRankS: 25,
-    // S 级珍珠（深海女王）
-    pearlsRankA: 20,
-    // A 级珍珠（灵动水母）
-    pearlsRankB: 15,
-    // B 级珍珠（幸存者）
+    clearPearls: 20,
+    // 首关通关奖励，满血吃猫的珍珠另计
+    clearPearlsPerLevel: 2,
+    // 每升一关多给 2 颗，最终关直接庆祝通关
+    lateClearBonus: 4,
+    // LV.6 无自带猫，从这一关起每次通关额外加 4 颗，持续到 LV.8
     bobaBonusRatio: 0.3,
     // 珍珠奶茶：通关时按当局所得额外赠送
     bobaBonusRounds: 2,
@@ -20631,6 +20643,268 @@ void main() {
     stars: " \xB7\u2727\u2661\u2726\u2665\u2605\u2739"
     // 星星与爱心混排：由暗到亮依次 · ✧ ♡ ✦ ♥ ★ ✹
   };
+
+  // card-face.js
+  function rules(id) {
+    switch (id) {
+      case "soft":
+        return ["\u649E\u5C0F\u9C7C\u4F24\u5BB3", "\u6BCF\u5C42 \u2212" + params.fishReductionPerCard + " AP"];
+      case "armor":
+        return ["\u649E\u9CA8\u9C7C\u4F24\u5BB3", "\u6BCF\u5C42 \u2212" + params.sharkReductionPerCard + " AP"];
+      case "time":
+        return ["\u6BCF\u5173\u5F00\u5C40\u989D\u5916\u52A0\u8840", "\u6BCF\u5C42 +" + params.bonusPerCard + " AP\uFF0C\u6700\u591A\u4E24\u5C42", "\u53D7\u4F24\u5148\u6263\u989D\u5916\u8840\u91CF"];
+      case "rebound":
+        return ["\u81F4\u547D\u514D\u6B7B\uFF0C\u6309\u4E0A\u9650\u6062\u590D", params.reboundPercent, "\u6BCF\u8F6E\u4E00\u6B21\uFF0C\u56DB\u820D\u4E94\u5165"];
+      case "dance": {
+        const rates = params.dodgePercent;
+        return ["\u5C0F\u9C7C\u3001\u7AE0\u9C7C\u3001\u9CA8\u9C7C\u95EA\u907F\u7387", rates, "\u9996\u5C42 " + rates[0] + "%\uFF0C\u6BCF\u5C42\u518D\u52A0 " + (rates[1] - rates[0]) + "%"];
+      }
+    }
+  }
+  function cardFace(image, id, level) {
+    const lines = rules(id);
+    if (!lines) return image;
+    const face = document.createElement("span");
+    face.dataset.cardFace = id;
+    face.style.cssText = "position:relative;aspect-ratio:3/4;vertical-align:top";
+    image.style.cssText = "display:block;width:100%;height:100%;border:0;box-shadow:none;image-rendering:pixelated";
+    const label = document.createElement("canvas");
+    const short = lines.length === 2;
+    label.width = 232;
+    label.height = short ? 52 : 66;
+    label.setAttribute("aria-hidden", "true");
+    label.style.cssText = "position:absolute;left:7%;width:86%;background:#2e1052;image-rendering:pixelated;pointer-events:none";
+    label.style.top = (short ? 292 : 276) / 360 * 100 + "%";
+    label.style.height = label.height / 360 * 100 + "%";
+    const ctx = label.getContext("2d");
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "800 " + (short ? 20 : 18) + 'px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.letterSpacing = "1px";
+    lines.forEach((line, i) => {
+      ctx.fillStyle = "#fff";
+      if (Array.isArray(line)) drawRates(ctx, line, level);
+      else ctx.fillText(line, 116, short ? 13 + 25 * i : 11 + 21.5 * i, 230);
+    });
+    const glyphs = ctx.getImageData(0, 0, label.width, label.height);
+    for (let i = 3; i < glyphs.data.length; i += 4) glyphs.data[i] = Math.round(glyphs.data[i] / 85) * 85;
+    ctx.putImageData(glyphs, 0, 0);
+    face.append(image, label);
+    return face;
+  }
+  function drawRates(ctx, rates, level) {
+    const digits = {
+      "0": [14, 17, 17, 17, 17, 17, 14],
+      "1": [4, 12, 4, 4, 4, 4, 14],
+      "2": [14, 17, 1, 2, 4, 8, 31],
+      "3": [30, 1, 1, 14, 1, 1, 30],
+      "4": [2, 6, 10, 18, 31, 2, 2],
+      "5": [31, 16, 16, 30, 1, 1, 30],
+      "6": [14, 16, 16, 30, 17, 17, 14],
+      "7": [31, 1, 2, 4, 8, 8, 8],
+      "8": [14, 17, 17, 14, 17, 17, 14],
+      "9": [14, 17, 17, 15, 1, 1, 14],
+      "%": [17, 1, 2, 4, 8, 16, 17],
+      "/": [1, 1, 2, 4, 8, 16, 16]
+    };
+    function glyph(ch, x) {
+      digits[ch].forEach((mask, row) => {
+        for (let j = 0; j < 5; j++) if (mask & 16 >> j) ctx.fillRect(x + 2 * j, 26 + 2 * row, 2.7, 2.35);
+      });
+      if (ch === "%") {
+        ctx.fillRect(x, 26, 4, 4);
+        ctx.fillRect(x + 6, 36, 4, 4);
+      }
+    }
+    rates.forEach((rate, i) => {
+      const x = 15 + 56 * i;
+      ctx.fillStyle = "#fff";
+      if (i) glyph("/", x - 16);
+      if (level === i + 1) ctx.fillStyle = "#ffe075";
+      [...rate + "%"].forEach((ch, j) => glyph(ch, x + (rate < 10 ? 6 : 0) + 12 * j));
+    });
+  }
+
+  // sea-borders.js
+  var H = 48;
+  var surface;
+  var bed;
+  var lastFrame = -1;
+  function strip(w) {
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = H;
+    return canvas.getContext("2d");
+  }
+  function paint(top, bottom, phase) {
+    const w = top.canvas.width;
+    let seed = 1397;
+    const random = (n) => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296 * n | 0;
+    const box = (c, color, x, y, dx = 1, dy = 1) => {
+      c.fillStyle = color;
+      c.fillRect(Math.round(x), Math.round(y), dx, dy);
+    };
+    top.clearRect(0, 0, w, H);
+    bottom.clearRect(0, 0, w, H);
+    const ripple = (x) => Math.round(1.4 * Math.sin(x * 0.063 + phase) + 0.8 * Math.sin(x * 0.203 - phase));
+    for (let y = 0; y < H; y++) {
+      const light = (1 - y / H) ** 2;
+      box(top, "rgba(7,97,144," + light * 0.77 + ")", 0, y, w, 1);
+    }
+    for (let x = -18; x < w + 40; x += 28 + random(64)) {
+      const size = 3 + random(12), depth = 22 + random(24), swing = random(8);
+      for (let y = 1; y < depth; y++) {
+        const left = x - Math.floor(y * 0.51 + Math.sin(phase + swing) * 2.5);
+        top.globalAlpha = (1 - y / depth) ** 1.5;
+        box(top, "#56ceff26", left, y, size + (y >> 3));
+        box(top, "#82ffff22", left + size + 3, y, 2);
+      }
+      top.globalAlpha = 1;
+    }
+    for (let x = 0; x < w; x++) {
+      const y = 4 + ripple(x);
+      box(top, "#18638b", x, 0, 1, y);
+      box(top, "#3396ae", x, y - 1);
+      box(top, "#31b3c2", x, y);
+      if (Math.sin(x * 0.14 + phase) > 0.02) box(top, "#71e2e0", x, y);
+      if (Math.cos(x * 0.055 - phase) > 0.12) box(top, "#1681a2", x, 7 + ripple(x + 15), 1, 2);
+    }
+    for (let row = 0; row < 4; row++) {
+      for (let x = -14; x < w; x += 7 + random(15 + row * 9)) {
+        const sx = x + Math.round(Math.sin(phase + row + x) * 3);
+        const y = 2 + row * 3 + ripple(x + row * 7), len = 3 + random(14);
+        const c = ["#5ecddd", "#adfafa", "#2fa6c0", "#14779b"][row];
+        box(top, c, sx, y, len);
+        box(top, c, sx + len, y - 1, 2 + random(5));
+        if (!random(3)) box(top, "#76e7e8", sx - 3, y + 2, 2);
+      }
+    }
+    const seafloor = (x) => Math.round(43 + 1.55 * Math.sin(0.039 * x) + 1.35 * Math.sin(0.085 * x));
+    for (let x = 0; x < w; x += 2) {
+      const y = seafloor(x);
+      box(bottom, "#0a1d35", x, y - 2, 2, 10);
+      box(bottom, "#12304a", x, y, 2, 8);
+      box(bottom, "#1d3d5a", x, y, 2);
+      box(bottom, "#0b1931", x, y + 3, 2, 6);
+    }
+    for (let x = 0; x < w; x += 5 + random(10)) {
+      const y = seafloor(x);
+      box(bottom, "#30526d", x, y - 1, 1 + random(4));
+      box(bottom, "#1b3958", x + 2, y + 2, 2);
+    }
+    function rock(x, y, r) {
+      const h = Math.ceil(r * 0.51);
+      for (let i = 0; i < h; i++) {
+        const a = r - Math.floor((i / h) ** 2 * r * 0.59);
+        box(bottom, i < h * 0.4 ? "#0d203b" : "#153252", x - a, y - i, 2 * a);
+        box(bottom, "#214567", x - a, y - i, Math.max(2, a >> 1));
+      }
+      box(bottom, "#36728a", x - (r >> 1), y - h, r);
+      box(bottom, "#285a74", x - (r >> 1) - 2, y - h + 1, r + 4);
+      box(bottom, "#407f90", x - (r >> 1), y - h, r >> 1);
+    }
+    function fan(x, y, pal, flip, size) {
+      const paths = [
+        [[0, 0], [0, -5], [2, -7], [2, -11], [0, -13], [0, -20], [-2, -22], [-2, -25]],
+        [[0, -6], [-5, -6], [-8, -9], [-8, -15], [-10, -17], [-10, -21]],
+        [[-8, -12], [-5, -15], [-5, -18]],
+        [[-8, -10], [-12, -10], [-15, -13], [-15, -17]],
+        [[2, -10], [6, -10], [9, -13], [9, -18], [11, -20], [11, -23]],
+        [[8, -13], [13, -13], [15, -15], [15, -17]],
+        [[0, -16], [4, -19], [4, -22]],
+        [[2, -7], [7, -5], [12, -5], [14, -7], [14, -9]]
+      ];
+      for (let k = 0; k < paths.length; k++) {
+        const line = paths[k];
+        for (let j = 1; j < line.length; j++) {
+          const [a, b] = line[j - 1], [c, d] = line[j];
+          const steps = Math.max(Math.abs(c - a), Math.abs(d - b));
+          for (let i = 0; i <= steps; i++) {
+            const px = x + flip * size * (a + (c - a) * i / steps), py = y + size * (b + (d - b) * i / steps);
+            const end = j === line.length - 1 && i >= steps - 1;
+            box(bottom, pal[0], px - 1, py, k === 0 ? 4 : 3, 2);
+            box(bottom, end ? pal[2] : pal[1], px - 1, py, k < 2 || end ? 2 : 1, 2);
+          }
+        }
+      }
+    }
+    function kelp(x, y, h) {
+      for (let j = -1; j <= 1; j++) {
+        const length = h - Math.abs(j) * (4 + random(8));
+        for (let i = 0; i < length; i++) {
+          const t = i / length;
+          const px = x + j * (3 + 5 * t) + (1.1 + t) * Math.sin(i * 0.31 + phase + j);
+          const shade = j === 0 ? "#199482" : "#146677";
+          const tip = j === 0 ? "#55d3ab" : "#259995";
+          box(bottom, shade, px, y - i, 2, 1);
+          box(bottom, tip, px, y - i, 1);
+          if (i % 5 === 2 && i + 3 < length) {
+            const sign = i % 10 === 2 ? -1 : 1;
+            box(bottom, shade, px + sign * 2, y - i - 1, 3, 2);
+            box(bottom, tip, px + sign * 3, y - i - 2, 2, 2);
+            box(bottom, tip, px + sign * 4, y - i - 3);
+          }
+        }
+      }
+    }
+    const colors = [["#852957", "#e75b88", "#ffb5aa"], ["#533889", "#a370e3", "#f3b2ff"], ["#953a54", "#fb805c", "#ffdb94"]];
+    const groups = Math.max(1, Math.round(w / 158));
+    const positions = [null, [0.2], [0.13, 0.59], [0.1, 0.4, 0.71]][groups];
+    for (let i = 0; i < groups; i++) {
+      const x = Math.round(w * (positions?.[i] ?? (i + [0.32, 0.34, 0.15, 0.08][i % 4]) / groups));
+      const sign = i % 2 === 0 ? 1 : -1;
+      const y = seafloor(x);
+      rock(x, y + 1, 14);
+      rock(x + sign * 15, y + 1, 9);
+      if (i % 4 !== 1) fan(x, y - 4, colors[[0, 2, 1, 2][i % 4]], sign, i % 4 === 0 ? 1 : 0.77);
+      kelp(x + sign * (i % 4 === 1 ? 3 : 17), y - 2, i % 4 === 1 ? 31 : 17 + random(10));
+      rock(x - 5, y + 2, 8);
+      rock(x + sign * 14, y + 1, 5);
+      for (let k = -2; k <= 2; k++) {
+        const length = 4 + random(6);
+        for (let j = 0; j < length; j++) {
+          const px = x - sign * 13 + k * (1 + j * 0.41);
+          box(bottom, "#105066", px, y - j, 2);
+          if (j > length * 0.45) box(bottom, "#229995", px, y - j);
+        }
+      }
+      for (let b = 0; b < 3; b++) {
+        const t = (b / 3 + i * 0.23 + phase / (Math.PI * 2)) % 1, r = b === 1 && groups > 3 ? 2 : 1;
+        const bx = x - sign * (15 + Math.sin(t * 8) * 3);
+        const by = y - 7 - t * 31;
+        bottom.globalAlpha = Math.sin(t * Math.PI) * 0.83;
+        box(bottom, "#3187a1", bx - r, by - r + 1, r * 2 + 1, r * 2 - 1);
+        box(bottom, "#3187a1", bx - r + 1, by - r, r * 2 - 1, r * 2 + 1);
+        box(bottom, "#071a2b", bx - r + 1, by - r + 1, r * 2 - 1, r * 2 - 1);
+        box(bottom, "#9be4ef", bx - r, by - r, r);
+        bottom.globalAlpha = 1;
+      }
+    }
+  }
+  function drawSeaBorders(ctx, w, h, margin, seconds) {
+    const height = Math.round(margin);
+    if (!height || !w) return;
+    const width = Math.ceil(w * H / height);
+    if (surface?.canvas.width !== width) {
+      surface = strip(width);
+      bed = strip(width);
+      lastFrame = -1;
+    }
+    const frame = Math.floor(seconds * 6) % 24;
+    if (frame !== lastFrame) {
+      paint(surface, bed, frame * Math.PI / 12);
+      lastFrame = frame;
+    }
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(surface.canvas, 0, 0, w, height);
+    if(motionOK()){for(let row=0;row<H;row+=2){
+const y=Math.round(row*height/H),end=Math.round(Math.min(H,row+2)*height/H);
+ctx.drawImage(bed.canvas,0,row,width,Math.min(2,H-row),Math.round(4*Math.sin(seconds*1.65+row*.035)*Math.pow(Math.max(0,1-row/(H*.8)),2)),h-height+y,w,end-y)
+}}else ctx.drawImage(bed.canvas,0,h-height,w,height);
+shore(ctx,w,h,height,seconds);
+    ctx.restore();
+  }
 
   // game.js
   var gui = null;
@@ -20733,7 +21007,8 @@ void main() {
           shade = clamp(shade * mix(0.16, 1.7, flick), 0.0, 1.0);
         }
 
-        gl_FragColor = vec4(shade, gradT, clamp(spec + fresnel * 0.4, 0.0, 1.0), 1.0);
+        // \u84DD\u901A\u9053\u53EA\u4F5C\u6C34\u6BCD\u906E\u7F69\uFF0C\u8BA9\u91D1\u521A\u53D8\u8272\u4E0D\u5F71\u54CD\u80CC\u666F\u6C14\u6CE1\u3002
+        gl_FragColor = vec4(shade, gradT, 1.0 - uIsBubble, 1.0);
       }
     `,
       side: DoubleSide
@@ -20804,8 +21079,15 @@ void main() {
   var inputMode = null;
   var mouseActive = false;
   var mouseDefenseArmed = true;
-  var lastMouseTime = 0;
+  var mousePoint = null;
   var moveKeys = { KeyW: false, KeyA: false, KeyS: false, KeyD: false };
+  var keyHold = 0;
+  var lastKeyX = 0;
+  var lastKeyY = 0;
+  var previousPull = 0;
+  var lastPointer = null;
+  var pointerOffsetX = 0;
+  var pointerOffsetY = 0;
   var leftDetected = false;
   var targetFollowX = 0;
   var targetFollowY = 0;
@@ -20821,42 +21103,49 @@ void main() {
   var lastIntroBubbleMs = 0;
   var startSubEl = document.getElementById("start-sub");
   var defenseRuleEl = document.getElementById("defense-rule");
-  var diamondRuleEl = document.getElementById("diamond-rule");
   var ruleMoveEl = document.getElementById("rule-move");
   var ruleWinEl = document.getElementById("rule-win");
+  document.getElementById("rule-life").textContent = `\u9996\u5173 ${params.maxPoints} AP\uFF0C\u7B2C ${params.difficultyMax} \u5173\u4E0A\u9650 ${params.pointsCap}\uFF0C\u8FC7\u5173\u6062\u590D\u5DF2\u635F\u8840\u91CF\u7684 ${Math.round(params.clearHealRatio * 100)}%`;
+  document.getElementById("rule-cat").textContent = `\u5403\u732B +${params.flowerBonus} AP\uFF0C\u6EE1\u8840\u65F6\u6BCF\u4E09\u5173\u4E00\u6863\uFF0C\u4F9D\u6B21\u83B7\u5F97 ${params.fullHpCatPearls.join("\u3001")} \u9897\u73CD\u73E0`;
   var startHintEl = document.getElementById("start-hint");
   var modePromptEl = document.getElementById("mode-prompt");
   function updateMouseFollow(e) {
-    if (inputMode !== "mouse" || !mouseActive || game.paused) return;
-    const rect = asciiCanvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const nx = (e.clientX - rect.left) / rect.width;
-    const ny = (e.clientY - rect.top) / rect.height;
-    const normX = Math.max(-1, Math.min(1, (nx - 0.5) * 2));
-    const normY = Math.max(-1, Math.min(1, (0.5 - ny) * 2));
-    targetFollowX = normX;
-    targetFollowY = normY;
-    lastFollowX = normX;
-    lastFollowY = normY;
+    if (e.pointerType === "mouse" && e.button !== -1) return;
+    if (inputMode !== "mouse" || !mouseActive || !game.started || game.over || game.paused || game.rewardOpen || game.levelIntroOpen || game.quitPromptOpen || introIsActive()) return;
+    mousePoint = { x: e.clientX, y: e.clientY };
     leftDetected = true;
-    lastMouseTime = performance.now();
   }
   window.addEventListener("pointermove", updateMouseFollow, { passive: true });
   function resetMoveKeys() {
     for (const code of Object.keys(moveKeys)) moveKeys[code] = false;
+    keyHold = lastKeyX = lastKeyY = 0;
+    mousePoint = lastPointer = null;
+    pointerOffsetX = pointerOffsetY = 0;
   }
-  function updateKeyboardFollow(dt) {
-    if (inputMode !== "keyboard" || !game.started || game.over || game.paused || introIsActive() || game.rewardOpen || game.quitPromptOpen || game.levelIntroOpen || game.runSummaryOpen) return;
-    const dx = (moveKeys.KeyD ? 1 : 0) - (moveKeys.KeyA ? 1 : 0);
-    const dy = (moveKeys.KeyW ? 1 : 0) - (moveKeys.KeyS ? 1 : 0);
-    if (!dx && !dy) return;
-    const diagonal = dx && dy ? Math.SQRT1_2 : 1;
-    const step = Math.max(0.2, params.keyboardMoveSpeed) * dt * diagonal;
-    targetFollowX = Math.max(-1, Math.min(1, targetFollowX + dx * step));
-    targetFollowY = Math.max(-1, Math.min(1, targetFollowY + dy * step));
-    lastFollowX = targetFollowX;
-    lastFollowY = targetFollowY;
-    leftDetected = true;
+  function followYWorld(full, value) {
+    return value * (value >= 0 ? full.spanYHigh : full.spanYLow);
+  }
+  function normalizeFollowY(full, value) {
+    return MathUtils.clamp(value / (value >= 0 ? full.spanYHigh : full.spanYLow), -1, 1);
+  }
+  function updateKeyboardFollow(dt, nowMs, full, unit, drift) {
+    const dx = Number(moveKeys.KeyD) - Number(moveKeys.KeyA);
+    const dy = Number(moveKeys.KeyW) - Number(moveKeys.KeyS);
+    const mag = Math.hypot(dx, dy);
+    if (!mag || dx * lastKeyX + dy * lastKeyY < 0) keyHold = 0;
+    lastKeyX = dx;
+    lastKeyY = dy;
+    const ramp = 0.55 + 0.45 * Math.min(1, keyHold / params.keyboardRampSec);
+    if (mag) keyHold += dt;
+    const step = mag ? params.keyboardMoveSpeed * window.innerHeight * unit * dt * ramp * playerMoveScale() * movementBoost(nowMs) / mag : 0;
+    smoothFollowX = MathUtils.clamp(
+      smoothFollowX + dx * step / full.spanX + drift,
+      full.capMinX / full.spanX,
+      full.capMaxX / full.spanX
+    );
+    smoothFollowY = normalizeFollowY(full, followYWorld(full, smoothFollowY) + dy * step);
+    targetFollowX = lastFollowX = smoothFollowX;
+    targetFollowY = lastFollowY = smoothFollowY;
   }
   window.addEventListener("keydown", (e) => {
     if (inputMode !== "keyboard" || !(e.code in moveKeys)) return;
@@ -20870,48 +21159,51 @@ void main() {
     if (gui && gui.domElement && gui.domElement.contains(e.target)) return;
     e.preventDefault();
   });
-  var mouseLeftHeld = false;
-  var mouseRightHeld = false;
-  var mouseLeftDownAt = 0;
-  var mouseRightDownAt = 0;
+  var skillButtons = 0;
+  var pendingDiamondAt = 0;
+  var diamondNoticeUntil = 0;
+  var diamondWasActive = false;
+  var DIAMOND_BUFFER_MS = 85;
   function diamondComboWindowMs() {
     return Math.max(60, Math.round(params.diamondComboWindow));
   }
   function resetMouseButtons() {
-    mouseLeftHeld = false;
-    mouseRightHeld = false;
-    mouseLeftDownAt = 0;
-    mouseRightDownAt = 0;
+    resetDefense();
     resetMoveKeys();
   }
   function isInteractiveUiTarget(target) {
     return !!(target && target.closest && target.closest('button, a, input, select, textarea, [role="button"], .up-card, .uc-price'));
   }
-  window.addEventListener("pointerdown", (e) => {
+  function canUseAbilities() {
+    return game.started && !game.over && !game.paused && !introIsActive() && !game.rewardOpen && !game.rewardPending && !game.quitPromptOpen && !game.levelIntroOpen && !game.runSummaryOpen;
+  }
+  function handleSkillPointer(e) {
+    if (e.pointerType === "touch" && !e.isPrimary) return;
+    const next = e.buttons & 3;
+    const changed = skillButtons ^ next;
+    if (!changed) return;
+    skillButtons = next;
     const now2 = performance.now();
-    if (e.button === 0) {
-      mouseLeftHeld = true;
-      mouseLeftDownAt = now2;
-      if (!isInteractiveUiTarget(e.target) && params.defenseEnabled && game.started && !game.over && !game.paused && !introIsActive() && !game.rewardOpen && !game.quitPromptOpen && !game.levelIntroOpen && !game.runSummaryOpen && mouseDefenseArmed) {
-        setDefending(true, now2);
-        if (game.defending) mouseDefenseArmed = false;
-        e.preventDefault();
-      }
-    }
-    if (e.button === 2) {
-      mouseRightHeld = true;
-      mouseRightDownAt = now2;
-      triggerDiamond(now2);
-    }
-  }, { passive: true });
-  window.addEventListener("pointerup", (e) => {
-    if (e.button === 0) {
-      mouseLeftHeld = false;
+    if (changed & 1 && !(next & 1)) {
       mouseDefenseArmed = true;
-      if (game.defending) setDefending(false, performance.now());
+      setDefending(false, now2);
     }
-    if (e.button === 2) mouseRightHeld = false;
-  });
+    if (!(next & 2)) pendingDiamondAt = 0;
+    if (!canUseAbilities() || isInteractiveUiTarget(e.target)) return;
+    if (changed & next & 1 && e.button === 0 && params.defenseEnabled && mouseDefenseArmed) {
+      setDefending(true, now2);
+      mouseDefenseArmed = false;
+      if (e.cancelable) e.preventDefault();
+    }
+    if (changed & next & 2 && e.button === 2 && !triggerDiamond(now2) && now2 >= game.diamondUntil) {
+      const left = game.diamondReadyAt - now2;
+      if (diamondStacks() && left > 0 && left <= DIAMOND_BUFFER_MS) pendingDiamondAt = game.diamondReadyAt;
+      else diamondNoticeUntil = now2 + (left > 0 ? 310 : 700);
+    }
+  }
+  for (const type of ["pointerdown", "pointermove", "pointerup"]) {
+    window.addEventListener(type, handleSkillPointer, { passive: false });
+  }
   window.addEventListener("pointercancel", resetMouseButtons);
   window.addEventListener("blur", resetMouseButtons);
   document.addEventListener("visibilitychange", () => {
@@ -20922,7 +21214,7 @@ void main() {
   var keyLeftDownAt = 0;
   var keyRightDownAt = 0;
   window.addEventListener("keydown", (e) => {
-    if (e.code !== "ArrowLeft" && e.code !== "ArrowRight") return;
+    if (e.repeat || e.code !== "ArrowLeft" && e.code !== "ArrowRight" || !canUseAbilities()) return;
     const now2 = performance.now();
     if (e.code === "ArrowLeft") {
       keyLeftHeld = true;
@@ -21017,7 +21309,93 @@ void main() {
     pixelBuffer = new Uint8Array(renderW * renderH * 4);
   }
   resizeAsciiViewport();
-  function renderAsciiFrame(cellSize) {
+  var diamondGold = ["#965523", "#c48330", "#e6a93e", "#f4c75f", "#ffdf86", "#ffebaa"];
+  let deathDone=false,sparks=[],impact=-9999,fishHit=false,side=1,death=null;
+const hitScreen=document.createElement("div");
+hitScreen.setAttribute("aria-hidden","true");
+hitScreen.style.cssText="position:fixed;inset:0;z-index:2147483646;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#ffeef6 0%,#ffd9eb 55%,#ff9aca 100%)";
+document.body.append(hitScreen);
+let screenPulse;
+function flashScreen(fatal){
+ if(!motionOK())return;
+ const current=Number(getComputedStyle(hitScreen).opacity);
+ screenPulse?.cancel();
+ const frames=fatal?[[0,current],[.10,.25],[.37,0],[.52,0],[.66,.29],[1,0]]:
+ [[0,current],[.10,.22],[.32,.16],[.66,.055],[1,0]];
+ screenPulse=hitScreen.animate(frames.map(([offset,opacity])=>({offset,opacity})),fatal?660:440);
+}
+function beginDeath(){
+ if(!death){flashScreen(true);window.jellyCue?.finish('firework');death={start:performance.now(),c:jellyScreenCenter(params.jellyScale),w:asciiCanvas.width,h:asciiCanvas.height};resetDefense();updateGameHud()}
+}
+function showDeath(now){
+ const sec=(now-death.start)/1000;
+ const t=sec<.56?sec:sec<.9?.56+(sec-.56)*(.56/.34):1.12+(sec-.9)*(3.88/1.9),g=asciiCtx,framing=death.c;
+ g.save();g.scale(asciiCanvas.width/death.w,asciiCanvas.height/death.h);
+ const bg=g.createLinearGradient(0,0,0,death.h);bg.addColorStop(0,'#030a16');bg.addColorStop(.55,'#020610');bg.addColorStop(1,'#010308');g.fillStyle=bg;g.fillRect(0,0,death.w,death.h);
+ drawSeaBorders(g,death.w,death.h,swimMargin(death.h,rangeScale()),game.stats.seconds+t);
+  g.font='10px "Jelly Pixel",monospace';g.textAlign='center';g.textBaseline='middle';
+ const smooth=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
+ const rnd=i=>Math.abs(Math.sin(i*97.31+2)*47381)%1;
+ const R=Math.min(death.w*.405,death.h*.365,360);
+ const clamp=(n,l,h)=>Math.max(l,Math.min(h,n));
+ const shift=smooth((sec-.28)/.68);
+ const cx=framing.x+(clamp(framing.x,R+10,death.w-R-10)-framing.x)*shift;
+ const cy=framing.y-18+(clamp(framing.y-18,death.h*.12+R*.92,death.h*.87-R)-framing.y+18)*shift;
+ const flare=smooth((sec-.43)/.25),pull=smooth((sec-.68)/.23);
+ const burst=Math.max(0,sec-1.06);
+ const unit=clamp(R/260,.65,1.32);
+ if(burst>0&&burst<.35){
+ const halo=g.createRadialGradient(cx,cy,0,cx,cy,R*.55);
+ halo.addColorStop(0,'#ffe4f8');halo.addColorStop(.22,'#ff539b');halo.addColorStop(1,'#ff378200');
+ g.globalAlpha=.53*(1-burst/.35)**2;g.fillStyle=halo;g.fillRect(cx-R,cy-R,R*2,R*2)
+ }
+ if(sec>.84&&sec<1.13){
+ g.save();g.globalAlpha=smooth((sec-.84)/.07)*(1-smooth((sec-1.06)/.07));
+ g.fillStyle='#fffaff';g.shadowColor='#ff439a';g.shadowBlur=13;
+ g.beginPath();g.arc(cx,cy,3.5*unit,0,Math.PI*2);g.fill();g.fill();g.restore()}
+ sparks.forEach(([X,Y,ch,col],i)=>{
+ const x=X-framing.x,y=Y-framing.y+18;
+ const a=rnd(i+2),b=rnd(i+555),k=rnd(i+345);
+ const angle=2.399963*i+.15*k,dx=Math.cos(angle),dy=Math.sin(angle);
+ const size=Math.round(10+unit*(flare*(1-pull)*5+pull*(3+5*a)));
+ g.font=size+'px "Jelly Pixel",monospace';
+ const ix=0,iy=0;
+ if(sec<1.06){
+ const scale=1+.45*smooth((sec-.1)/.4);
+ const spread=R*(.14+.39*b)*flare;
+ const px=x*scale*(1-flare)+dx*spread,py=y*scale*(1-flare)+dy*spread;
+ const pulse=Math.exp(-(((sec-.10)/.062)**2))+Math.exp(-(((sec-.41)/.062)**2));
+ g.globalAlpha=1-smooth((pull-.72)/.27);g.fillStyle=pulse>.46?'#fff2fa':col;
+ g.shadowBlur=7*pulse;g.shadowColor='#ff469c';
+ g.fillText(ch,Math.round(cx+px*(1-pull)+ix*pull),Math.round(cy+py*(1-pull)+iy*pull));return
+ }
+ const u=Math.max(0,burst-.055*k),dist=R*(.18+.77*Math.sqrt(b));
+ if(u<=0)return;const opacity=1-smooth((u-.36-.51*a)/(.54+.18*k));
+ if(opacity<=0)return;
+ const color=['#ff71b4','#ffa1d0','#ffe0f1','#ff589c','#ffbdec','#fff0c5'][i%6];
+ g.shadowBlur=0;
+ for(let j=3;j>=0;j--){
+ const q=Math.max(0,u-j*.032),travel=dist*(1-Math.exp(-q*4.7));
+ const px=Math.round(cx+ix+dx*travel+q*unit*9*Math.sin(i));
+ const py=Math.round(cy+iy+dy*travel*.9+R*(.34*q*q-.12*q));
+ g.fillStyle=color;
+ if(j){g.globalAlpha=opacity*(.53-.13*j)*(1-smooth((u-.3)/.48));g.fillRect(px-1,py-1,5-j,5-j)}
+ else{g.globalAlpha=opacity*(.88+.12*Math.cos(u*18+i));g.fillText(i%4===0?'♥':i%3===0?'✦':ch,px,py)}
+ }
+ });
+ if(burst>0){
+ g.globalAlpha=smooth(burst/.19)*(1-smooth((burst-1.39)/.29));g.shadowBlur=12;g.shadowColor='#ff3285';g.fillStyle='#ffafd5';g.font=Math.round((25+2*Math.cos(burst*9))*unit)+'px monospace';g.fillText('♥',cx+Math.round(6*Math.sin(burst*3)),cy+Math.round(R*.096*burst*burst))}
+ g.restore();if(sec>=2.8){death=null;settleGame()}
+}
+function renderAsciiFrame(cellSize, nowMs) {
+const pos=jellyScreenCenter(params.jellyScale),age=(nowMs-impact)/1000;
+const phase=fishHit&&age>=0&&age<.34&&motionOK()?age/.34:0;
+const kick=Math.sin(phase*4*Math.PI)*(1-.76*phase)*Math.min(15,pos.r*.24);
+const fishGlow=fishHit&&age>=0&&age<.40?Math.pow(1-age/.40,1.6):0;
+const activeJelly=game.started&&!game.over&&!introIsActive()&&motionOK();
+sparks.length=0;
+
+    const golden = game.started && !game.over && nowMs < game.diamondUntil;
     const w = asciiCanvas.width;
     const h = asciiCanvas.height;
     const bgGrad = asciiCtx.createLinearGradient(0, 0, 0, h);
@@ -21026,15 +21404,19 @@ void main() {
     bgGrad.addColorStop(1, "#010308");
     asciiCtx.fillStyle = bgGrad;
     asciiCtx.fillRect(0, 0, w, h);
+    if (game.started && !game.over) {
+      const margin = swimMargin(h, rangeScale());
+      drawSeaBorders(asciiCtx, w, h, margin, game.stats.seconds);
+    }
     renderer.readRenderTargetPixels(renderTarget, 0, 0, renderW, renderH, pixelBuffer);
     const ramp = ASCII_RAMPS[params.asciiRamp] || ASCII_RAMPS.shading;
     const maxIdx = ramp.length - 1;
-    asciiCtx.font = `700 ${Math.max(8, Math.round(cellSize * 1.02))}px "Menlo", "Monaco", "Consolas", monospace`;
+    asciiCtx.font = `${Math.max(8, Math.round(cellSize * 1.02))}px "Jelly Pixel", monospace`;
     asciiCtx.textAlign = "center";
     asciiCtx.textBaseline = "middle";
     for (let gy = 0; gy < renderH; gy++) {
       const srcY = renderH - 1 - gy;
-      const drawY = (gy + 0.5) * cellSize;
+      const drawY = (gy + 0.5) * h / renderH;
       for (let gx = 0; gx < renderW; gx++) {
         const idx = (srcY * renderW + gx) * 4;
         const rawShade = pixelBuffer[idx] / 255;
@@ -21044,9 +21426,50 @@ void main() {
           const charIdx = Math.min(maxIdx, Math.floor(shaded * (maxIdx + 0.999)));
           const ch = ramp[charIdx];
           if (ch === " ") continue;
-          const drawX = (gx + 0.5) * cellSize;
-          asciiCtx.fillStyle = asciiJellyColor(shaded, gradT);
-          asciiCtx.fillText(ch, drawX, drawY);
+          const drawX = (gx + 0.5) * w / renderW;
+          if (golden && pixelBuffer[idx + 2] > 127) {
+            asciiCtx.fillStyle = diamondGold[Math.floor(shaded * 5)];
+          } else {
+            asciiCtx.fillStyle = asciiJellyColor(shaded, gradT);
+          }
+          const x=drawX-pos.x,y=drawY-pos.y;
+if(!activeJelly||pixelBuffer[idx+2]<=127){asciiCtx.fillText(ch,drawX,drawY);continue}
+const lift=motionOK()?Math.sin(nowMs*.00245):0;
+const wing=Math.max(0,Math.min(1,1-y/(pos.r*1.3)));
+let X=drawX+x*.054*lift*wing,Y=drawY+Math.min(y,0)*.028*lift;
+if(!fishHit&&age>=0&&age<.98){
+ const dx=x-side*48,dy=y+32,d=Math.hypot(dx,dy),k=Math.exp(-d*d/1500),a=age/.98;
+ X-=side*24*k*Math.sin(Math.min(1,age/.31)*Math.PI);
+ const seed=Math.abs(Math.sin(gx*12.7+gy*73.5)*4345.3)%1;
+ if(d<42&&seed>.30){
+ const p=Math.sin(Math.PI*Math.pow(a,.59))**2;
+ X+=side*p*(24+seed*71);Y+=p*(dy*1.5+Math.sin(gx*37+gy)*38-14)+p*a*36;
+ if(age<.14)asciiCtx.fillStyle='#ffe8ef';
+ }
+}
+sparks.push([X,Y,ch,asciiCtx.fillStyle]);
+if(kick){X-=side*kick;Y+=kick*.30;}let glyph=ch;
+if(fishHit){
+ if(fishGlow>0){
+  const color=parseInt(asciiCtx.fillStyle.slice(1),16);
+  const light=(v,target)=>Math.round(v+(target-v)*fishGlow);
+  asciiCtx.fillStyle='rgb('+light(color>>16,255)+','+light((color>>8)&255,225)+','+light(color&255,242)+')';
+ }
+}else if(age>=0&&age<.98){
+ const seed=Math.abs(Math.sin(gx*12.7+gy*73.5)*4345.3)%1;
+ const detached=Math.hypot(x-side*48,y+32)<42&&seed>.30;
+ if(detached&&age>.045&&age<.84&&seed>.56){glyph='♥';asciiCtx.fillStyle='#ff86b8'}
+ if(!detached&&age<.62){
+  const glow=Math.exp(-(((age-.055)/.057)**2))+.76*Math.exp(-(((age-.34)/.064)**2));
+  const dim=Math.exp(-(((age-.196)/.073)**2))+.65*Math.exp(-(((age-.48)/.067)**2));
+  asciiCtx.globalAlpha=1-.62*dim;
+  const rgb=asciiCtx.fillStyle.match(/^#(..)(..)(..)$/);
+  if(rgb)asciiCtx.fillStyle='rgb('+rgb.slice(1).map((v,i)=>Math.round(parseInt(v,16)*(1-glow)+[255,222,239][i]*glow)).join(',')+')';
+  asciiCtx.shadowBlur=glow*7;asciiCtx.shadowColor='rgba(255,77,154,'+glow*.78+')';
+ }
+}
+asciiCtx.fillText(glyph,Math.round(X),Math.round(Y));
+asciiCtx.globalAlpha=1;asciiCtx.shadowBlur=0;asciiCtx.shadowColor='transparent';
         }
       }
     }
@@ -21071,32 +21494,40 @@ void main() {
   var ghPearls = document.getElementById("gh-pearls");
   var upPearls = document.getElementById("up-pearls");
   var ghLife = document.getElementById("gh-life");
+  var ghHearts = document.getElementById("gh-hearts");
+  var ghEgg = document.getElementById("gh-egg");
+  var ghEggAp = document.getElementById("gh-egg-ap");
+  var ghGift = document.getElementById("gh-gift");
+  var ghGiftCard = document.getElementById("gh-gift-card");
+  var ghGold = document.getElementById("gh-gold");
+  var ghGoldCount = document.getElementById("gh-gold-count");
+  var ghCat = document.getElementById("gh-cat");
+  var ghCatAp = document.getElementById("gh-cat-ap");
+  var ghDiamond = document.getElementById("gh-diamond");
+  var ghDiamondTime = document.getElementById("gh-diamond-time");
   var ghTime = document.getElementById("gh-time");
   var roundHudValue = document.getElementById("round-hud-value");
   var stageHudValue = document.getElementById("stage-hud-value");
   var gameOverEl = document.getElementById("game-over");
   var gameStartEl = document.getElementById("game-start");
-  var startTitleEl = document.getElementById("start-title");
   var goTitleEl = document.getElementById("go-title");
   var goSubEl = document.getElementById("go-sub");
   var goLifeEl = document.getElementById("go-life");
   var goLifeGainEl = document.getElementById("go-life-gain");
   var goLifeRangeEl = document.getElementById("go-life-range");
   var goHintEl = document.getElementById("go-hint");
-  var goRankEl = document.getElementById("go-rank");
-  var rankLetterEl = document.getElementById("rank-letter");
-  var rankTitleCnEl = document.getElementById("rank-title-cn");
-  var rankTitleEnEl = document.getElementById("rank-title-en");
   var goEarnEl = document.getElementById("go-earn");
   var goUnlockEl = document.getElementById("go-unlock");
   var goRewardEl = document.getElementById("go-reward");
   var goAgainEl = document.getElementById("go-again");
   var rewardOverlayEl = document.getElementById("reward-overlay");
   var upCardsEl = document.getElementById("up-cards");
-  var upRerollEl = document.getElementById("up-reroll");
+  var ownedCardsEl = document.getElementById("owned-cards");
+  var ownedCountEl = document.getElementById("owned-count");
+  var comboToggleEl = document.getElementById("combo-toggle");
+  var comboListEl = document.getElementById("combo-list");
   var rrBtnEl = document.getElementById("rr-btn");
-  var ubBtnEl = document.getElementById("ub-btn");
-  var ubLabelEl = document.getElementById("ub-label");
+  var boughtEl = document.getElementById("up-bought");
   var rrLabelEl = document.getElementById("rr-label");
   var rrSubEl = document.getElementById("rr-sub");
   var skBtnEl = document.getElementById("sk-btn");
@@ -21106,9 +21537,10 @@ void main() {
   var quitPromptEl = document.getElementById("quit-prompt");
   var runSummaryEl = document.getElementById("run-summary");
   var rsRoundEl = document.getElementById("rs-round");
-  var rsPearlsEl = document.getElementById("rs-pearls");
+  var rsAmountEl = document.getElementById("rs-amount");
+  var rsCalcEl = document.getElementById("rs-calc");
   var rsKeptEl = document.getElementById("rs-kept");
-  var rsPoolEl = document.getElementById("rs-pool");
+  var rsInheritedEl = document.getElementById("rs-inherited");
   var rsNextEl = document.getElementById("rs-next");
   var rsConfirmEl = document.getElementById("rs-confirm");
   var qpStayEl = document.getElementById("qp-stay");
@@ -21116,7 +21548,46 @@ void main() {
   var pauseModalEl = document.getElementById("pause-modal");
   var pauseResumeEl = document.getElementById("pause-resume");
   var pauseQuitEl = document.getElementById("pause-quit");
-  var startPearlsEl = document.getElementById("start-pearls");
+  var fauna = document.querySelector(".gate-fauna");
+  for (const [name, source] of Object.entries({
+    mascot: JELLY_DECO_IMG,
+    tuna: FISH_IMAGES[4],
+    silver: FISH_IMAGES[0],
+    fin: BOSS_FRAMES[0],
+    octopus: CONTROL_IMG,
+    mackerel: FISH_IMAGES[1],
+    shrimp: FISH_IMAGES[2],
+    cat: HEAL_FLOWER_IMG,
+    blue: JELLY_SAD_IMG,
+    fish: FISH_IMAGES[3]
+  })) {
+    const sprite = new Image();
+    sprite.alt = "";
+    sprite.className = name;
+    sprite.src = source;
+    fauna.appendChild(sprite);
+  }
+  var startHelp = document.getElementById("start-help");
+  document.getElementById("start-info").addEventListener("click", (e) => {
+    e.stopPropagation();
+    startHelp.showModal();
+  });
+  function syncStartPanel() {
+    if (game.started) return;
+    const lv = difficultyLevel();
+    const stats = computeLevelStats(lv);
+    defenseRuleEl.lastElementChild.textContent = "\u4E3E\u76FE " + params.defenseDuration + " \u79D2\u3000\u51CF\u4F24 " + defensePercent() + "%";
+    ruleWinEl.firstElementChild.textContent = "\u9996\u5173 " + params.gameDuration + " \u79D2";
+    ruleWinEl.lastElementChild.textContent = "\u6700\u540E " + params.rushSeconds + " \u79D2\u52A0\u901F";
+    document.getElementById("start-balance").textContent = progress.pearls;
+    document.getElementById("start-hp").textContent = stats.hp.start + stats.hp.bonus;
+    document.getElementById("start-lv").textContent = difficultyTitle(lv);
+    document.getElementById("rule-shield").textContent = "\u6309\u4F4F\u5DE6\u952E\u4E3E\u76FE\uFF0C\u6700\u957F " + params.defenseDuration + " \u79D2\uFF0C\u677E\u5F00\u540E\u53EF\u518D\u6B21\u4E3E\u76FE\u3002\u83B7\u5F97\u91D1\u521A\u6C34\u6BCD\u5361\u540E\uFF0C\u6309\u53F3\u952E\u514D\u4F24 0.5\uFF5E1 \u79D2\uFF0C\u7ED3\u675F\u540E\u51B7\u5374 " + params.diamondCooldown + " \u79D2\u3002";
+    document.getElementById("start-record").textContent = progress.wins + " \u80DC / " + progress.runs + " \u5C40\u3000\xB7\u3000\u9053\u5177 " + Object.values(progress.relics).reduce((sum, num) => sum + num, 0) + "\u3000\xB7\u3000\u89E3\u9501 " + RELIC_POOL.filter(isCardUnlocked).length + "/" + RELIC_POOL.length;
+  }
+  startHelp.addEventListener("close", () => {
+    document.getElementById("start-title").focus({ preventScroll: true });
+  });
   var startResetEl = document.getElementById("start-reset-btn");
   var levelIntroEl = document.getElementById("level-intro");
   var liRoundEl = document.getElementById("li-round");
@@ -21130,7 +21601,7 @@ void main() {
     const disarm = () => {
       armed = false;
       startResetEl.classList.remove("armed");
-      startResetEl.textContent = "\u6E05\u7A7A\u5B58\u6863 \xB7 \u4ECE\u96F6\u5F00\u59CB / RESET SAVE";
+      startResetEl.textContent = "\u6E05\u7A7A\u5B58\u6863";
     };
     startResetEl.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -21138,7 +21609,7 @@ void main() {
       if (!armed) {
         armed = true;
         startResetEl.classList.add("armed");
-        startResetEl.textContent = "\u518D\u70B9\u4E00\u6B21\u786E\u8BA4\u6E05\u7A7A / CLICK AGAIN TO CONFIRM";
+        startResetEl.textContent = "\u518D\u6B21\u70B9\u51FB\u786E\u8BA4\u6E05\u7A7A";
         clearTimeout(armTimer);
         armTimer = setTimeout(disarm, 4e3);
         return;
@@ -21146,13 +21617,10 @@ void main() {
       clearTimeout(armTimer);
       disarm();
       if (params.progressEnabled) resetProgress();
-      if (startPearlsEl) {
-        startPearlsEl.innerHTML = '<i class="px-pearl"></i>\u73CD\u73E0 ' + progress.pearls + " \xB7 " + progress.wins + "\u80DC/" + progress.runs;
-      }
       updateGameHud();
       startResetEl.textContent = "\u5DF2\u6E05\u7A7A \xB7 \u4ECE\u96F6\u5F00\u59CB / CLEARED";
       setTimeout(() => {
-        startResetEl.textContent = "\u6E05\u7A7A\u5B58\u6863 \xB7 \u4ECE\u96F6\u5F00\u59CB / RESET SAVE";
+        startResetEl.textContent = "\u6E05\u7A7A\u5B58\u6863";
       }, 2200);
     });
   }
@@ -21163,6 +21631,7 @@ void main() {
   var finTopEl = document.getElementById("fin-top");
   var finMidEl = document.getElementById("fin-mid");
   var finBottomEl = document.getElementById("fin-bottom");
+  var finConfirmEl = document.getElementById("fin-confirm");
   var fishImages = FISH_IMAGES.map((src) => {
     const img = new Image();
     img.src = src;
@@ -21190,28 +21659,68 @@ void main() {
     if (i < 0) return null;
     const frame = bossCrops[i];
     if (frame.rows) return frame;
-    const canvas = document.createElement("canvas");
-    canvas.width = frame.width;
-    canvas.height = bossHeight;
-    const ctx = canvas.getContext("2d");
     frame.img = bossFrames[i];
-    ctx.drawImage(frame.img, -frame.x, 0);
-    const pixels = ctx.getImageData(0, 0, frame.width, bossHeight).data;
-    frame.rows = [];
-    for (let y = 0; y < bossHeight; y++) {
+    frame.rows = bodyRows(frame.width, bossHeight, (ctx) => ctx.drawImage(frame.img, -frame.x, 0));
+    return frame;
+  }
+  var maskCanvas = document.createElement("canvas");
+  var maskCtx = maskCanvas.getContext("2d", { willReadFrequently: true });
+  var fishMasks = /* @__PURE__ */ new WeakMap();
+  function drawFish(ctx, f) {
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    ctx.rotate(f.pitch);
+    ctx.drawImage(f.img, -f.drawW / 2, -f.drawH / 2, f.drawW, f.drawH);
+    ctx.restore();
+  }
+  function bodyRows(width, height, paint2) {
+    if (maskCanvas.width < width) maskCanvas.width = width;
+    if (maskCanvas.height < height) maskCanvas.height = height;
+    const ctx = maskCtx;
+    ctx.clearRect(0, 0, width, height);
+    ctx.save();
+    paint2(ctx);
+    ctx.restore();
+    const pixels = ctx.getImageData(0, 0, width, height).data;
+    const region = new Uint32Array(width * height);
+    const queue = new Uint32Array(region.length);
+    let label = 0, body = 0, largest = 0;
+    for (let i = 0; i < region.length; i++) {
+      if (region[i] || pixels[i * 4 + 3] < 128) continue;
+      region[i] = ++label;
+      queue[0] = i;
+      let size = 1;
+      for (let head = 0; head < size; head++) {
+        const x = queue[head] % width, y = Math.floor(queue[head] / width);
+        for (let j = Math.max(0, y - 1); j <= Math.min(height - 1, y + 1); j++) {
+          for (let k = Math.max(0, x - 1); k <= Math.min(width - 1, x + 1); k++) {
+            const n = j * width + k;
+            if (region[n] || pixels[n * 4 + 3] < 128) continue;
+            region[n] = label;
+            queue[size++] = n;
+          }
+        }
+      }
+      if (size > largest) {
+        largest = size;
+        body = label;
+      }
+    }
+    const rows = [];
+    for (let y = 0; y < height; y++) {
       const spans = [];
       let start = -1;
-      for (let x = 0; x <= frame.width; x++) {
-        const solid = x < frame.width && pixels[(y * frame.width + x) * 4 + 3] >= 128;
+      for (let x = 0; x <= width; x++) {
+        const solid = body && x < width && region[y * width + x] === body;
         if (solid && start < 0) start = x;
         if (!solid && start >= 0) {
-          if (x - start >= 10) spans.push([start, x]);
+          spans.push([start, x]);
           start = -1;
         }
       }
-      frame.rows.push(spans);
+      rows.push(spans);
     }
-    return frame;
+    return rows;
   }
   var controlImg = new Image();
   controlImg.src = CONTROL_IMG;
@@ -21224,15 +21733,15 @@ void main() {
       t = t || params;
       t.jellyScale = Math.max(0.22, t.jellyScale * 0.95);
     } },
-    { id: "cat", art: "cat-hotline", icon: "\u2665", name: "\u732B\u54AA\u70ED\u7EBF", en: "CAT HOTLINE", badge: "+2", type: "\u56DE\u8840", desc: "\u5355\u5C40\u56DE\u8840\u732B\u603B\u6570 +2 \u53EA\uFF08\u53EF\u53E0 3 \u5C42\uFF0C\u5171 +6 \u53EA\uFF09", unlocked: true, need: 0, max: 3, apply: (t) => {
+    { id: "cat", art: "cat-hotline", icon: "\u2665", name: "\u732B\u54AA\u70ED\u7EBF", en: "CAT HOTLINE", badge: "+2", type: "\u56DE\u8840", desc: "\u5355\u5C40\u56DE\u8840\u732B\u603B\u6570 +2 \u53EA\uFF08\u53EF\u53E0 3 \u5C42\uFF0C\u5171 +6 \u53EA\uFF09", unlocked: false, need: 40, max: 3, baseStackPrices: [15, 20], apply: (t) => {
       t = t || params;
       t.flowerCount += 2;
     } },
-    { id: "rebound", art: "rebound", icon: "\u219F", name: "\u89E6\u5E95\u53CD\u5F39", en: "REBOUND", badge: "\u219250", type: "\u4FDD\u547D", desc: "0 < AP < 30 \u65F6\u56DE\u8840\u5230 50\uFF0C\u6574\u8F6E\u4EC5\u89E6\u53D1\u4E00\u6B21\uFF08\u6BCF\u5C42 +5\uFF09", unlocked: false, need: 50, max: 4, apply: () => {
+    { id: "rebound", art: "rebound", icon: "\u219F", name: "\u89E6\u5E95\u53CD\u5F39", en: "REBOUND", badge: "\u514D\u6B7B", type: "\u4FDD\u547D", desc: "\u6BCF\u8F6E\u9996\u6B21\u53D7\u81F4\u547D\u4F24\u65F6\u514D\u6B7B\uFF0C\u6309\u5C42\u6570\u6062\u590D\u672C\u5173\u57FA\u7840\u8840\u91CF\u4E0A\u9650\u7684 " + params.reboundPercent.join("% / ") + "%\uFF0C\u56DB\u820D\u4E94\u5165", unlocked: false, need: 80, max: params.reboundPercent.length, apply: () => {
     } },
-    { id: "evade", art: "diamond-jelly", icon: "\u2726", name: "\u91D1\u521A\u6C34\u6BCD", en: "DIAMOND JELLY", badge: "0.5s", type: "\u65E0\u654C", desc: "\u91D1\u521A\u6A21\u5F0F\uFF1A\u6309\u9F20\u6807\u53F3\u952E\u89E6\u53D1\uFF0C\u6BCF\u5C42\u5B8C\u5168\u514D\u4F24 0.5 \u79D2\uFF0C\u6700\u591A\u53E0 2 \u5C42\u81F3 1.0 \u79D2", unlocked: false, need: 70, max: 2, apply: () => {
+    { id: "evade", art: "diamond-jelly", icon: "\u2726", name: "\u91D1\u521A\u6C34\u6BCD", en: "DIAMOND JELLY", badge: "0.5s", type: "\u65E0\u654C", desc: "\u53F3\u952E\u514D\u4F24\uFF0C\u6BCF\u5C42 0.5 \u79D2\u3002\u514D\u4F24\u7ED3\u675F\u540E\u51B7\u5374 5 \u79D2", unlocked: false, need: 70, max: 2, apply: () => {
     } },
-    { id: "dance", art: "jelly-dance", icon: "\u224B", name: "\u6C34\u6BCD\u4E4B\u821E", en: "JELLY DANCE", badge: "10%", type: "\u95EA\u907F", desc: "\u88AB\u5C0F\u9C7C/\u7AE0\u9C7C/\u9CA8\u9C7C\u547D\u4E2D\u65F6\u7B2C 1 \u5C42 10% \u6982\u7387\u95EA\u907F\uFF08\u6574\u6B21\u78B0\u649E\u65E0\u6548\uFF09\uFF0C\u4E4B\u540E\u6BCF\u5C42\u518D +10%\uFF0C\u53E0 4 \u5C42\u81F3 40%", unlocked: false, need: 40, max: 4, apply: () => {
+    { id: "dance", art: "jelly-dance", icon: "\u224B", name: "\u6C34\u6BCD\u4E4B\u821E", en: "JELLY DANCE", badge: params.dodgePercent[0] + "%", type: "\u95EA\u907F", desc: "\u78B0\u5230\u5C0F\u9C7C\u3001\u7AE0\u9C7C\u6216\u9CA8\u9C7C\u65F6\u53EF\u95EA\u907F\u6574\u6B21\u78B0\u649E\u3002\u5404\u5C42\u95EA\u907F\u7387\u4E3A " + params.dodgePercent.join("% / ") + "%", unlocked: false, need: 40, max: params.dodgePercent.length, apply: () => {
     } },
     { id: "heal", art: "catnip", icon: "\u273F", name: "\u732B\u8584\u8377", en: "CATNIP", badge: "+1", type: "\u56DE\u8840", desc: "\u6BCF\u5C42\u4F7F\u5403\u732B\u56DE\u8840\u589E\u52A0 1 AP", unlocked: false, need: 25, max: 4, apply: (t) => {
       t = t || params;
@@ -21242,17 +21751,17 @@ void main() {
       t = t || params;
       t.controlSeconds = Math.max(1, +(t.controlSeconds * 0.85).toFixed(2));
     } },
-    { id: "soft", art: "soft-tentacle", icon: "\u25CC", name: "\u67D4\u8F6F\u89E6\u624B", en: "SOFT TENTACLE", badge: "\u22122", type: "\u51CF\u4F24", desc: "\u649E\u5C0F\u9C7C\u4F24\u5BB3 \u22122 AP\uFF0C\u6700\u4F4E 2", unlocked: false, need: 30, max: 3, apply: (t) => {
+    { id: "soft", art: "soft-tentacle", icon: "\u25CC", name: "\u67D4\u8F6F\u89E6\u624B", en: "SOFT TENTACLE", badge: "\u2212" + params.fishReductionPerCard, type: "\u51CF\u4F24", desc: "\u6BCF\u5C42\u51CF\u5C11 " + params.fishReductionPerCard + " AP \u5C0F\u9C7C\u4F24\u5BB3", unlocked: false, need: 30, max: 3, apply: (t) => {
       t = t || params;
-      t.hitPenalty = Math.max(2, t.hitPenalty - 2);
+      t.hitPenalty -= params.fishReductionPerCard;
     } },
-    { id: "armor", art: "shark-armor", icon: "\u25A4", name: "\u9CA8\u9C7C\u62A4\u7532", en: "SHARK ARMOR", badge: "\u221210", type: "\u51CF\u4F24", desc: "\u649E\u9CA8\u9C7C\u4F24\u5BB3 \u221210 AP\uFF0C\u6700\u4F4E 8", unlocked: false, need: 50, max: 3, apply: (t) => {
+    { id: "armor", art: "shark-armor", icon: "\u25A4", name: "\u9CA8\u9C7C\u62A4\u7532", en: "SHARK ARMOR", badge: "\u2212" + params.sharkReductionPerCard, type: "\u51CF\u4F24", desc: "\u6BCF\u5C42\u51CF\u5C11 " + params.sharkReductionPerCard + " AP \u9CA8\u9C7C\u4F24\u5BB3", unlocked: false, need: 50, max: 3, apply: (t) => {
       t = t || params;
-      t.bossPenalty = Math.max(8, t.bossPenalty - 10);
+      t.bossPenalty -= params.sharkReductionPerCard;
     } },
-    { id: "time", art: "life-egg", icon: "\u25F7", name: "\u751F\u547D\u5F69\u86CB", en: "LIFE EGG", badge: "+5 AP", type: "\u751F\u547D", desc: "\u6BCF\u5173\u5F00\u5C40\u6BCF\u5C42\u989D\u5916\u83B7\u5F97 5 AP\uFF0C\u6700\u591A\u4E24\u5C42\u3002\u53D7\u4F24\u5148\u6263\u989D\u5916\u8840\u91CF", unlocked: false, need: 70, max: 2, apply: () => {
+    { id: "time", art: "life-egg", icon: "\u25F7", name: "\u751F\u547D\u5F69\u86CB", en: "LIFE EGG", badge: "+" + params.bonusPerCard + " AP", type: "\u751F\u547D", desc: "\u6BCF\u5173\u5F00\u5C40\u6BCF\u5C42\u989D\u5916\u83B7\u5F97 " + params.bonusPerCard + " AP\uFF0C\u6700\u591A\u4E24\u5C42\u3002\u53D7\u4F24\u5148\u6263\u989D\u5916\u8840\u91CF", unlocked: false, need: 70, max: 2, apply: () => {
     } },
-    { id: "boba", art: "boba-milk-tea", icon: "\u25C9", name: "\u73CD\u73E0\u5976\u8336", en: "BOBA MILK TEA", badge: "+30%", type: "\u73CD\u73E0\u52A0\u6210", desc: "\u63A5\u4E0B\u6765\u4E24\u5C40\uFF0C\u6BCF\u5C40\u901A\u5173\u989D\u5916\u83B7\u5F97\u672C\u5C40\u73CD\u73E0\u7684 30%", unlocked: false, need: 45, max: 1, apply: () => {
+    { id: "boba", art: "boba-milk-tea", icon: "\u25C9", name: "\u73CD\u73E0\u5976\u8336", en: "BOBA MILK TEA", badge: "+30%", type: "\u73CD\u73E0\u52A0\u6210", desc: "\u63A5\u4E0B\u6765\u4E24\u5C40\uFF0C\u6BCF\u5C40\u901A\u5173\u989D\u5916\u83B7\u5F97\u672C\u5C40\u73CD\u73E0\u7684 30%", unlocked: false, need: 15, max: 1, apply: () => {
     } }
   ];
   var STACK_COST_RATIOS = {
@@ -21262,16 +21771,39 @@ void main() {
     4: [0, 0.1, 0.15, 0.25],
     5: [0, 0.05, 0.1, 0.15, 0.2]
   };
+  var GOLD_CAT_TARGET = 4;
+  var COMBOS = {
+    goldenCat: { name: "\u62DB\u8D22\u91D1\u732B", pair: ["cat", "heal"], text: "\u5403\u6EE1" + GOLD_CAT_TARGET + "\u53EA\uFF0C\u4E0B\u53EA\u91D1\u732B\u56DE\u8840\u6216\u73CD\u73E0\xD72\uFF0C\u6BCF\u51731\u6B21" },
+    fortune: { name: "\u73CD\u73E0\u5BCC\u7FC1", pair: ["cat", "boba"], text: "\u6BCF\u5E97\u8D60 1 \u6B21\u514D\u8D39\u5237\u65B0\uFF0C\u4E0D\u8BA1\u5165\u6DA8\u4EF7\u6B21\u6570" },
+    guard: { name: "\u7EDD\u5BF9\u9632\u5FA1", pair: ["reduce", "armor"], text: "\u4E3E\u76FE\u6321\u4F4F\u9CA8\u9C7C\uFF0C\u83B7\u5F97 2 \u9897\u73CD\u73E0" },
+    ghost: { name: "\u5E7D\u7075\u6C34\u6BCD", pair: ["slim", "dance"], text: "\u95EA\u907F\u6210\u529F\u540E\u63D0\u901F 30%\uFF0C\u6301\u7EED 1.5 \u79D2" },
+    revive: { name: "\u4E0D\u6B7B\u6C34\u6BCD", pair: ["time", "rebound"], text: "\u89E6\u5E95\u53CD\u5F39\u65F6\u989D\u5916\u83B7\u5F97 5 \u70B9\u5F69\u86CB\u8840\u91CF" },
+    icebreak: { name: "\u7834\u51B0\u91D1\u521A", pair: ["evade", "freeze"], text: "\u5B9A\u8EAB\u65F6\u5F00\u542F\u91D1\u521A\u6A21\u5F0F\uFF0C\u7ACB\u5373\u89E3\u51BB" },
+    flex: { name: "\u5F39\u6027\u62A4\u76FE", pair: ["reduce", "soft"], text: "\u4E3E\u76FE\u6321\u5C0F\u9C7C\uFF0C\u51CF\u4F24\u540E\u518D\u51CF 1 AP\uFF0C\u53EF\u514D\u4F24" }
+  };
+  var hasCombo = (key) => COMBOS[key].pair.every((id) => progress.relics[id] > 0);
+  var comboKeys = Object.keys(COMBOS);
+  function newRunStats() {
+    return { stage: 1, seconds: 0, cats: 0, fullCats: 0, blocks: 0, dodges: 0, earned: 0, fatal: "" };
+  }
+  function recordRunHit(source, damage) {
+    if (game.defending) game.stats.blocks++;
+    if (game.points <= 0) game.stats.fatal = source + " \u2212" + damage + " AP";
+  }
+  function playerMoveScale() {
+    return eventActive("calm") ? 1 - params.calmSlowPercent / 100 : 1;
+  }
+  function movementBoost(nowMs) {
+    return nowMs < game.ghostUntil ? params.ghostSpeed : 1;
+  }
   function stackCost(c, level) {
     if (level >= c.max) return null;
-    if (c.need <= 0) return 0;
-    const table = STACK_COST_RATIOS[c.max];
-    const idx = level;
-    const ratio = table ? table[idx] || 0 : 0;
-    if (ratio <= 0) return 0;
-    return Math.max(1, Math.ceil(c.need * ratio - 1e-9));
+    if (!level || !c.need) return 0;
+    const oldPrice = c.baseStackPrices?.[level - 1] ?? Math.ceil(c.need * STACK_COST_RATIOS[c.max][level] - 1e-9);
+    return Math.round(oldPrice * params.stackPriceMultiplier);
   }
   function nextPickCost(c) {
+    if (isLuckyShop()) return canOfferRelic(c) ? 0 : null;
     if (!isCardUnlocked(c)) return c.need;
     return stackCost(c, relicLevel(c));
   }
@@ -21282,7 +21814,6 @@ void main() {
     "defenseStackPerCard",
     "jellyScale",
     "flowerCount",
-    "invincibleTime",
     "flowerBonus",
     "smoothness",
     "hitPenalty",
@@ -21310,12 +21841,13 @@ void main() {
     flowerCount: 10,
     hitPenalty: 5,
     bossPenalty: 20,
-    controlSeconds: 5,
-    elementSpeed: 1,
-    bossSize: 1.5,
+    controlSeconds: 2,
+    elementSpeed: params.elementSpeed,
+    bossSize: 2,
     followRangeX: 1,
     followRangeY: 1,
-    rushSeconds: 15,
+    gameDuration: params.gameDuration,
+    rushSeconds: params.rushSeconds,
     defenseReduction: 0.4,
     defenseStackPerCard: 0.05,
     jellyScale: 0.4,
@@ -21330,6 +21862,7 @@ void main() {
     for (let i = 0; i <= lv && i < DIFFICULTY_STEPS.length; i++) {
       base.hitPenalty += DIFFICULTY_STEPS[i].hitAdd;
       base.bossPenalty += DIFFICULTY_STEPS[i].bossHitAdd;
+      base.controlSeconds += DIFFICULTY_STEPS[i].controlAdd || 0;
     }
     const baseCats = base.flowerCount;
     for (const card of RELIC_POOL) {
@@ -21344,42 +21877,28 @@ void main() {
     pearls: 0,
     // 珍珠余额（本轮可用：局内即时消费）
     carryPool: 0,
-    // 结转池：上一轮 GAME OVER 折算后留下的「种子」金额（持久）
-    //   —— 与 pearls 分开记账，避免刷新页面绕过 20% 折算惩罚
+    // 上一次失败后结转的珍珠数
     wins: 0,
-    // 累计胜场（持久）
     runs: 0,
-    // 累计局数（持久）——注意这是「关数」：每打完一关 +1，不是肉鸽轮次
+    // 已结束的关卡数
     runNo: 1,
-    // 肉鸽轮次序号：本次打开页面内从 1 开始累计
-    //   GAME OVER 后重开 / 主动退出 → +1；九关全通关 → 全清零回到第 1 轮
-    //   刷新页面 = 完全重置（loadProgress 强制回到 1），不读回存档
+    // 当前轮次
     streak: 0,
-    // 当前轮次的连胜数：决定难度；轮末清零回到 LV.1
     unlocked: {},
-    // id -> true（珍珠解锁：本次打开页面内保留；刷新即清）
-    kept: {},
-    // id -> true：**永久保留池**。轮末随机抽中的解锁卡进入这里，
-    //   一旦进入就跨所有后续轮次一直保留（不再重抽、不会被清掉），
-    //   直到刷新页面 / 手动 RESET / 九关通关全清零。
-    //   轮末 unlocked 会被重建为 kept 的完整快照。
+    // 本轮的解锁资格，包括历轮继承卡和幸运商店赠卡
     relics: {},
-    // id -> 叠加层数（**跨轮累计**：永久保留池里的卡层数一直保留并继续往上叠；
-    //   未被保留的卡在轮末清零、下轮要重新花珍珠解锁。刷新 / 退出 / 九关通关全清）
+    // 当前实际拥有的层数
+    inherited: {},
+    // 历次失败时抽中的卡牌 ID。层数始终以 relics 为准。
     paidThisRun: {},
-    // id -> true：**本轮花珍珠「解锁」过的卡**（只记首次解锁那笔付费；
-    //   已解锁后再选 = 叠层，叠层付费**不记** —— 2026-12-06 用户补充定稿）。
-    //   随机保留池的**唯一候选来源**：免费卡（need=0 的初始卡、任何 0 珍珠拿到的卡）
-    //   与仅叠层付费的卡一律不参与随机保留。
+    // 仅记录本轮实际花珍珠首次解锁的卡，叠层和赠卡不计
     used: {},
     // id -> true：这张卡已经被选过（使用过）至少一次（跟存档走；仅作记录，定价改看层数）
     reboundUsed: false,
     // 触底反弹整轮仅一次：是否已触发（跨局保留，轮末清零）
     bobaRoundsLeft: 0,
-    // 剩余生效局数，满级卡跨轮保留时不重复激活
-    relicScope: "run-v9"
-    // 存档标记：珍珠跨轮折算保留 + 开局抽卡 + 结转池(carryPool)与本轮余额分开记账
-    //   ↑ 版本号变更会让旧存档自动失效并清零（scope 不匹配 → else 分支归零）
+    // 保留奶茶时沿用剩余次数
+    relicScope: "run-v10"
   };
   function persistProgress() {
     try {
@@ -21392,32 +21911,33 @@ void main() {
         runs: progress.runs,
         runNo: progress.runNo,
         unlocked: progress.unlocked,
-        kept: progress.kept,
-        // 永久保留池：轮末抽中的卡跨所有后续轮次一直保留
         relics: progress.relics,
-        // 层数跟存档走（刷新不丢）
         used: progress.used,
         // 「是否已被选过」跟存档走（仅记录，不参与定价）
+        inherited: progress.inherited,
         paidThisRun: progress.paidThisRun
         // 本轮花珍珠「解锁」过的卡（随机保留池候选来源；叠层不记）
       }));
     } catch (e) {
     }
   }
-  function loadProgress() {
-    progress.streak = 0;
+  function clearRunCards() {
+    progress.unlocked = {};
+    progress.relics = {};
+    progress.inherited = {};
+    progress.used = {};
+    progress.paidThisRun = {};
     progress.reboundUsed = false;
     progress.bobaRoundsLeft = 0;
+  }
+  function loadProgress() {
+    progress.streak = 0;
     progress.pearls = 0;
     progress.carryPool = 0;
     progress.wins = 0;
     progress.runs = 0;
     progress.runNo = 1;
-    progress.unlocked = {};
-    progress.kept = {};
-    progress.relics = {};
-    progress.used = {};
-    progress.paidThisRun = {};
+    clearRunCards();
     try {
       localStorage.removeItem(SAVE_KEY);
     } catch (e) {
@@ -21440,78 +21960,86 @@ void main() {
   function canOfferRelic(c) {
     return relicLevel(c) < c.max;
   }
-  function isMaxedCard(c) {
-    return relicLevel(c) >= c.max;
+  function availableInShop(c) {
+    return canOfferRelic(c) && !game.rewardSold.has(c.id);
   }
   function lifeBonus() {
     return Math.max(0, (progress.relics.time || 0) * Math.round(params.bonusPerCard));
   }
   function effectiveMaxPoints() {
-    return params.maxPoints + game.bonusPoints;
+    return params.maxPoints + game.bonusPoints + game.catPoints;
   }
-  function startLevelHealth() {
-    game.bonusPoints = lifeBonus();
-    game.openingPoints = effectiveMaxPoints();
-    game.points = game.openingPoints;
+  function levelHealth(base, lv) {
+    return { base, start: base - (lv > 0 ? game.carryDamage : 0), bonus: lifeBonus() };
+  }
+  function healthLabel({ start, base, bonus }) {
+    return `${start}/${base} AP` + (bonus ? ` \xB7 \u5F69\u86CB +${bonus}` : "");
+  }
+  function resetGoldCat() {
+    game.goldCatCharge = 0;
+    game.goldCatSpawned = false;
+  }
+  function startLevelHealth() {screenPulse?.cancel();deathDone=false;impact=-9999;lastDome=burst=null;
+    resetGoldCat();
+    if (game.difficulty === 0) {
+      game.stats = newRunStats();
+      game.pinnedId = null;
+    }
+    game.stats.stage = game.difficulty + 1;
+    game.catPoints = 0;
+    game.runPearlShield = 0;
+    const hp = levelHealth(params.maxPoints, game.difficulty);
+    game.bonusPoints = hp.bonus;
+    game.points = hp.start + hp.bonus;
+    game.runPearlCat = 0;
+    game.carryDamage = 0;
   }
   function applyDamage(dmg) {
     const d = Math.max(0, Math.round(dmg));
     game.points = Math.max(0, game.points - d);
-    if (game.bonusPoints > 0) game.bonusPoints = Math.max(0, game.bonusPoints - d);
+    const spentCat = Math.min(game.catPoints, d);
+    game.catPoints -= spentCat;
+    game.bonusPoints = Math.max(0, game.bonusPoints - (d - spentCat));
   }
   function settleRunUnlocks() {
-    const want = Math.max(0, Math.round(params.keepUnlockCount));
-    const newly = [];
-    const pool = RELIC_POOL.filter((c) => c.need > 0 && progress.paidThisRun[c.id] && !progress.kept[c.id]);
-    const candidates = pool.map((c) => c.id);
-    if (want) {
-      for (let i = 0; i < want && pool.length; i++) {
-        if (params.keepUnlockChance < 1 && Math.random() >= params.keepUnlockChance) break;
-        const idx = Math.floor(Math.random() * pool.length);
-        newly.push(pool.splice(idx, 1)[0].id);
-      }
-    }
-    for (const id of newly) progress.kept[id] = true;
-    const maxed = [];
-    for (const c of RELIC_POOL) {
-      if (isMaxedCard(c) && !progress.kept[c.id]) {
-        progress.kept[c.id] = true;
-        maxed.push(c.id);
-      }
-    }
-    const carried = {};
-    for (const id of Object.keys(progress.kept)) {
-      const lv = progress.relics[id] || 0;
-      if (lv > 0) carried[id] = lv;
-    }
-    progress.relics = carried;
+    const pool = RELIC_POOL.filter((c) => c.need > 0 && progress.paidThisRun[c.id] && !progress.inherited[c.id] && relicLevel(c) > 0);
+    const draw = pool.length && params.keepUnlockCount > 0 && (params.keepUnlockChance >= 1 || Math.random() < params.keepUnlockChance);
+    const card = draw ? pool[Math.floor(Math.random() * pool.length)] : null;
+    const snapshot = (c) => ({ id: c.id, name: c.name, level: relicLevel(c) });
+    const inherited = RELIC_POOL.filter((c) => progress.inherited[c.id] && relicLevel(c) > 0).map(snapshot);
+    const kept = card ? snapshot(card) : null;
+    const all = kept ? [...inherited, kept] : inherited;
+    progress.relics = Object.fromEntries(all.map((c) => [c.id, c.level]));
+    progress.inherited = Object.fromEntries(all.map((c) => [c.id, true]));
+    progress.unlocked = { ...progress.inherited };
     progress.paidThisRun = {};
-    progress.unlocked = {};
-    for (const id of Object.keys(progress.kept)) progress.unlocked[id] = true;
-    return { newly, all: Object.keys(progress.kept), candidates, maxed };
+    progress.used = {};
+    if (!progress.inherited.boba) progress.bobaRoundsLeft = 0;
+    return { kept, inherited };
   }
   var DIFFICULTY_STEPS = [
-    // desc            fishAdd fishMul octoMul bossMul bossSpd catMul hitAdd bossHitAdd freezeMul rangeMul speedMul rushMul rangeAbs bossSizeMul
-    { desc: "\u6807\u51C6\u96BE\u5EA6", fishAdd: 0, fishMul: 1, octoMul: 1, bossMul: 1, bossSpd: 1, catMul: 1, hitAdd: 0, bossHitAdd: 0, freezeMul: 1, rangeMul: 1, speedMul: 1, rushMul: 1 },
-    { desc: "\u5C0F\u9C7C\u6570\u91CF/\u901F\u5EA6\xD72\xB7\u65E0\u51B2\u523A", fishAdd: 4, fishMul: 2, octoMul: 1, bossMul: 1, bossSpd: 1, catMul: 1, hitAdd: 0, bossHitAdd: 0, freezeMul: 1, rangeMul: 1, speedMul: 1, rushMul: 0 },
-    { desc: "\u7AE0\u9C7C\xD73", fishAdd: 0, fishMul: 1, octoMul: 3, bossMul: 1, bossSpd: 1, catMul: 1, hitAdd: 0, bossHitAdd: 0, freezeMul: 1, rangeMul: 1, speedMul: 1, rushMul: 1 },
-    { desc: "\u7AE0\u9C7C\u7D2F\u8BA1\xD74\xB7\u649E\u9C7C+3\xB7\u649E\u9CA8+10", fishAdd: 0, fishMul: 1.25, octoMul: 1.333, bossMul: 1, bossSpd: 1, catMul: 1, hitAdd: 3, bossHitAdd: 10, freezeMul: 1, rangeMul: 1, speedMul: 1, rushMul: 1 },
-    { desc: "\u9CA8\u9C7C\xD73\xB7\u9CA8\u9C7C\u63D0\u901F", fishAdd: 0, fishMul: 1.1, octoMul: 1, bossMul: 3, bossSpd: 1.15, catMul: 1, hitAdd: 0, bossHitAdd: 0, freezeMul: 1, rangeMul: 1, speedMul: 1, rushMul: 1 },
-    { desc: "\u5173\u5361\u65E0\u81EA\u5E26\u56DE\u8840\u732B\xB7\u649E\u9C7C+2", fishAdd: 0, fishMul: 12 / 11, octoMul: 1, bossMul: 1, bossSpd: 1, catMul: 0, hitAdd: 2, bossHitAdd: 0, freezeMul: 1, rangeMul: 1, speedMul: 1, rushMul: 1 },
-    { desc: "\u8303\u56F4\u221215%\xB7\u56DE\u8840\u732B\u6062\u590D\xB7\u5168\u573A\u63D0\u901F\xB7\u649E\u9CA8+10", fishAdd: 0, fishMul: 1, octoMul: 1, bossMul: 1, bossSpd: 1, catMul: 1, hitAdd: 0, bossHitAdd: 10, freezeMul: 1, rangeMul: 1, speedMul: 1.5, rushMul: 1, rangeAbs: 0.85 },
-    { desc: "\u5B9A\u8EAB\u66F4\u4E45\xB7\u9CA8\u9C7C\u63D0\u901F\xB7\u732B\xD71.5\xB7\u8303\u56F4\u56DE\u521D\u59CB", fishAdd: 0, fishMul: 1, octoMul: 1, bossMul: 1, bossSpd: 1.4, catMul: 1.5, hitAdd: 0, bossHitAdd: 0, freezeMul: 1.5, rangeMul: 1, speedMul: 1, rushMul: 1, rangeAbs: 1 },
-    { desc: "\u7EC8\u5C40\u56F4\u653B\xB7\u9C7C+4\xB7\u7AE0\u9C7C+25%\xB7\u649E\u9CA8+20\xB7\u8303\u56F4\u221215%\xB7\u9CA8\u9C7C\u653E\u5927", fishAdd: 4, fishMul: 1, octoMul: 1.25, bossMul: 1, bossSpd: 1, catMul: 1, hitAdd: 0, bossHitAdd: 20, freezeMul: 1, rangeMul: 1, speedMul: 1, rushMul: 1, rangeAbs: 0.85, bossSizeMul: 1.3 }
+    // desc            fishAdd fishMul octoMul bossMul bossSpd catMul hitAdd bossHitAdd controlAdd rangeMul speedMul rushMul rangeAbs bossSizeMul
+    { desc: "\u6807\u51C6\u96BE\u5EA6", fishAdd: 0, fishMul: 1, octoMul: 1, bossMul: 1, bossSpd: 1, catMul: 1, hitAdd: 0, bossHitAdd: 0, rangeMul: 1, speedMul: 1, rushMul: 1 },
+    { desc: "\u5C0F\u9C7C\u6570\u91CF/\u901F\u5EA6\xD72\xB7\u65E0\u51B2\u523A", fishAdd: 4, fishMul: 2, octoMul: 1, bossMul: 1, bossSpd: 1, catMul: 1, hitAdd: 0, bossHitAdd: 0, rangeMul: 1, speedMul: 1, rushMul: 0 },
+    { desc: "\u7AE0\u9C7C\xD73", fishAdd: 0, fishMul: 1, octoMul: 3, bossMul: 1, bossSpd: 1, catMul: 1, hitAdd: 0, bossHitAdd: 0, rangeMul: 1, speedMul: 1, rushMul: 1 },
+    { desc: "\u7AE0\u9C7C\u7D2F\u8BA1\xD74\xB7\u649E\u9C7C+3\xB7\u649E\u9CA8+10", fishAdd: 0, fishMul: 1.25, octoMul: 1.333, bossMul: 1, bossSpd: 1, catMul: 1, controlAdd: 1, hitAdd: 3, bossHitAdd: 10, rangeMul: 1, speedMul: 1, rushMul: 1 },
+    { desc: "\u9CA8\u9C7C\xD73\xB7\u9CA8\u9C7C\u63D0\u901F", fishAdd: 0, fishMul: 1.1, octoMul: 1, bossMul: 3, bossSpd: 1.15, catMul: 1, hitAdd: 0, bossHitAdd: 0, rangeMul: 1, speedMul: 1, rushMul: 1 },
+    { desc: "\u5173\u5361\u65E0\u81EA\u5E26\u56DE\u8840\u732B\xB7\u649E\u9C7C+2", fishAdd: 0, fishMul: 12 / 11, octoMul: 1, bossMul: 1, bossSpd: 1, catMul: 0, hitAdd: 2, bossHitAdd: 0, rangeMul: 1, speedMul: 1, rushMul: 1 },
+    { desc: "\u8303\u56F4\u221215%\xB7\u56DE\u8840\u732B\u6062\u590D\xB7\u5168\u573A\u63D0\u901F\xB7\u649E\u9CA8+10", fishAdd: 0, fishMul: 1, octoMul: 1, bossMul: 1, bossSpd: 1, catMul: 1, hitAdd: 0, bossHitAdd: 10, rangeMul: 1, speedMul: 1.5, rushMul: 1, rangeAbs: 0.85 },
+    { desc: "\u5B9A\u8EAB\u66F4\u4E45\xB7\u9CA8\u9C7C\u63D0\u901F\xB7\u732B\xD71.5\xB7\u8303\u56F4\u4FDD\u630185%", fishAdd: 0, fishMul: 1, octoMul: 1, bossMul: 1, bossSpd: 1.4, catMul: 1.5, controlAdd: 1, hitAdd: 0, bossHitAdd: 0, rangeMul: 1, speedMul: 1, rushMul: 1, rangeAbs: 0.85, pointsAdd: 5 },
+    { desc: "\u7EC8\u5C40\u56F4\u653B\xB7\u9C7C+4\xB7\u7AE0\u9C7C+25%\xB7\u649E\u9CA8+20\xB7\u8303\u56F4\u221215%\xB7\u9CA8\u9C7C\u653E\u5927", fishAdd: 4, fishMul: 1, octoMul: 1.25, bossMul: 1, bossSpd: 1, catMul: 1, hitAdd: 0, bossHitAdd: 20, rangeMul: 1, speedMul: 1, rushMul: 1, rangeAbs: 0.85, bossSizeMul: 1.3, pointsAdd: 5 }
   ];
   function simulateDifficulty(base, lv) {
     const c = {};
     for (const k of Object.keys(DIFFICULTY_BASE)) c[k] = base[k];
-    c.maxPoints = Math.min(params.pointsCap, base.maxPoints + lv * params.pointsPerLevel);
+    c.gameDuration = Math.min(params.maxGameDuration, base.gameDuration + lv * params.levelDurationStep);
     const baseX = c.followRangeX, baseY = c.followRangeY, baseBoss = c.bossSize;
     const cardCats = Math.max(0, base.cardCats || 0);
     let suppressedCatCount = null;
     for (let i = 0; i <= lv; i++) {
       const d = DIFFICULTY_STEPS[i];
       if (!d) break;
+      if (i > 0) c.maxPoints = Math.min(params.pointsCap, c.maxPoints + (d.pointsAdd ?? params.pointsPerLevel));
       c.fishCount = Math.max(0, Math.round(c.fishCount + d.fishAdd));
       c.fishSpeed = +(c.fishSpeed * d.fishMul).toFixed(3);
       c.controlCount = Math.max(0, Math.round(c.controlCount * d.octoMul));
@@ -21527,7 +22055,6 @@ void main() {
         }
         c.flowerCount = Math.max(0, Math.round(c.flowerCount * d.catMul));
       }
-      c.controlSeconds = +(c.controlSeconds * d.freezeMul).toFixed(2);
       if (d.rangeAbs != null) {
         c.followRangeX = +(baseX * d.rangeAbs).toFixed(3);
         c.followRangeY = +(baseY * d.rangeAbs).toFixed(3);
@@ -21549,13 +22076,16 @@ void main() {
     if (!params.difficultyEnabled) return 0;
     return Math.max(0, Math.min(params.difficultyMax - 1, progress.streak));
   }
+  function catPearls(lv) {
+    return params.fullHpCatPearls[Math.floor(lv / 3)];
+  }
+  function levelClearPearls(lv) {
+    if (lv >= params.difficultyMax - 1) return 0;
+    const bonus = lv + 1 >= 6 ? params.lateClearBonus : 0;
+    return params.clearPearls + lv * params.clearPearlsPerLevel + bonus;
+  }
   function difficultyTitle(lv) {
     return "LV." + (lv + 1);
-  }
-  function difficultySummary(lv) {
-    if (!lv) return "\u6807\u51C6\u96BE\u5EA6";
-    const c = computeLevelStats(lv);
-    return `\u5C0F\u9C7C${c.fish}\xD7${c.fishSpd} \xB7 \u7AE0\u9C7C${c.octo} \xB7 \u9CA8\u9C7C${c.boss}\xD7${c.bossSpd} \xB7 \u732B${c.cat} \xB7 \u4F24\u5BB3${c.hit} \xB7 \u5B9A\u8EAB${c.freeze}s \xB7 \u8303\u56F4${Math.round(c.range * 100)}% \xB7 \u5168\u573A\xD7${c.spd}`;
   }
   var LEVEL_BRIEF_TITLES = [
     "\u6807\u51C6\u96BE\u5EA6 \xB7 \u70ED\u8EAB\u5C40",
@@ -21571,14 +22101,18 @@ void main() {
   function buildBriefChanges(lv) {
     const cur = computeLevelStats(lv);
     const out = [];
+    const reward = levelClearPearls(lv);
+    if (reward) out.push("\u901A\u5173\u5956\u52B1 " + reward + " \u9897\u73CD\u73E0");
     if (lv === 0) {
       out.push(cur.fish + " \u6761\u5C0F\u9C7C / " + cur.octo + " \u53EA\u7AE0\u9C7C / " + cur.boss + " \u6761\u9CA8\u9C7C");
       out.push("\u5403\u5230\u5C0F\u732B\u56DE\u8840 +" + cur.fishBonus + " AP\uFF0C\u649E\u5C0F\u9C7C \u2212" + cur.hit + " AP");
-      out.push(cur.rush > 0 ? "\u5F00\u573A\u6700\u540E " + cur.rush + " \u79D2\u5168\u573A\u52A0\u901F\u51B2\u523A" : "\u672C\u5173\u65E0\u51B2\u523A");
+      out.push(cur.rush > 0 ? "\u6700\u540E " + cur.rush + " \u79D2\u5168\u573A\u52A0\u901F\u51B2\u523A" : "\u672C\u5173\u65E0\u51B2\u523A");
       return out;
     }
     const prev = computeLevelStats(lv - 1);
     const pct = (v) => Math.round(v * 100) + "%";
+    if (catPearls(lv) !== catPearls(lv - 1)) out.push("\u6EE1\u8840\u5403\u732B\u6BCF\u53EA +" + catPearls(lv) + " \u9897\u73CD\u73E0");
+    if (lv === params.difficultyMax - 1) out.push("\u6EE1\u8840\u5403\u732B\u989D\u5916 +1 AP\uFF0C\u53D7\u4F24\u65F6\u4F18\u5148\u6D88\u8017");
     if (cur.fish !== prev.fish) out.push("\u5C0F\u9C7C " + prev.fish + " \u2192 " + cur.fish + " \u6761");
     if (cur.fishSpd !== prev.fishSpd) out.push("\u5C0F\u9C7C\u901F\u5EA6 \xD7" + +(cur.fishSpd / prev.fishSpd).toFixed(2));
     if (cur.octo !== prev.octo) out.push("\u7AE0\u9C7C " + prev.octo + " \u2192 " + cur.octo + " \u53EA");
@@ -21588,7 +22122,7 @@ void main() {
     if (cur.bossHit !== prev.bossHit) out.push("\u649E\u9CA8\u9C7C \u2212" + prev.bossHit + " \u2192 \u2212" + cur.bossHit + " AP");
     if (cur.bossSize !== prev.bossSize) out.push("\u9CA8\u9C7C\u5C3A\u5BF8 " + Math.round(prev.bossSize * 100) + "% \u2192 " + Math.round(cur.bossSize * 100) + "%");
     if (cur.cat !== prev.cat) {
-      if (cur.cat === 0) out.push("\u672C\u5173\u6CA1\u6709\u56DE\u8840\u5C0F\u732B");
+      if (cur.cat === 0) out.push("\u672C\u5173\u6CA1\u6709\u81EA\u5E26\u56DE\u8840\u732B \xB7 \u732B\u54AA\u6D3E\u5BF9\u4ECD\u6709\u673A\u4F1A\u51FA\u73B0");
       else if (DIFFICULTY_STEPS[lv] && DIFFICULTY_STEPS[lv].catMul === 0) out.push("\u5173\u5361\u81EA\u5E26\u56DE\u8840\u732B\u6E05\u96F6 \xB7 \u732B\u54AA\u70ED\u7EBF\u4FDD\u7559 " + cur.cat + " \u53EA");
       else out.push("\u56DE\u8840\u5C0F\u732B " + prev.cat + " \u2192 " + cur.cat + " \u53EA");
     }
@@ -21596,9 +22130,11 @@ void main() {
     if (cur.range !== prev.range) {
       const dir = cur.range < prev.range ? "\u7F29\u5C0F" : "\u6269\u5927";
       out.push("\u6C34\u6BCD\u6D3B\u52A8\u8303\u56F4" + dir + "\u81F3 " + pct(cur.range) + "\uFF08\u9EC4\u865A\u7EBF\u6807\u51FA\u8FB9\u754C\uFF09");
+    } else if (cur.range < 1) {
+      out.push("\u6D3B\u52A8\u8303\u56F4\u4FDD\u6301 " + pct(cur.range) + "\uFF08\u9EC4\u865A\u7EBF\u6807\u51FA\u8FB9\u754C\uFF09");
     }
     if (cur.spd !== prev.spd) out.push("\u5168\u573A\u5143\u7D20\u901F\u5EA6 \xD7" + (cur.spd / prev.spd).toFixed(1).replace(".0", ""));
-    if (cur.rush !== prev.rush) out.push(cur.rush > 0 ? "\u672C\u5173\u6062\u590D\u5F00\u573A\u51B2\u523A\uFF08\u6700\u540E " + cur.rush + "s\uFF09" : "\u672C\u5173\u53D6\u6D88\u5F00\u573A\u51B2\u523A\u52A0\u901F");
+    if (cur.rush !== prev.rush) out.push(cur.rush > 0 ? "\u672C\u5173\u6062\u590D\u51B2\u523A\uFF08\u6700\u540E " + cur.rush + "s\uFF09" : "\u672C\u5173\u53D6\u6D88\u51B2\u523A\u52A0\u901F");
     return out;
   }
   var LEVEL_BRIEFS = LEVEL_BRIEF_TITLES.map((title, lv) => ({
@@ -21619,24 +22155,28 @@ void main() {
       cat: c.flowerCount,
       hit: c.hitPenalty,
       freeze: c.controlSeconds,
+      duration: c.gameDuration,
       range: c.followRangeX,
       spd: c.elementSpeed,
       rush: c.rushSeconds,
       bossSize: c.bossSize,
       fishBonus: c.flowerBonus,
-      basePoints: c.maxPoints,
-      openingPoints: c.maxPoints + lifeBonus()
+      hp: levelHealth(c.maxPoints, lv)
     };
   }
-  function carryOverPearls() {
-    const remain = Math.max(0, Math.floor(progress.pearls));
+  function carryOverPearls(remain) {
     const carry = Math.ceil(remain * params.carryPearlRatio);
     progress.pearls = carry;
     progress.carryPool = carry;
-    persistProgress();
     return carry;
   }
   function resetProgress() {
+    endSeaEvent();
+    game.pendingLuckyId = null;
+    resetGoldCat();
+    game.pinnedId = null;
+    game.stats = newRunStats();
+    game.catPoints = 0;
     game.lastEarlyOffers = [];
     progress.pearls = 0;
     progress.carryPool = 0;
@@ -21644,13 +22184,7 @@ void main() {
     progress.runs = 0;
     progress.runNo = 1;
     progress.streak = 0;
-    progress.unlocked = {};
-    progress.kept = {};
-    progress.relics = {};
-    progress.used = {};
-    progress.paidThisRun = {};
-    progress.reboundUsed = false;
-    progress.bobaRoundsLeft = 0;
+    clearRunCards();
     game.runNoBumped = false;
     saveProgress();
   }
@@ -21662,22 +22196,23 @@ void main() {
   }
   loadProgress();
   var game = {
-    openingPoints: params.maxPoints,
-    // 评级分母固定为本关开局血量
+    carryDamage: 0,
+    // 通关后尚未恢复的基础血量缺口，仅在下一关开局使用一次
     points: params.maxPoints,
-    // 当前点数（满 = maxPoints + 生命彩蛋剩余额度），归零则 GAME OVER
+    // 当前点数（含生命彩蛋和终关额外血量），归零则 GAME OVER
     bonusPoints: 0,
-    // 生命彩蛋赠送的剩余生命额度：掉血优先扣它，扣光后生命上限回到 params.maxPoints
+    // 生命彩蛋赠送的剩余生命额度：受击先扣猫咪额外血量，再扣彩蛋，扣光后生命上限回到 params.maxPoints
+    catPoints: 0,
+    // 终关满血吃猫获得，受击先扣，不挤占基础与彩蛋血量
+    stats: newRunStats(),
+    runPearlShield: 0,
+    pinnedId: null,
     timeLeft: params.gameDuration,
     // 剩余秒数，归零且还有点数则胜利
     won: false,
     // 是否胜利结算
     winStart: 0,
     // 胜利结算时刻，驱动水母舞蹈 loop
-    // 本局珍珠来源明细（结算框展示用）：评级奖励与局内满血吃猫分开记账，
-    // 避免只显示评级数字、让玩家以为「+25」就是本局全部收入（实际还含局内吃猫）。
-    runPearlRank: 0,
-    // 本局评级珍珠（S/A/B）
     runPearlCat: 0,
     // 本局局内满血吃猫珍珠
     lastCelebrate: 0,
@@ -21685,17 +22220,21 @@ void main() {
     started: false,
     // 是否已经开始（开始框显示期间暂停游戏）
     over: false,
-    invincibleUntil: 0,
+    previousBell: null,
     diamondUntil: 0,
     // 金刚模式无敌到期时刻（ms）：鼠标右键或方向键←→同按触发
     diamondSec: 0.5,
-    // 本次金刚模式实际生效时长（秒）：用于光环进度环与飘字显示
-    lastDiamondNoticeUntil: 0,
-    // 金刚提示节流：避免连按时「金刚模式」飘字刷屏
+    // 本次金刚模式实际生效时长（秒）：用于免伤计时条
+    diamondReadyAt: 0,
+    ghostUntil: 0,
     defending: false,
     // 鼠标左键举盾是否生效
+    guardHitAt: 0,
+    // 只驱动盾线回弹，不参与碰撞和减伤
+    guardHitSegment: 0,
+    guardHitPower: 0,
     defenseUntil: 0,
-    // 护盾自动到期时刻（ms）：到时自动收盾，即使手还捏着
+    // 护盾自动到期时刻（ms）：到时自动收盾，即使按住左键
     flashUntil: 0,
     jellyFlashUntil: 0,
     // 水母本体受击闪烁结束时刻（比白闪更长，闪烁更明显）
@@ -21712,18 +22251,24 @@ void main() {
     // 当前在场的回血猫（已投放且尚未离场/被吃）
     catSpawnPlan: [],
     // 本关回血猫的投放计划（按时间排序）
+    seaEvent: null,
+    pendingLuckyId: null,
+    runPearlTide: 0,
+    goldCatCharge: 0,
+    goldCatSpawned: false,
+    // 本关金猫出场即用掉机会，漏接不再补发。
     catSpawnIndex: 0,
     // 已投放到计划中的第几只
     bosses: [],
     // 鲨鱼伤害随关卡和护甲层数变化
     controllers: [],
-    // 章鱼：碰到后被定身 5 秒
+    // 章鱼：碰到后被定身，时长随关卡增长
     bossSpawned: 0,
     // 本局已生成的鲨鱼条数
-    bossTimer: 6,
-    // 首条 boss 出场延迟（秒）
-    controlTimer: 4,
-    // 首次章鱼出场延迟（秒）
+    bossTimer: 0,
+    // 下一条常规鲨鱼的出场倒计时
+    controlTimer: 0,
+    // 下一只章鱼的出场倒计时
     controlUntil: 0,
     // 定身结束时刻（performance.now 毫秒）
     frozenFollowX: 0,
@@ -21733,23 +22278,19 @@ void main() {
     // 爱心/骷髅/庆祝粒子 + AP 飘字特效
     // --- 通关奖励状态（仅在结算界面出现） ---
     rewardPending: false,
-    // 胜利结算已显示、等待玩家进入三选一
+    // 胜利结算已显示、等待玩家进入卡牌商店
     rewardOpen: false,
-    // 通关三选一面板是否打开
+    // 通关卡牌商店面板是否打开
     rewardCards: [],
-    // 本局通关抽出的候选道具（当前显示的那一页）
+    // 本局通关抽出的候选道具（当前批次）
     lastEarlyOffers: [],
     // 前三关上次展示的首批卡牌，用于轮换选项
-    rewardInitialCards: [],
-    // 第 1 页：本局最初抽出的三选一
-    rewardRerolledCards: [],
-    // 第 2 页：花珍珠「换一批」后抽出的三选一（与第 1 页不重复）
-    rewardPage: 0,
-    // 当前显示第几页：0=最初卡面，1=换后卡面（换过一批后可来回切换）
-    rewardRerolled: false,
-    // 本局是否已用过换一批（整局限一次）
+    rewardSold: /* @__PURE__ */ new Set(),
+    // 本次进店已购买的卡牌 ID，含首次解锁和免费领取
+    paidRefreshes: 0,
+    freeRefreshUsed: false,
     rewardMode: "roundEnd",
-    // 选卡模式：roundEnd=局末常规三选一；runStart=新一轮开局前抽卡
+    // 选卡模式：roundEnd=局末常规卡牌商店；runStart=新一轮开局前抽卡
     runStartAfterDraw: null,
     // 开局抽卡选完后去哪：'direct'=直接开 LV.1；'startPage'=回开始页选操控方式
     runNoBumped: false,
@@ -21762,8 +22303,6 @@ void main() {
     // 正在播放解锁动画、动画结束后自动获得第 1 层的卡
     rewardTakingId: null,
     // 已确认使用，正在播放卡牌放大收回动画
-    rewardUnlockPaid: 0,
-    // 正在解锁的卡已支付的首次解锁价
     rewardIdleSince: 0,
     // 选卡面板打开时刻（挂机计时锚点）
     quitPromptOpen: false,
@@ -21777,7 +22316,7 @@ void main() {
     runSummaryOpen: false,
     // 本轮结算弹窗是否打开（GAME OVER 后告知珍珠 + 随机保留卡，确认后进下一轮）
     lastRunSummary: null,
-    // 最近一次 GAME OVER 的结算数据：{ roundPearls, carry, newly[], all[] }
+    // 最近一次 GAME OVER 的结算快照
     runComplete: false,
     // 第 9 局通关：本轮已结束，等待 NEW RUN
     runCleared: false,
@@ -21810,7 +22349,8 @@ void main() {
     const r = safeYRange(h, drawH);
     return Math.max(r.lo, Math.min(r.hi, y));
   }
-  function makeFish() {
+  var MIN_FISH_SPEED = 58;
+  function makeFish(edge = 0) {
     const w = asciiCanvas.width;
     const h = asciiCanvas.height;
     const dir = -1;
@@ -21820,8 +22360,25 @@ void main() {
     const imgH = img.naturalHeight || 76;
     const drawW = 66 * params.fishSize * (0.9 + Math.random() * 0.25);
     const drawH = drawW * (imgH / imgW);
-    const bobAmp = 8 + Math.random() * 18;
-    const baseY = randomSafeBaseY(h, drawH, bobAmp);
+    const speed = (MIN_FISH_SPEED + Math.random() * 62) * params.fishSpeed;
+    const wave = params.fishWaveMin + Math.random() * (params.fishWaveMax - params.fishWaveMin);
+    let bobAmp = Math.min(78, h * wave);
+    let baseY = randomSafeBaseY(h, drawH, bobAmp);
+    if (edge) {
+      const scale = params.jellyScale;
+      const range = jellyFullRange(scale);
+      const limit = edge < 0 ? range.capMaxY : range.capMinY;
+      const { y: rim, r: radius } = projectBell(new Vector3(0, limit, 0), scale);
+      const bounds = safeYRange(h, drawH);
+      const low = Math.max(bounds.lo, rim - radius);
+      const high = Math.min(bounds.hi, rim - radius * 0.08);
+      if (low < high) {
+        baseY = (low + high) / 2;
+        bobAmp = Math.min(bobAmp, (high - low) / 2);
+      }
+    }
+    const crossing = w / (speed * params.elementSpeed);
+    const period = Math.max(1.55, Math.min(2.5 + Math.random() * 1.1, crossing / 1.35));
     return {
       x: w + drawW,
       y: baseY,
@@ -21832,19 +22389,40 @@ void main() {
       img,
       drawW,
       drawH,
-      speed: (58 + Math.random() * 62) * params.fishSpeed,
-      // 基础速度提高
+      speed,
       phase: Math.random() * Math.PI * 2,
+      driftPhase: Math.random() * Math.PI * 2,
       bobAmp,
-      bobSpeed: 1.4 + Math.random() * 1.6
+      bobSpeed: Math.PI * 2 / period,
+      pitch: 0
     };
   }
-  function resetFish() {
+  var fishPass = 0;
+  function nextFish() {
+    const slot = fishPass++ % 6;
+    const f = makeFish(slot === 1 ? -1 : slot === 3 ? 1 : 0);
+    const lead = 0.85 - (params.gameDuration - game.timeLeft);
+    if (fishPass > 1 && lead > 0) {
+      const bell = jellyScreenCenter(params.jellyScale);
+      const nose = Math.hypot(f.drawW, f.drawH) / 2;
+      f.x = Math.max(f.x, bell.x + bell.r + nose + f.speed * params.elementSpeed * lead);
+    }
+    return f;
+  }
+  function resetFish(opening) {
+    fishPass = 0;
     game.fish.length = 0;
     const n = Math.max(0, Math.round(params.fishCount));
     for (let i = 0; i < n; i++) {
-      const f = makeFish();
-      f.x += i * (f.drawW + 60 + Math.random() * 80);
+      const f = nextFish();
+      if (i === 0) {
+        const h = asciiCanvas.height;
+        f.x = opening.x;
+        f.y = f.baseY = clampY(h * (opening.sharkDown ? 0.32 : 0.68), h, f.drawH + 2 * f.bobAmp);
+        f.phase = f.driftPhase = opening.sharkDown ? Math.PI : 0;
+      } else {
+        f.x += (i - 1) * (f.drawW + 60 + Math.random() * 80);
+      }
       game.fish.push(f);
     }
   }
@@ -21872,6 +22450,30 @@ void main() {
       bobSpeed: 0.9 + Math.random() * 0.8
     };
   }
+  function catSpeedLimit() {
+    return MIN_FISH_SPEED * params.fishSpeed * 0.7;
+  }
+  function addHealCat(cat) {
+    cat.golden = !game.goldCatSpawned && game.goldCatCharge === GOLD_CAT_TARGET && hasCombo("goldenCat");
+    if (cat.golden) game.goldCatSpawned = true;
+    game.healFlowers.push(cat);
+  }
+  function spawnCatParty(w, h) {
+    const margin = swimMargin(h, rangeScale());
+    const gapY = Math.min(65, (h - margin * 2) / 5);
+    const gapX = Math.min(93, w * 0.13);
+    const right = w - Math.max(42, w * 0.09);
+    const speed = Math.min(catSpeedLimit(), (right + 36) / (SEA_EVENT_SECONDS * params.elementSpeed));
+    const midY = h / 2 + (Math.random() - 0.5) * Math.max(0, h - margin * 2 - gapY * 5);
+    for (let i = 0; i < 5; i++) {
+      const f = makeHealFlower();
+      f.x = right - (i % 2 ? 0 : gapX);
+      f.baseY = f.y = midY + (i - 2) * gapY;
+      f.bobAmp = Math.min(f.bobAmp, gapY * 0.26);
+      f.speed = speed;
+      addHealCat(f);
+    }
+  }
   function resetHealFlowers() {
     game.healFlowers.length = 0;
     game.catSpawnIndex = 0;
@@ -21881,8 +22483,7 @@ void main() {
     const w = asciiCanvas.width;
     const speedScale = Math.max(0.01, params.elementSpeed);
     const cats = [];
-    const slowestFishSpeed = 58 * params.fishSpeed;
-    const catSpeedCeiling = slowestFishSpeed * 0.7;
+    const catSpeedCeiling = catSpeedLimit();
     let longestPassSeconds = 0;
     for (let i = 0; i < n; i++) {
       const f = makeHealFlower();
@@ -21891,8 +22492,9 @@ void main() {
       longestPassSeconds = Math.max(longestPassSeconds, distance / (f.speed * speedScale));
       cats.push(f);
     }
-    const firstSpawn = Math.min(1.5, Math.max(0.25, params.gameDuration * 0.04));
-    const latestSpawn = Math.max(firstSpawn, Math.min(params.gameDuration, params.catDeadline) - longestPassSeconds);
+    const duration = params.gameDuration;
+    const firstSpawn = Math.min(1.5, Math.max(0.25, duration * 0.04));
+    const latestSpawn = Math.max(duration * 0.75, duration - 0.5 - longestPassSeconds);
     const window2 = latestSpawn - firstSpawn;
     for (let i = 0; i < n; i++) {
       const t = n === 1 ? firstSpawn : firstSpawn + window2 * i / (n - 1);
@@ -21910,30 +22512,30 @@ void main() {
       });
     }
   }
-  function makeBoss(rush = false) {
+  function makeBoss(rush = false, opening = null) {
     const w = asciiCanvas.width;
     const h = asciiCanvas.height;
     const pixelScale = Math.min(w * 0.34, 210) * params.bossSize / 500;
     const drawW = bossWidth * pixelScale;
     const drawH = bossHeight * pixelScale;
     const { lo, hi } = safeYRange(h, drawH);
-    const phase = Math.random() * Math.PI * 2;
+    const phase = opening ? (opening.sharkDown ? 0 : Math.PI) + Math.PI / 5 : Math.random() * Math.PI * 2;
     const baseY = (lo + hi + (hi - lo) * Math.sin(phase)) / 2;
-    const baseSpeed = 38 + Math.random() * 18;
+    const baseSpeed = w / (params.bossCrossSeconds * (0.9 + Math.random() * 0.2));
     return {
-      x: w + drawW / 2,
+      x: opening?.x ?? w + drawW / 2,
       y: baseY,
       drawW,
       drawH,
       contactResolved: false,
-      speed: (rush ? baseSpeed * 1.6 : baseSpeed) * params.bossSpeed,
-      // 冲刺期鲨鱼更快；难度倍率可再提速
+      // 首关末段另有全场 ×2，额外加速限制为 ×1.2，给玩家留出反应时间。
+      speed: baseSpeed * (rush ? 1.2 : 1) * params.bossSpeed,
       rush,
       // 是否为末尾加速登场的那条
       frameMs: rush ? Math.max(70, params.bossFrameMs * 0.6) : params.bossFrameMs,
       // 帧动画更快
       phase,
-      swimPeriod: 4.5 + Math.random() * 0.6
+      swimPeriod: 3.8 + Math.random() * 0.6
     };
   }
   function makeController() {
@@ -21960,7 +22562,7 @@ void main() {
       bobSpeed: 1 + Math.random() * 0.7
     };
   }
-  function spawnHealEffects(x, y, pearlGain = 0) {
+  function spawnHealEffects(x, y, pearlGain, extraLife = false, restored = 0, golden = false) {
     const nowMs = performance.now();
     if (pearlGain > 0) {
       const n = 6;
@@ -21994,18 +22596,18 @@ void main() {
       }
     }
     game.healEffects.push({
-      kind: pearlGain > 0 ? "pearlText" : "text",
+      kind: golden || pearlGain > 0 ? "pearlText" : "text",
+      golden,
       x,
       y: y - 22,
       vy: -0.055,
       born: nowMs,
       life: 1100,
-      label: pearlGain > 0 ? "+" + Math.round(pearlGain) + " PEARL" : "AP+" + Number(params.flowerBonus.toFixed(1))
+      label: pearlGain > 0 ? "+" + Math.round(pearlGain) + (pearlGain === 1 ? " PEARL" : " PEARLS") + (extraLife ? "  +1 AP" : "") : "AP+" + Number(restored.toFixed(1))
     });
   }
-  function spawnDamageEffects(x, y, amount = params.hitPenalty, opts = {}) {
+  function spawnDamageEffects(x, y, amount = params.hitPenalty) {
     const nowMs = performance.now();
-    const defended = !!opts.defended;
     game.healEffects.push({
       kind: "skull",
       x,
@@ -22020,23 +22622,11 @@ void main() {
       vy: -0.05,
       born: nowMs,
       life: 1e3,
-      label: `AP-${Math.round(amount)}`,
-      defended,
-      base: opts.base ?? amount
+      label: `AP-${Math.round(amount)}`
     });
-    if (defended) {
-      game.healEffects.push({
-        kind: "shieldHit",
-        x,
-        y,
-        born: nowMs,
-        life: 460
-      });
-    }
   }
-  function spawnBossHitEffects(x, y, amount = params.bossPenalty, opts = {}) {
+  function spawnBossHitEffects(x, y, amount = params.bossPenalty) {
     const nowMs = performance.now();
-    const defended = !!opts.defended;
     game.healEffects.push({
       kind: "bloodDrop",
       x: x - 34,
@@ -22052,46 +22642,7 @@ void main() {
       vy: -0.035,
       born: nowMs,
       life: 1400,
-      label: `KILLING\uFF01AP-${Math.round(amount)}`,
-      defended,
-      base: opts.base ?? amount
-    });
-    if (defended) {
-      game.healEffects.push({
-        kind: "shieldHit",
-        x,
-        y,
-        born: nowMs,
-        life: 460
-      });
-    }
-  }
-  function spawnDefenseOnEffects() {
-    const nowMs = performance.now();
-    const c = jellyScreenCenter(params.jellyScale);
-    const shards = 12;
-    for (let i = 0; i < shards; i++) {
-      const a = i / shards * Math.PI * 2;
-      const speed = 0.14 + i % 3 * 0.03;
-      game.healEffects.push({
-        kind: "defenseShard",
-        x: c.x + Math.cos(a) * c.rVisual * 0.95,
-        y: c.y + Math.sin(a) * c.rVisual * 0.95,
-        vx: Math.cos(a) * speed,
-        vy: Math.sin(a) * speed,
-        born: nowMs,
-        life: 560,
-        glyph: i % 2 ? "\u2726" : "\u25C7"
-      });
-    }
-    game.healEffects.push({
-      kind: "defenseText",
-      x: c.x,
-      y: c.y - c.rVisual * 1.55,
-      vy: -0.02,
-      born: nowMs,
-      life: 900,
-      label: "SHIELD ON"
+      label: `KILLING\uFF01AP-${Math.round(amount)}`
     });
   }
   function spawnControlEffects(x, y) {
@@ -22102,15 +22653,6 @@ void main() {
       y,
       born: nowMs,
       life: 1e3
-    });
-    game.healEffects.push({
-      kind: "controlText",
-      x,
-      y: y - 34,
-      vy: -0.045,
-      born: nowMs,
-      life: 1200,
-      label: `FREEZE ${Math.round(params.controlSeconds)}s`
     });
   }
   function spawnVictoryEffects() {
@@ -22168,23 +22710,272 @@ void main() {
       });
     }
   }
-  startTitleEl.textContent = "START GAME";
-  document.querySelectorAll("#game-start .sd").forEach((img) => {
-    const kind = img.dataset.deco;
-    let src = "";
-    if (kind === "shark") src = bossFrames[0] ? BOSS_FRAMES[0] : "";
-    else if (kind === "octopus") src = CONTROL_IMG;
-    else if (kind === "jelly") src = JELLY_DECO_IMG;
-    else if (kind === "jellysad") src = JELLY_SAD_IMG;
-    else if (kind === "cat") src = HEAL_FLOWER_IMG;
-    else if (kind === "fish1") src = FISH_IMAGES[0] || "";
-    else if (kind === "fish2") src = FISH_IMAGES[1] || FISH_IMAGES[0] || "";
-    else if (kind === "fish3") src = FISH_IMAGES[2] || FISH_IMAGES[0] || "";
-    else if (kind === "fish4") src = FISH_IMAGES[3] || FISH_IMAGES[0] || "";
-    else if (kind === "fish5") src = FISH_IMAGES[4] || FISH_IMAGES[0] || "";
-    if (src) img.src = src;
-  });
+  var SEA_EVENT_SECONDS = 15;
+  var TIDE_LIFETIME = 5;
+  var TIDE_PEARL_SIZE = 39;
+  var SEA_EVENTS = {
+    current: { name: "\u6DF1\u6D77\u6697\u6D41", hint: (e) => e.dir > 0 ? "\u6C34\u6D41\u5411\u53F3 \u2192 \u5411\u5DE6\u79FB\u52A8\u62B5\u6D88\u63A8\u529B" : "\u6C34\u6D41\u5411\u5DE6 \u2190 \u5411\u53F3\u79FB\u52A8\u62B5\u6D88\u63A8\u529B" },
+    migration: { name: "\u9CA8\u9C7C\u8FC1\u5F99", hint: "\u4E24\u6761\u989D\u5916\u9CA8\u9C7C\u5C06\u5148\u540E\u4ECE\u53F3\u4FA7\u6E38\u5165" },
+    lucky: { name: "\u5E78\u8FD0\u5546\u5E97", hint: "\u5403\u6D77\u661F\u6682\u505C\u9009\u5361 \xB7 \u514D\u8D39\u4E00\u5F20\uFF0C\u4E0B\u5173\u751F\u6548" },
+    tide: { name: "\u73CD\u73E0\u6F6E\u6C50", hint: "\u6536\u96C6\u4E0A\u6D6E\u7684\u73CD\u73E0\uFF0C\u6BCF\u9897 +1" },
+    party: { name: "\u732B\u54AA\u6D3E\u5BF9", hint: () => "5 \u53EA\u732B \xB7 \u6BCF\u53EA +" + params.flowerBonus + " AP \xB7 \u6EE1\u8840 +" + catPearls(game.difficulty) + " \u73CD\u73E0" },
+    calm: { name: "\u9759\u8C27\u6D77\u57DF", hint: "\u6C34\u6BCD\u51CF\u901F " + params.calmSlowPercent + "% \xB7 \u654C\u4EBA\u901F\u5EA6\u4E0D\u53D8" }
+  };
+  var eventNotice = document.getElementById("sea-notice");
+  var eventTitle = document.getElementById("sea-title");
+  var eventTimer = document.getElementById("sea-time");
+  var eventHint = document.getElementById("sea-hint");
+  var drawnSeaEvents = /* @__PURE__ */ new Set();
+  var lastSeaEvent = "";
+  function luckyShopAvailable() {
+    const level = game.difficulty + 1;
+    return level >= 6 && level <= 8 && level < params.difficultyMax && params.rewardEnabled && RELIC_POOL.some(canOfferRelic);
+  }
+  function scheduleSeaEvent() {
+    endSeaEvent();
+    game.runPearlTide = 0;
+    if (game.difficulty === 0) return;
+    const pool = Object.keys(SEA_EVENTS).filter((key2) => key2 !== "lucky" || luckyShopAvailable());
+    let choices = pool.filter((key2) => !drawnSeaEvents.has(key2));
+    if (!choices.length) {
+      drawnSeaEvents.clear();
+      choices = pool.filter((key2) => key2 !== lastSeaEvent);
+    }
+    const key = choices[Math.floor(Math.random() * choices.length)];
+    drawnSeaEvents.add(key);
+    lastSeaEvent = key;
+    const first = Math.ceil(params.gameDuration / 4);
+    const last = Math.min(32, params.gameDuration - SEA_EVENT_SECONDS - 1);
+    const start = first + Math.floor(Math.random() * (last - first + 1));
+    game.seaEvent = {
+      key,
+      start,
+      dir: Math.random() < 0.5 ? -1 : 1,
+      y: 0.31 + Math.random() * 0.38,
+      active: false,
+      age: 0,
+      sharks: 0,
+      drops: [],
+      star: null
+    };
+  }
+  function endSeaEvent() {
+    game.seaEvent = null;
+    eventNotice.hidden = true;
+  }
+  function eventActive(key) {
+    return game.seaEvent?.active && game.seaEvent.key === key;
+  }
+  function currentPull() {
+    if (!eventActive("current")) return 0;
+    const e = game.seaEvent;
+    return e.dir * 0.32 * Math.sin(Math.PI * e.age / SEA_EVENT_SECONDS);
+  }
+  function updateSeaEvent(center, nowMs) {
+    const e = game.seaEvent;
+    if (!e) return;
+    if (e.key === "lucky" && !luckyShopAvailable()) {
+      endSeaEvent();
+      return;
+    }
+    const def = SEA_EVENTS[e.key];
+    const age = params.gameDuration - game.timeLeft - e.start;
+    if (age < -3) return;
+    if (age >= SEA_EVENT_SECONDS) {
+      endSeaEvent();
+      return;
+    }
+    if (eventNotice.hidden || !e.active && age >= 0) {
+      eventNotice.hidden = false;
+      eventNotice.classList.toggle("warning", age < 0);
+      eventNotice.dataset.event = e.key;
+      eventTitle.textContent = def.name;
+      eventHint.textContent = typeof def.hint === "function" ? def.hint(e) : def.hint;
+    }
+    const timer = age < 0 ? Math.ceil(-age) + " \u79D2\u540E" : "\u5269\u4F59 " + Math.ceil(SEA_EVENT_SECONDS - age) + " \u79D2";
+    if (eventTimer.textContent !== timer) eventTimer.textContent = timer;
+    if (age < 0) return;
+    const w = asciiCanvas.width, h = asciiCanvas.height;
+    if (!e.active && e.key === "party") spawnCatParty(w, h);
+    if (!e.active && e.key === "tide") {
+      for (let i = 0; i < 6; i++) e.drops.push({ start: i * (SEA_EVENT_SECONDS - TIDE_LIFETIME) / 5, x0: 0.19 + Math.random() * 0.62 });
+    }
+    e.age = age;
+    e.active = true;
+    if (e.key === "migration" && e.sharks < 2 && age >= e.sharks * SEA_EVENT_SECONDS / 2) {
+      game.bosses.push(makeBoss());
+      e.sharks++;
+    } else if (e.key === "lucky") {
+      const u = age / SEA_EVENT_SECONDS;
+      const x = w * (0.5 + e.dir * (u - 0.5) * 0.67);
+      const y = h * (e.y + Math.sin(age * 1.7) * 0.07);
+      e.star = { x, y };
+      if (Math.hypot(center.x - x, center.y - y) < center.r * 0.55 + 11) {
+        endSeaEvent();
+        openLuckyShop(nowMs);
+      }
+    } else if (e.key === "tide") {
+      for (const drop of e.drops) {
+        const t = age - drop.start;
+        if (drop.taken || t < 0 || t >= TIDE_LIFETIME) continue;
+        drop.x = w * drop.x0 + Math.sin(t * 2 + drop.start) * 21;
+        drop.y = h * (0.92 - 0.84 * t / TIDE_LIFETIME);
+        if (Math.hypot(center.x - drop.x, center.y - drop.y) < center.r + TIDE_PEARL_SIZE / 2) {
+          drop.taken = true;
+          game.runPearlTide++;
+          game.stats.earned++;
+          progress.pearls++;
+          saveProgress();
+          window.jellyCue?.play("pearl");
+          spawnHealEffects(drop.x, drop.y, 1);
+        }
+      }
+    }
+  }
+  function makeSeaIcon(lines, colors) {
+    const canvas = document.createElement("canvas");
+    canvas.width = lines[0].length;
+    canvas.height = lines.length;
+    const ctx = canvas.getContext("2d");
+    lines.forEach((line, y) => [...line].forEach((ch, x) => {
+      if (colors[ch]) {
+        ctx.fillStyle = colors[ch];
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }));
+    return canvas;
+  }
+  var starfishIcon = makeSeaIcon([
+    "........yy.........",
+    ".......ywwy........",
+    ".......ywoy........",
+    "......ywoooy.......",
+    "......ywwooy.......",
+    ".....ywoooooy......",
+    ".yyyyyooooooyyyyyy.",
+    "ywwwwooooooooowwwry",
+    "yoooookooooookooory",
+    ".yroookooooookoory.",
+    "..yrroppooooppory..",
+    "....yroookkoory....",
+    ".....yoooooory.....",
+    ".....yoooowory.....",
+    "....yoooorooory....",
+    "....yooorryoory....",
+    "...ywoory.yroory...",
+    "...yoory...yrory...",
+    "...yry.......yry...",
+    "....y.........y...."
+  ], { y: "#fff291", w: "#fffada", o: "#ffad38", r: "#ff5e41", p: "#f44d79", k: "#380f33" });
+  var tidePearlIcon = makeSeaIcon([
+    "....vvvvv....",
+    "..vvmmmmwvv..",
+    ".vmwwwwwppwv.",
+    ".vwwwwwwwwwv.",
+    "vmwwwppwwwwwv",
+    "vmwwppwwwwwbv",
+    "vmwwwwwwwwwbv",
+    "vbwwwwwwwwbbv",
+    "vbbwwwwwwbbmv",
+    ".vbbwwwbbmmv.",
+    ".vmbbbbbmmwv.",
+    "..vvmmmmwvv..",
+    "....vvvvv...."
+  ], { v: "#b4b8ff", w: "#fffef6", b: "#9efaff", p: "#ff90c4", m: "#ffd6fc" });
+  function drawTidePearl(ctx, p, age) {
+    const t = (age - p.start) * 4.8 + p.x0 * 16;
+    const x = Math.round(p.x), y = Math.round(p.y);
+    const half = Math.floor(TIDE_PEARL_SIZE / 2);
+    ctx.shadowColor = "#66e4ff";
+    ctx.shadowBlur = 14 + 5 * Math.sin(t);
+    ctx.drawImage(tidePearlIcon, x - half, y - half, TIDE_PEARL_SIZE, TIDE_PEARL_SIZE);
+    ctx.shadowBlur = 0;
+    for (let i = 0; i < 3; i++) {
+      const angle = t * 0.36 + i * Math.PI * 2 / 3;
+      const a = x + Math.round(Math.cos(angle) * (half + 5));
+      const b = y + Math.round(Math.sin(angle) * (half + 5));
+      const r = Math.round(4 + 3 * Math.sin(t * 1.8 + i * 2.1));
+      ctx.fillStyle = i === 1 ? "#ffeb98" : "#a5faff";
+      ctx.fillRect(a - r, b - 1, r * 2 + 1, 3);
+      ctx.fillRect(a - 1, b - r - 1, 3, r * 2 + 3);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(a - 1, b - 1, 3, 3);
+    }
+  }
+  function drawCurrentWaves(ctx, e, w, h) {
+    const t = e.age, dir = e.dir;
+if(motionOK()){ctx.save();ctx.font='12px monospace';ctx.fillStyle='#69dfef';for(let j=0;j<22;j++){
+const f=(j*.618+t*.19)%1;ctx.globalAlpha=.42*Math.sin(f*Math.PI);ctx.fillText(j%4?'·':dir>0?'›':'‹',Math.round(w*(dir>0?f:1-f)),Math.round(h*(.18+.68*((j*.317)%1))+5*Math.sin(j+t*3)))}ctx.restore()}
+    const center = jellyScreenCenter(params.jellyScale);
+    const lanes = Math.max(3, Math.min(8, Math.round(h / 145)));
+    const cell = w < 900 ? 10 : 12;
+    const pitch = cell * 36;
+    const fade = Math.min(1, 0.4 + t * 1.8, (SEA_EVENT_SECONDS - t) * 2);
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = cell + 'px "Press Start 2P", monospace';
+    for (let row = 0; row < lanes; row++) {
+      const travel = t * (98 + row % 3 * 16) + row * 187;
+      const y = h * (row + 0.5) / lanes + 13 * Math.sin(row * 2.1 + t * 1.5);
+      for (let col = Math.floor(-travel / pitch); col * pitch + travel < w + 14 * cell; col++) {
+        const head = col * pitch + travel;
+        const x = dir > 0 ? head : w - head;
+        const phase = t * 2.7 + row * 1.8 + col * 2.3;
+        const len = 8 + Math.abs(col * 5 + row) % 4;
+        const near = Math.hypot(center.x - (x - dir * 5 * cell), center.y - y);
+        const opacity = fade * Math.max(0.13, Math.min(1, (near - center.r) / 90));
+        for (let i = 0; i < len; i++) {
+          const px = Math.round(x - dir * i * cell);
+          const py = Math.round(y + 14 * Math.cos(col * 4 - row) + 0.6 * cell * Math.sin(phase + i * 0.81));
+          ctx.fillStyle = i < 2 ? "#87faff" : "#42dbfa";
+          ctx.globalAlpha = opacity * (1 - i * 0.063);
+          ctx.fillText(i < 2 ? dir > 0 ? ">" : "<" : i > len - 3 ? "." : "~", px, py);
+          if (i >= 3 && i < len - 1) {
+            ctx.globalAlpha = opacity * (0.36 + 0.12 * Math.sin(phase + i));
+            ctx.fillText(i === 4 ? "~" : i === 6 ? "+" : ".", px, py + cell);
+          }
+        }
+      }
+    }
+    ctx.restore();
+  }
+  function drawSeaEvent() {
+    const e = game.seaEvent;
+    if (!e?.active) return;
+    const ctx = asciiCtx, w = asciiCanvas.width, h = asciiCanvas.height;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (e.star) {
+      const { x, y } = e.star;
+      ctx.translate(Math.round(x), Math.round(y));
+      ctx.shadowColor = "#ffbb35";
+      ctx.shadowBlur = 7 + 3 * Math.cos(e.age * 5);
+      ctx.drawImage(starfishIcon, -16, -17, 32, 34);
+      ctx.shadowBlur = 0;
+      for (let i = 0; i < 5; i++) {
+        const angle = i * Math.PI * 0.4 + e.age * 0.8;
+        const dx = Math.round(Math.cos(angle) * 23), dy = Math.round(Math.sin(angle) * 23);
+        const r = 2 + Math.round(Math.sin(i + e.age * 5));
+        ctx.fillStyle = "#fff295";
+        ctx.fillRect(dx - r, dy - 1, r * 2, 2);
+        ctx.fillRect(dx - 1, dy - r, 2, r * 2);
+      }
+    } else if (e.key === "tide") {
+      for (const p of e.drops) {
+        if (p.taken || p.x == null || e.age - p.start >= TIDE_LIFETIME) continue;
+        drawTidePearl(ctx, p, e.age);
+      }
+    }
+    ctx.restore();
+  }
   function beginSpawnDelay() {
+    resetMoveKeys();
+    previousPull = 0;
+    asciiCanvas.classList.toggle("mouse-aim", inputMode === "mouse");
+    game.timeLeft = params.gameDuration;
+    game.previousBell = null;
+    scheduleSeaEvent();
     game.fish.length = 0;
     game.healFlowers.length = 0;
     game.catSpawnPlan = [];
@@ -22196,9 +22987,14 @@ void main() {
     game.introStart = performance.now();
     window.jellyCue?.start(params.introEnabled ? params.spawnDelay : 0);
     game.bossSpawned = 0;
-    game.bossTimer = params.spawnDelay + 6;
-    game.controlTimer = params.spawnDelay + 4;
+    game.bossTimer = game.controlTimer = 0;
+    const bounds = jellyFullRange(params.jellyScale);
+    targetFollowX = lastFollowX = Math.max(-2 * params.openingOffsetX / rangeScale(), bounds.capMinX / bounds.spanX + 0.02);
+    targetFollowY = lastFollowY = 0;
+    leftDetected = true;
     game.controlUntil = 0;
+    game.ghostUntil = 0;
+    game.diamondUntil = game.diamondReadyAt = 0;
     showRoundBanner();
   }
   function showRoundBanner() {
@@ -22220,14 +23016,28 @@ void main() {
     if (!params.finaleEnabled || game.finaleActive) return;
     hideRoundBanner();
     game.finaleActive = true;
+    finConfirmEl.hidden = true;
     game.finaleStart = performance.now();
     finaleEl.classList.add("show");
     finMidEl.textContent = "ALL CLEAR!";
     finTopEl.textContent = "STAGE " + params.difficultyMax + " CLEARED!";
     finBottomEl.innerHTML = "\u6DF1\u6D77\u5973\u738B\u8BDE\u751F \xB7 QUEEN OF THE DEEP";
+    const s = game.stats;
+    const recap = [
+      ["\u5B58\u6D3B", survivalTime(s.seconds)],
+      ["\u5403\u732B", s.cats + "\uFF08\u6EE1\u8840 " + s.fullCats + "\uFF09"],
+      ["\u4E3E\u76FE", s.blocks],
+      ["\u95EA\u907F", s.dodges],
+      ["\u8D5A\u53D6\u73CD\u73E0", s.earned]
+    ];
+    document.getElementById("fin-stats").replaceChildren(...recap.map(([title, value]) => {
+      const item = shopNode("span", "", title);
+      item.append(shopNode("b", "", String(value)));
+      return item;
+    }));
   }
   function endFinale() {
-    if (!game.finaleActive) return;
+    if (!game.finaleActive || finConfirmEl.hidden) return;
     game.finaleActive = false;
     finaleEl.classList.remove("show");
     if (game.runComplete) fullClearAfterRun();
@@ -22246,7 +23056,9 @@ void main() {
     game.difficulty = 0;
     resetRewardRun();
     game.bonusPoints = 0;
-    game.openingPoints = game.points = params.maxPoints;
+    game.carryDamage = 0;
+    game.runPearlCat = 0;
+    game.points = params.maxPoints;
     game.timeLeft = params.gameDuration;
     game.won = false;
     game.over = false;
@@ -22260,13 +23072,14 @@ void main() {
     gameStartEl.classList.remove("hidden");
     inputMode = null;
     mouseActive = false;
+    mousePoint = null;
+    asciiCanvas.classList.remove("mouse-aim");
     mouseDefenseArmed = true;
     resetMoveKeys();
     leftDetected = false;
     targetFollowX = targetFollowY = lastFollowX = lastFollowY = 0;
     modePromptEl.classList.remove("hidden");
     resetDefense();
-    if (startPearlsEl) startPearlsEl.innerHTML = '<i class="px-pearl"></i>\u73CD\u73E0 ' + progress.pearls + " \xB7 " + progress.wins + "\u80DC/" + progress.runs;
     updateGameHud();
   }
   var finaleCtx = finaleCanvasEl.getContext("2d");
@@ -22460,28 +23273,9 @@ void main() {
     applyDifficulty(game.difficulty);
     if (gui) gui.controllersRecursive().forEach((c) => c.updateDisplay());
   }
-  function howToAdvance() {
-    return "\u70B9\u51FB\u753B\u9762 \u6216 \u6309\u7A7A\u683C / CLICK OR PRESS SPACE";
-  }
   function updateGoAction(won) {
-    if (!goHintEl || !goAgainEl) return;
-    const how = howToAdvance();
-    if (game.runComplete) {
-      goHintEl.textContent = "\u901A\u5173\u5E86\u795D\u52A8\u753B\u7ED3\u675F\u5C06\u81EA\u52A8\u91CD\u7F6E / RUN COMPLETE";
-      goAgainEl.textContent = "ALL CLEAR!";
-    } else if (game.rewardOpen) {
-      goHintEl.textContent = "\u9009\u62E9\u4E00\u5F20\u9053\u5177 / SELECT ONE CARD";
-      goAgainEl.textContent = "NEXT ROUND?";
-    } else if (game.rewardPending) {
-      goHintEl.textContent = how + " \u67E5\u770B\u9053\u5177 / PICK REWARD";
-      goAgainEl.textContent = "PICK REWARD?";
-    } else if (won) {
-      goHintEl.textContent = how + " \u8FDB\u5165\u4E0B\u4E00\u5C40 / NEXT ROUND";
-      goAgainEl.textContent = "NEXT ROUND?";
-    } else {
-      goHintEl.textContent = "";
-      goAgainEl.textContent = "NEXT ROUND?";
-    }
+    goHintEl.textContent = game.runComplete ? "\u70B9\u51FB\u4E0B\u65B9\u6309\u94AE\u56DE\u5230\u5F00\u59CB\u9875" : game.rewardPending ? "\u70B9\u51FB\u4E0B\u65B9\u6309\u94AE\u9009\u8D2D\u5361\u724C" : won ? "\u70B9\u51FB\u4E0B\u65B9\u6309\u94AE\u67E5\u770B\u4E0B\u5173\u8BF4\u660E" : "";
+    goAgainEl.textContent = game.runComplete ? "NEW RUN" : game.rewardPending ? "CARD SHOP" : "NEXT ROUND";
   }
   function resetRewardRun() {
     game.rewardPending = false;
@@ -22491,10 +23285,13 @@ void main() {
     game.rewardPickSince = 0;
     game.rewardJustUnlockedId = null;
     game.rewardTakingId = null;
-    game.rewardUnlockPaid = 0;
+    game.rewardSold.clear();
+    game.paidRefreshes = 0;
+    game.freeRefreshUsed = false;
     game.rewardIdleSince = 0;
     game.quitPromptOpen = false;
     game.runSummaryOpen = false;
+    showCombos(false);
     rewardOverlayEl.classList.remove("show");
     quitPromptEl.classList.remove("show");
     runSummaryEl.classList.remove("show");
@@ -22502,7 +23299,7 @@ void main() {
   }
   var rewardArtCache = /* @__PURE__ */ new Map();
   function rewardArtUrl(c, level) {
-    return "assets/cards/" + c.art + "/" + level + ".webp" + (["time", "rebound"].includes(c.id) ? "?v=hp90" : c.id === "boba" ? "?v=boba30" : c.id === "heal" ? "?v=heal1" : "");
+    return "assets/cards/" + c.art + "/" + level + ".webp" + (c.id === "time" ? "?v=hp90" : c.id === "boba" ? "?v=boba30" : c.id === "heal" ? "?v=heal1" : "");
   }
   function preloadRewardArt(c, level) {
     const url = rewardArtUrl(c, level);
@@ -22521,7 +23318,7 @@ void main() {
     const image = preloadRewardArt(c, level).cloneNode(false);
     image.decoding = "async";
     image.alt = c.name + " " + c.en + " \xB7 \u5F53\u524D " + level + "/" + c.max + " \u5C42 \xB7 " + c.desc;
-    return image;
+    return cardFace(image, c.id, level);
   }
   function ensureRewardNextArt(c, card) {
     if (!card || card.querySelector(".uc-next-art")) return;
@@ -22533,47 +23330,270 @@ void main() {
     card.appendChild(next);
   }
   function selectRewardCard(i) {
-    if (i < 0 || i >= game.rewardCards.length) return;
+    if (!game.rewardCards[i] || !availableInShop(game.rewardCards[i])) return;
+    if (rewardOverlayEl.contains(document.activeElement)) document.activeElement.blur();
     game.rewardPick = i;
     game.rewardPickSince = performance.now();
     game.rewardIdleSince = game.rewardPickSince;
-    upCardsEl.querySelectorAll(".up-card").forEach((card2, index) => {
-      card2.classList.toggle("selected", index === i);
+    [...upCardsEl.children].forEach((slot, index) => {
+      slot.querySelector(".up-card")?.classList.toggle("selected", index === i);
     });
     const card = upCardsEl.children[i]?.querySelector(".up-card");
     ensureRewardNextArt(game.rewardCards[i], card);
   }
-  function drawRewardCards() {
+  function pinCard(c) {
+    if (!game.rewardOpen || game.quitPromptOpen || shopBusy() || !availableInShop(c)) return;
+    game.pinnedId = game.pinnedId === c.id ? null : c.id;
+    game.rewardIdleSince = performance.now();
+    syncPins();
+    updateShopControls();
+    upNoticeEl.textContent = !game.pinnedId ? "\u5DF2\u53D6\u6D88\u9501\u5B9A" : "\u5DF2\u9501\u5B9A\u300C" + c.name + "\u300D \xB7 " + (game.difficulty >= params.difficultyMax - 2 ? "\u6700\u540E\u4E00\u6B21\u8FDB\u5E97\uFF0C\u4EC5\u5237\u65B0\u65F6\u4FDD\u7559" : "\u5237\u65B0\u4E0E\u4E0B\u5173\u8FDB\u5E97\u65F6\u4FDD\u7559");
+  }
+  function syncPins() {
+    [...upCardsEl.children].forEach((col, i) => {
+      const c = game.rewardCards[i];
+      const button = col.querySelector(".uc-pin");
+      if (!button) return;
+      const pinned = c.id === game.pinnedId;
+      col.classList.toggle("reserved", pinned);
+      button.setAttribute("aria-pressed", String(pinned));
+      button.textContent = pinned ? "\u5DF2\u9501\u5B9A" : "\u9501\u5B9A";
+      button.title = pinned ? "\u53D6\u6D88\u9501\u5B9A" : "\u9501\u5B9A\u300C" + c.name + "\u300D\uFF0C\u540C\u65F6\u53EA\u80FD\u9501\u5B9A\u4E00\u5F20";
+      button.setAttribute("aria-label", (pinned ? "\u53D6\u6D88\u9501\u5B9A" : "\u9501\u5B9A") + c.name);
+      button.disabled = shopBusy();
+    });
+  }
+  var shopStatsEl = document.getElementById("shop-stats");
+  var activeCombosEl = document.getElementById("active-combos");
+  var cardById = (id) => RELIC_POOL.find((card) => card.id === id);
+  var cardCombos = (id) => comboKeys.filter((k) => COMBOS[k].pair.includes(id));
+  function shopNode(tag, cls, label) {
+    const el = document.createElement(tag);
+    el.className = cls;
+    if (label !== void 0) el.textContent = label;
+    return el;
+  }
+  function drawShopStats() {
+    const lv = difficultyLevel();
+    const stats = simulateDifficulty(buildLevelBase(lv), lv);
+    const hp = levelHealth(stats.maxPoints, lv);
+    const size = stats.jellyScale / (difficultyBaseline || DIFFICULTY_BASE).jellyScale;
+    const diamond = diamondDuration();
+    const rows = [
+      ["\u5F00\u5C40\u8840\u91CF", hp.start + "/" + hp.base, hp.bonus ? " +" + hp.bonus : ""],
+      ["\u4E3E\u76FE\u51CF\u4F24", Math.round(stats.defenseReduction * 100) + "%"],
+      ["\u78B0\u649E\u95EA\u907F", dodgePercent() + "%"],
+      ["\u6C34\u6BCD\u4F53\u578B", Math.round(size * 100) + "%"],
+      ["\u5C0F\u9C7C\u4F24\u5BB3", stats.hitPenalty + " AP"],
+      ["\u9CA8\u9C7C\u4F24\u5BB3", stats.bossPenalty + " AP"],
+      ["\u6BCF\u732B\u56DE\u8840", "+" + stats.flowerBonus + " AP"],
+      ["\u56DE\u8840\u732B", stats.flowerCount + " \u53EA"],
+      ["\u7AE0\u9C7C\u5B9A\u8EAB", stats.controlSeconds + " \u79D2"],
+      ["\u91D1\u521A\u514D\u4F24", diamond ? diamond + " \u79D2" : "\u672A\u83B7\u5F97"]
+    ];
+    document.getElementById("shop-level").textContent = "\u5F00\u5C40\u9884\u89C8 \xB7 " + difficultyTitle(lv);
+    shopStatsEl.replaceChildren();
+    for (const [label, value, extra] of rows) {
+      const row = shopNode("div", "stat-item");
+      const dd = shopNode("dd", "", value);
+      if (extra) {
+        const bonus = shopNode("span", "stat-egg", extra);
+        bonus.title = "\u751F\u547D\u5F69\u86CB\u989D\u5916\u8840\u91CF";
+        dd.append(bonus);
+      }
+      row.append(shopNode("dt", "", label), dd);
+      shopStatsEl.append(row);
+    }
+  }
+  function linkInfo(c, key) {
+    const { pair, name, text } = COMBOS[key];
+    const partner = cardById(pair.find((id) => id !== c.id));
+    const active = hasCombo(key);
+    const ready = !active && relicLevel(partner) > 0;
+    const state = active ? "\u5DF2\u6FC0\u6D3B" : ready ? "\u8D2D\u4E70\u5373\u6FC0\u6D3B" : "\u9700\u642D\u914D";
+    const block = shopNode("div", "card-link" + (active ? " active" : ready ? " ready" : ""));
+    const caption = shopNode("div", "link-pair");
+    caption.append(shopNode("b", "", name), shopNode("span", "", state));
+    block.append(caption, shopNode("div", "link-effect", "\uFF0B" + partner.name + " \xB7 " + text));
+    return block;
+  }
+  function cardDetails(c) {
+    const details = shopNode("div", "card-details");
+    const keys = cardCombos(c.id);
+    for (const key of keys) details.append(linkInfo(c, key));
+    if (!keys.length) {
+      const block = shopNode("div", "card-link independent");
+      block.append(shopNode("b", "", "\u72EC\u7ACB\u6548\u679C"), shopNode("div", "link-effect", c.desc));
+      details.append(block);
+    }
+    return details;
+  }
+  function showOwnedCard(c, chip) {
+    if (!game.rewardOpen || shopBusy() || game.quitPromptOpen) return;
+    game.rewardIdleSince = performance.now();
+    const close = chip.getAttribute("aria-expanded") === "true";
+    if (close) {
+      showCombos(false);
+      return;
+    }
+    const lv = relicLevel(c);
+    const detail = shopNode("div", "owned-view");
+    const info = shopNode("div", "owned-info");
+    const art = rewardArt(c, lv);
+    info.append(
+      shopNode("h4", "", c.name),
+      shopNode("b", "", "\u5DF2\u6301\u6709 " + lv + " / " + c.max + " \u5C42"),
+      shopNode("p", "", c.desc)
+    );
+    if (progress.inherited[c.id]) info.append(shopNode("p", "owned-inherited", "\u5DF2\u7EE7\u627F \xB7 \u5931\u8D25\u540E\u6309\u6700\u65B0\u5C42\u6570\u4FDD\u7559"));
+    if (c.id === "boba") info.append(shopNode("p", "", "\u5976\u8336\u52A0\u6210\u5269\u4F59 " + progress.bobaRoundsLeft + " \u5173"));
+    if (c.id === "rebound") {
+      const base = computeLevelStats(difficultyLevel()).hp.base;
+      const restored = reboundHealth(base, lv);
+      info.append(shopNode("p", "", progress.reboundUsed ? "\u672C\u8F6E\u514D\u6B7B\u5DF2\u7528\u5B8C" : "\u672C\u8F6E\u53EF\u514D\u6B7B 1 \u6B21 \xB7 \u4E0B\u5173\u6062\u590D " + restored + " / " + base + " AP" + (hasCombo("revive") ? "\uFF0C\u53E6\u52A0 5 \u70B9\u5F69\u86CB\u8840\u91CF" : "")));
+    }
+    if (cardCombos(c.id).length) info.append(cardDetails(c));
+    detail.append(art, info);
+    comboListEl.replaceChildren(detail);
+    setShopView(true, "\u6301\u6709\u5361\u724C\u8BE6\u60C5");
+    chip.setAttribute("aria-expanded", "true");
+  }
+  function drawCollection() {
+    const owned = RELIC_POOL.filter((c) => relicLevel(c) > 0);
+    const active = comboKeys.filter(hasCombo);
+    drawShopStats();
+    ownedCountEl.textContent = (owned.length ? "\u70B9\u51FB\u67E5\u770B\u8BE6\u60C5 \xB7 " : "") + owned.length + " / " + RELIC_POOL.length;
+    ownedCardsEl.replaceChildren();
+    if (!owned.length) ownedCardsEl.append(shopNode("p", "build-empty", "\u8D2D\u4E70\u5361\u724C\u540E\uFF0C\u8FD9\u91CC\u4F1A\u663E\u793A\u724C\u9762\u548C\u5C42\u6570\u3002"));
+    for (const c of owned) {
+      const lv = relicLevel(c);
+      const linked = cardCombos(c.id).some(hasCombo);
+      const chip = shopNode("button", "owned-card" + (lv === c.max ? " maxed" : "") + (linked ? " linked" : ""));
+      chip.type = "button";
+      const label = c.name + " \xB7 " + lv + "/" + c.max + " \u5C42" + (linked ? " \xB7 \u5DF2\u8054\u52A8" : "") + (progress.inherited[c.id] ? " \xB7 \u5DF2\u7EE7\u627F" : "") + " \xB7 " + c.desc;
+      chip.title = label;
+      chip.setAttribute("aria-label", label);
+      chip.setAttribute("aria-expanded", "false");
+      chip.setAttribute("aria-controls", "combo-list");
+      const art = rewardArt(c, lv);
+      art.alt = "";
+      chip.append(art, shopNode("b", "", lv));
+      chip.addEventListener("click", () => showOwnedCard(c, chip));
+      ownedCardsEl.appendChild(chip);
+    }
+    document.getElementById("active-count").textContent = active.length + " / " + comboKeys.length;
+    activeCombosEl.replaceChildren();
+    for (const key of active) {
+      const { name, text, pair } = COMBOS[key];
+      const row = shopNode("div", "active-link");
+      row.title = pair.map((id) => cardById(id).name).join(" \uFF0B ");
+      row.append(shopNode("b", "", name), shopNode("span", "", text));
+      activeCombosEl.append(row);
+    }
+    if (!active.length) {
+      const partial = comboKeys.find((k) => COMBOS[k].pair.some((id) => progress.relics[id]));
+      const message = partial ? "\u518D\u83B7\u5F97\u300C" + cardById(COMBOS[partial].pair.find((id) => !progress.relics[id])).name + "\u300D\u5373\u53EF\u6FC0\u6D3B\u300C" + COMBOS[partial].name + "\u300D" : "\u642D\u914D\u4E24\u5F20\u6307\u5B9A\u5361\u724C\uFF0C\u5404\u6301\u6709\u4E00\u5C42\u5373\u53EF\u6FC0\u6D3B\u3002";
+      activeCombosEl.append(shopNode("p", "build-empty", message));
+    }
+    drawComboGuide();
+  }
+  function drawComboGuide() {
+    comboListEl.replaceChildren();
+    for (const key of comboKeys) {
+      const { name, pair, text } = COMBOS[key];
+      const cards = pair.map(cardById);
+      const unlocked = hasCombo(key);
+      const row = shopNode("div", "combo-row" + (unlocked ? " active" : ""));
+      for (const c of cards) {
+        const art = rewardArt(c, relicLevel(c));
+        art.className = relicLevel(c) ? "collected" : "missing";
+        art.title = c.name;
+        row.append(art);
+      }
+      const info = shopNode("div", "combo-content");
+      info.append(
+        shopNode("b", "", name),
+        shopNode("span", "", cards.map((c) => c.name).join(" \uFF0B ")),
+        shopNode("small", "", text)
+      );
+      row.append(info, shopNode("strong", "", unlocked ? "\u5DF2\u6FC0\u6D3B" : cards.filter((c) => relicLevel(c)).length + " / 2"));
+      comboListEl.append(row);
+    }
+  }
+  function setShopView(open, title) {
+    comboListEl.hidden = !open;
+    rewardOverlayEl.classList.toggle("show-combos", open);
+    comboToggleEl.setAttribute("aria-expanded", String(open));
+    comboToggleEl.textContent = open ? "\u8FD4\u56DE\u5546\u5E97" : "\u7EC4\u5408\u56FE\u9274";
+    document.getElementById("market-title").textContent = title;
+    if (!game.rewardOpen) return;
+    if (open) rewardOverlayEl.scrollTop = 0;
+    game.rewardIdleSince = performance.now();
+    ownedCardsEl.querySelectorAll('[aria-expanded="true"]').forEach((chip) => chip.setAttribute("aria-expanded", "false"));
+    upNoticeEl.textContent = open ? "\u6309 Esc \u6216\u70B9\u51FB\u300C\u8FD4\u56DE\u5546\u5E97\u300D\u7EE7\u7EED\u9009\u8D2D" : "";
+  }
+  function showCombos(open) {
+    if (game.rewardOpen && comboListEl.querySelector(".owned-view")) drawComboGuide();
+    setShopView(open, open ? "\u7EC4\u5408\u56FE\u9274" : "\u53EF\u9009\u5361\u724C");
+  }
+  comboToggleEl.addEventListener("click", () => {
+    if (!shopBusy() && !game.quitPromptOpen) showCombos(comboListEl.hidden);
+  });
+  function drawRewardCards(dealIn = false) {
+    upCardsEl.classList.toggle("deal-in", dealIn);
     syncPearlBalance();
     upCardsEl.innerHTML = "";
     if (upNoticeEl) upNoticeEl.textContent = "";
     game.rewardCards.forEach((c, i) => {
       const lv = relicLevel(c);
+      if (!availableInShop(c)) {
+        const full = lv >= c.max;
+        const slot = shopNode("div", "up-col purchased" + (full ? " maxed" : ""));
+        const receipt = shopNode("div", "sale-receipt");
+        receipt.append(
+          shopNode("strong", "", full ? "\u5DF2\u6EE1\u5C42 \xB7 \u5DF2\u4E0B\u67B6" : "\u672C\u5E97\u5DF2\u8D2D"),
+          shopNode("span", "", c.name + " \xB7 " + lv + "/" + c.max + " \u5C42")
+        );
+        slot.append(receipt);
+        upCardsEl.append(slot);
+        return;
+      }
       const locked = !isCardUnlocked(c);
       const artLevel = Math.max(0, Math.min(c.max, lv));
       const col = document.createElement("div");
       col.className = "up-col";
+      if (isLuckyShop()) col.addEventListener("pointerenter", () => {
+        if (!shopBusy() && i !== game.rewardPick) selectRewardCard(i);
+      });
       const card = document.createElement("div");
       const justUnlocked = game.rewardJustUnlockedId === c.id;
       card.addEventListener("pointerenter", () => {
         window.jellyCue?.hover();
         ensureRewardNextArt(c, card);
       });
-      card.className = "up-card" + (locked ? " locked" : "") + (justUnlocked ? " just-unlocked" : "") + (i === game.rewardPick ? " selected" : "");
+      card.className = "up-card" + (justUnlocked ? " just-unlocked" : "") + (i === game.rewardPick ? " selected" : "");
       const art = rewardArt(c, artLevel);
       art.className = "uc-card-art";
       card.appendChild(art);
-      if (locked) {
-        card.insertAdjacentHTML("beforeend", '<div class="uc-lock"><span class="uc-lock-icon"></span><span class="uc-lock-cost">\u25C8' + c.need + '</span><span class="uc-lock-tip">' + (progress.pearls >= c.need ? "\u70B9\u51FB\u4E0B\u65B9\u4EF7\u683C\u6846 \xB7 \u89E3\u9501\u5E76\u751F\u6548" : "\u8FD8\u5DEE " + (c.need - progress.pearls) + " \u73CD\u73E0") + "</span></div>");
-      }
+      card.title = c.name + " \xB7 " + c.desc;
       card.addEventListener("click", (e) => {
         e.stopPropagation();
-        if (game.rewardJustUnlockedId || game.rewardTakingId) return;
+        if (shopBusy() || game.quitPromptOpen) return;
+        if (isLuckyShop()) {
+          payAndTakeCard(c, i);
+          return;
+        }
         window.jellyCue?.play("select");
         selectRewardCard(i);
-        if (upNoticeEl) upNoticeEl.textContent = "\u5DF2\u9009\u4E2D\u300C" + c.name + "\u300D\xB7 \u70B9\u51FB\u4E0B\u65B9\u4EF7\u683C\u6846\u4ED8\u8D39\u5E76\u751F\u6548";
+        upNoticeEl.textContent = cost > progress.pearls ? "\u73CD\u73E0\u4E0D\u8DB3\uFF0C\u8FD8\u5DEE " + (cost - progress.pearls) + " \u9897" : "\u5DF2\u9009\u4E2D\u300C" + c.name + "\u300D \xB7 \u70B9\u51FB\u4EF7\u683C\u6216\u6309\u56DE\u8F66\u8D2D\u4E70";
       });
-      col.appendChild(card);
+      const line = shopNode("div", "offer-name");
+      const tier = lv ? lv + " \u2192 " + (lv + 1) + " \u5C42" : "\u5171 " + c.max + " \u5C42";
+      line.append(shopNode("kbd", "", i + 1), shopNode("b", "", c.name), shopNode("span", "", tier));
+      const frame = shopNode("div", "offer-art");
+      frame.append(card);
+      if (isLuckyShop()) col.append(frame);
+      else col.append(line, frame, cardDetails(c));
       if (i === game.rewardPick) ensureRewardNextArt(c, card);
       const cost = nextPickCost(c);
       const priceBtn = document.createElement("button");
@@ -22581,111 +23601,100 @@ void main() {
       priceBtn.className = "uc-price";
       if (justUnlocked) {
         priceBtn.disabled = true;
-        priceBtn.textContent = "\u89E3\u9501\u6210\u529F \xB7 \u6B63\u5728\u83B7\u5F97\u7B2C 1 \u5C42";
+        priceBtn.textContent = "\u89E3\u9501\u6210\u529F";
       } else if (cost === null) {
         priceBtn.disabled = true;
         priceBtn.textContent = "\u5DF2\u53E0\u6EE1 / MAXED";
       } else if (cost === 0) {
-        priceBtn.innerHTML = '<i class="px-pearl"></i>\u514D\u8D39 \xB7 \u70B9\u51FB\u751F\u6548';
+        priceBtn.innerHTML = isLuckyShop() ? "<kbd>" + (i + 1) + "</kbd>\u9886\u53D6" + (lv ? "\u7B2C " + (lv + 1) + " \u5C42" : "\u5361\u724C") : '<i class="px-pearl"></i>\u514D\u8D39\u9886\u53D6';
+        if (isLuckyShop()) priceBtn.setAttribute("aria-label", "\u514D\u8D39\u9886\u53D6" + c.name + "\u7B2C" + (lv + 1) + "\u5C42");
       } else if (progress.pearls >= cost) {
-        priceBtn.innerHTML = '<i class="px-pearl"></i>' + (locked ? "\u89E3\u9501\u5E76\u751F\u6548" : relicLevel(c) === 0 ? "\u9996\u6B21\u4F7F\u7528\u5E76\u751F\u6548" : "\u53E0\u5C42\u5E76\u751F\u6548") + " \u25C8" + cost;
+        priceBtn.innerHTML = '<i class="px-pearl"></i>' + cost + " \xB7 " + (locked ? "\u89E3\u9501" : lv ? "\u53E0\u5C42" : "\u8D2D\u4E70");
       } else {
         priceBtn.disabled = true;
-        priceBtn.innerHTML = '<i class="px-pearl"></i>\u8FD8\u5DEE ' + (cost - progress.pearls) + " \u73CD\u73E0 / \u25C8" + cost;
+        priceBtn.innerHTML = '<i class="px-pearl"></i>' + cost + " \xB7 \u5DEE " + (cost - progress.pearls) + " \u9897";
       }
       priceBtn.addEventListener("click", (e) => {
         e.stopPropagation();
-        payAndTakeCard(c, i, performance.now());
+        if (priceBtn.isConnected) payAndTakeCard(c, i);
       });
-      col.appendChild(priceBtn);
+      const actions = shopNode("div", "offer-actions");
+      actions.appendChild(priceBtn);
+      col.appendChild(actions);
+      if (!isLuckyShop()) {
+        const pin = document.createElement("button");
+        pin.type = "button";
+        pin.className = "uc-pin";
+        pin.addEventListener("click", () => pinCard(c));
+        actions.appendChild(pin);
+      }
       upCardsEl.appendChild(col);
     });
-    updateRerollButton();
+    syncPins();
+    if (!isLuckyShop()) drawCollection();
+    updateShopControls();
   }
-  function updateRerollButton() {
-    if (!upRerollEl || !rrBtnEl) return;
-    const unlocked = progress.wins >= params.rewardRerollMinWins;
-    upRerollEl.classList.toggle("hidden", !unlocked);
-    if (!unlocked) return;
-    const cost = Math.max(0, Math.round(params.rewardRerollCost));
-    const pool = RELIC_POOL.filter(canOfferRelic);
-    const n = Math.min(params.rewardChoiceCount, pool.length);
+  function shopBusy() {
+    return !!(game.rewardJustUnlockedId || game.rewardTakingId);
+  }
+  function refreshQuote() {
+    const gifted = !game.freeRefreshUsed && hasCombo("fortune");
+    const price = params.rewardRerollCost + game.paidRefreshes * params.rewardRerollStep;
+    const cost = gifted ? 0 : price;
+    const nextCost = gifted ? price : price + params.rewardRerollStep;
+    const pool = RELIC_POOL.filter((c) => availableInShop(c) && c.id !== game.pinnedId);
+    const slots = params.rewardChoiceCount - (game.pinnedId ? 1 : 0);
     const fresh = pool.filter((c) => !game.rewardCards.includes(c));
-    const hasFresh = n > 0 && fresh.length >= n;
-    const affordable = progress.pearls >= cost;
-    const used = game.rewardRerolled;
-    if (ubBtnEl) ubBtnEl.classList.toggle("hidden", !used);
-    rrBtnEl.disabled = used || !hasFresh || !affordable;
-    if (ubLabelEl) ubLabelEl.textContent = game.rewardPage === 0 ? "\u5207\u6362\u9875\u9762 \xB7 \u53BB\u7B2C 2 \u9875\uFF08\u6362\u540E\u5361\u9762\uFF09/ SWITCH PAGE" : "\u5207\u6362\u9875\u9762 \xB7 \u56DE\u7B2C 1 \u9875\uFF08\u6700\u521D\u5361\u9762\uFF09/ SWITCH PAGE";
-    if (rrLabelEl) rrLabelEl.textContent = used ? "\u672C\u5C40\u5DF2\u6362\u8FC7\u4E00\u6279 / REROLL USED" : "\u6D88\u8017 " + cost + " \u73CD\u73E0 \xB7 \u6362\u4E00\u6279 / REROLL";
-    if (rrSubEl) rrSubEl.textContent = used ? "\u5F53\u524D\u7B2C " + (game.rewardPage + 1) + " / 2 \u9875 \xB7 \u70B9\u300C\u5207\u6362\u9875\u9762\u300D\u6216\u6309 Z \u5728\u4E24\u9875\u5361\u9762\u95F4\u6765\u56DE\u5207\u6362\uFF08\u514D\u8D39\uFF09" : !hasFresh ? "\u5361\u6C60\u5DF2\u65E0\u66F4\u591A\u53EF\u6362\u7684\u5361 \xB7 \u5148\u9009\u4E00\u5F20\u5427" : affordable ? "\u6CA1\u6709\u60F3\u8981\u7684\u5361\uFF1F\u6362\u4E00\u6279\u65B0\u7684\u4E09\u9009\u4E00 \xB7 \u6BCF\u5C40\u4EC5\u4E00\u6B21 \xB7 \u6309 R \u4E5F\u53EF\u6362" : "\u73CD\u73E0\u4E0D\u8DB3 \xB7 \u8FD8\u5DEE " + (cost - progress.pearls) + " \u9897 / NEED MORE PEARLS";
+    const reason = !fresh.length ? "\u6CA1\u6709\u5176\u4ED6\u5361\u724C\u53EF\u6362" : cost > progress.pearls ? "\u5237\u65B0\u8FD8\u5DEE " + (cost - progress.pearls) + " \u9897\u73CD\u73E0" : "";
+    return { cost, nextCost, gifted, pool, fresh, slots, reason };
+  }
+  function updateShopControls() {
+    const { cost, nextCost, reason } = refreshQuote();
+    const busy = shopBusy();
+    boughtEl.textContent = isLuckyShop() ? "\u514D\u8D39\u4EFB\u9009\u4E00\u5F20 \xB7 \u4E0B\u5173\u751F\u6548" : "\u672C\u6B21\u5DF2\u8D2D " + game.rewardSold.size + " \u5F20";
+    rrLabelEl.textContent = cost === 0 ? "\u514D\u8D39\u5237\u65B0  [R]" : "\u5237\u65B0 \xB7 " + cost + " \u73CD\u73E0  [R]";
+    rrBtnEl.disabled = isLuckyShop() || busy || !!reason;
+    skBtnEl.disabled = busy;
+    rrSubEl.textContent = reason || (cost === 0 ? "\u8D60\u9001\u4E00\u6B21" : "\u9650\u9501\u4E00\u5F20") + " \xB7 \u4E0B\u6B21\u5237\u65B0 " + nextCost + " \u9897";
+    rrSubEl.classList.toggle("short", !!reason);
+    if (busy) upCardsEl.querySelectorAll(".uc-price, .uc-pin").forEach((btn) => {
+      btn.disabled = true;
+    });
+    comboToggleEl.disabled = busy;
   }
   function rerollReward() {
-    if (!game.rewardOpen || game.quitPromptOpen) return;
-    if (game.rewardTakingId) return;
-    if (game.rewardJustUnlockedId) {
-      if (upNoticeEl) upNoticeEl.textContent = "\u5361\u724C\u89E3\u9501\u52A8\u753B\u64AD\u653E\u4E2D \xB7 \u5373\u5C06\u81EA\u52A8\u83B7\u5F97\u7B2C 1 \u5C42";
+    if (isLuckyShop() || !game.rewardOpen || game.quitPromptOpen || shopBusy()) return;
+    const { cost, nextCost, gifted, pool, fresh, slots, reason } = refreshQuote();
+    if (reason) {
+      upNoticeEl.textContent = reason;
       return;
     }
-    if (progress.wins < params.rewardRerollMinWins) return;
-    if (game.rewardRerolled) {
-      if (upNoticeEl) upNoticeEl.textContent = "\u672C\u5C40\u5DF2\u6362\u8FC7\u4E00\u6279 \xB7 \u53EA\u80FD\u6362\u4E00\u6B21 \xB7 \u6309 Z \u53EF\u5728\u4E24\u9875\u5361\u9762\u95F4\u5207\u6362";
-      return;
-    }
-    const cost = Math.max(0, Math.round(params.rewardRerollCost));
-    if (progress.pearls < cost) {
-      if (upNoticeEl) upNoticeEl.textContent = "\u73CD\u73E0\u4E0D\u8DB3 \xB7 \u6362\u4E00\u6279\u8FD8\u5DEE " + (cost - progress.pearls) + " \u9897";
-      return;
-    }
-    const pool = RELIC_POOL.filter(canOfferRelic);
-    const n = Math.min(params.rewardChoiceCount, pool.length);
-    if (!n) return;
-    const fresh = pool.filter((c) => !game.rewardCards.includes(c));
-    if (fresh.length < n) {
-      if (upNoticeEl) upNoticeEl.textContent = "\u5361\u6C60\u5DF2\u65E0\u66F4\u591A\u53EF\u6362\u7684\u5361 \xB7 \u76F4\u63A5\u9009\u4E00\u5F20\u5427";
-      return;
-    }
-    const next = rollRewardCards(fresh, false, cost);
+    const next = rollRewardCards(fresh, game.rewardMode === "runStart", cost, slots);
     if (!next.length) return;
+    if (next.length < slots) {
+      const others = pool.filter((c) => !next.includes(c));
+      next.push(...rollRewardCards(others, false, cost, slots - next.length));
+    }
+    includePinned(next);
+    rrBtnEl.blur();
     progress.pearls -= cost;
-    saveProgress();
-    game.rewardRerolled = true;
-    game.rewardRerolledCards = next.slice();
-    game.rewardPage = 1;
+    if (gifted) game.freeRefreshUsed = true;
+    else game.paidRefreshes++;
     game.rewardCards = next;
     game.rewardPick = 0;
-    game.rewardPickSince = 0;
     game.rewardIdleSince = performance.now();
-    drawRewardCards();
-    if (upNoticeEl) upNoticeEl.textContent = "\u21BB \u5DF2\u6362\u4E00\u6279 \xB7 \u6263 " + cost + " \u73CD\u73E0 \xB7 \u5F53\u524D\u73CD\u73E0 " + progress.pearls + " \xB7 \u6309 Z \u53EF\u5728\u4E24\u9875\u5361\u9762\u95F4\u6765\u56DE\u5207\u6362";
-    updateGameHud();
+    saveProgress();
+    drawRewardCards(true);
+    upNoticeEl.textContent = gifted ? "\u5DF2\u4F7F\u7528\u8D60\u9001\u5237\u65B0 \xB7 \u4E0B\u6B21\u5237\u65B0 " + nextCost + " \u9897\u73CD\u73E0" : "\u7B2C " + game.paidRefreshes + " \u6B21\u4ED8\u8D39\u5237\u65B0 \xB7 \u672C\u6B21\u82B1\u8D39 " + cost + " \u9897\u73CD\u73E0";
   }
-  function toggleRewardPage() {
-    if (!game.rewardOpen || game.quitPromptOpen) return;
-    if (game.rewardTakingId) return;
-    if (game.rewardJustUnlockedId) {
-      if (upNoticeEl) upNoticeEl.textContent = "\u5361\u724C\u89E3\u9501\u52A8\u753B\u64AD\u653E\u4E2D \xB7 \u5373\u5C06\u81EA\u52A8\u83B7\u5F97\u7B2C 1 \u5C42";
-      return;
-    }
-    if (!game.rewardRerolled || !game.rewardRerolledCards.length || !game.rewardInitialCards.length) {
-      if (upNoticeEl) upNoticeEl.textContent = "\u8FD8\u6CA1\u6709\u6362\u8FC7\u4E00\u6279 \xB7 \u5148\u6309 R / \u70B9\u300C\u6362\u4E00\u6279\u300D\u518D\u5207\u6362\u9875\u9762";
-      return;
-    }
-    game.rewardPage = game.rewardPage === 0 ? 1 : 0;
-    game.rewardCards = (game.rewardPage === 0 ? game.rewardInitialCards : game.rewardRerolledCards).slice();
-    game.rewardPick = 0;
-    game.rewardPickSince = 0;
-    game.rewardIdleSince = performance.now();
-    drawRewardCards();
-    if (upNoticeEl) upNoticeEl.textContent = (game.rewardPage === 0 ? "\u25C0 \u5DF2\u5207\u6362\u9875\u9762 \u2192 \u7B2C 1 \u9875 \xB7 \u6700\u521D\u5361\u9762" : "\u25B6 \u5DF2\u5207\u6362\u9875\u9762 \u2192 \u7B2C 2 \u9875 \xB7 \u6362\u540E\u5361\u9762") + " \xB7 \u6309 Z \u6216\u70B9\u300C\u5207\u6362\u9875\u9762\u300D\u53EF\u6765\u56DE\u5207\u6362";
-  }
-  function animateRewardTake(c, nowMs, paidCost, wasLocked) {
+  function animateRewardTake(c) {
     game.rewardTakingId = c.id;
+    updateShopControls();
     const nextLevel = relicLevel(c) + 1;
     const cardEl = upCardsEl.children[game.rewardPick]?.querySelector(".up-card");
     if (cardEl) {
       const column = cardEl.closest(".up-col");
-      const peakY = Math.max(-24, 8 + cardEl.offsetHeight * 0.21 - column.getBoundingClientRect().top);
+      const peakY = Math.max(-24, 8 + cardEl.offsetHeight * 0.21 - cardEl.getBoundingClientRect().top);
       cardEl.style.setProperty("--take-y", peakY + "px");
       upCardsEl.querySelector(".up-card.selected")?.classList.remove("selected");
       cardEl.classList.remove("just-unlocked");
@@ -22695,108 +23704,98 @@ void main() {
       price.disabled = true;
       price.textContent = "\u7B2C " + nextLevel + " / " + c.max + " \u5C42";
       const next = cardEl.querySelector(".uc-next-art");
+      const nextImage = next?.querySelector("img") || next;
       cardEl.style.setProperty("--pearl-x", (32 + 31 * (nextLevel - 1)) / 360 * 100 + "%");
       setTimeout(() => {
         if (!game.rewardOpen || game.rewardTakingId !== c.id || !cardEl.isConnected) return;
         cardEl.classList.add("pearl-lit");
         const reveal = () => {
-          if (!next?.naturalWidth || !cardEl.isConnected || game.rewardTakingId !== c.id) return;
+          if (!nextImage?.naturalWidth || !cardEl.isConnected || game.rewardTakingId !== c.id) return;
           cardEl.querySelector(".uc-card-art").replaceWith(next);
           next.className = "uc-card-art";
           next.hidden = false;
           cardEl.classList.add("art-updated");
         };
-        if (next?.complete) reveal();
-        else next?.addEventListener("load", reveal, { once: true });
+        if (nextImage?.complete) reveal();
+        else nextImage?.addEventListener("load", reveal, { once: true });
       }, 560);
     }
-    if (upNoticeEl) upNoticeEl.textContent = "\u2713 \u5DF2\u4F7F\u7528\u300C" + c.name + "\u300D\xB7 \u7B2C " + nextLevel + " \u5C42 \xB7 \u4E0B\u5C40\u751F\u6548";
+    if (upNoticeEl) upNoticeEl.textContent = (isLuckyShop() ? "\u2713 \u5DF2\u9886\u53D6\u300C" : "\u2713 \u5DF2\u4F7F\u7528\u300C") + c.name + "\u300D\xB7 \u7B2C " + nextLevel + " \u5C42 \xB7 \u4E0B\u5173\u751F\u6548";
     setTimeout(() => {
       if (!game.rewardOpen || game.rewardTakingId !== c.id) return;
       game.rewardTakingId = null;
-      applyRewardCard(c, performance.now(), paidCost, wasLocked);
+      applyRewardCard(c);
     }, 2150);
   }
-  function payAndTakeCard(c, i, nowMs) {
-    if (!game.rewardOpen || game.quitPromptOpen || !c) return;
-    if (game.rewardJustUnlockedId || game.rewardTakingId) return;
+  function payAndTakeCard(c, i) {
+    if (!game.rewardOpen || game.quitPromptOpen || shopBusy() || !c || game.rewardCards[i] !== c || !availableInShop(c)) return;
     const cost = nextPickCost(c);
-    if (cost === null) {
-      if (upNoticeEl) upNoticeEl.textContent = "\u300C" + c.name + "\u300D\u5DF2\u53E0\u6EE1 " + c.max + " \u5C42 \xB7 \u4E0D\u80FD\u518D\u9009 / MAXED";
+    if (cost === null || cost > progress.pearls) {
+      upNoticeEl.textContent = cost === null ? "\u5DF2\u53E0\u6EE1" : "\u73CD\u73E0\u4E0D\u8DB3\uFF0C\u8FD8\u5DEE " + (cost - progress.pearls) + " \u9897";
       return;
     }
-    if (progress.pearls < cost) {
-      if (upNoticeEl) upNoticeEl.textContent = "\u73CD\u73E0\u4E0D\u8DB3 \xB7 \u8FD8\u5DEE " + (cost - progress.pearls) + " \u9897 / NEED MORE PEARLS";
+    const locked = !isCardUnlocked(c);
+    window.jellyCue?.play(locked ? "unlock" : relicLevel(c) > 0 ? "stack" : "select");
+    selectRewardCard(i);
+    if (isLuckyShop()) {
+      animateRewardTake(c);
       return;
     }
-    window.jellyCue?.play(!isCardUnlocked(c) ? "unlock" : relicLevel(c) > 0 ? "stack" : "select");
-    const wasLocked = !isCardUnlocked(c);
-    game.rewardPick = i;
-    if (wasLocked) {
+    if (game.pinnedId === c.id) game.pinnedId = null;
+    progress.pearls -= cost;
+    progress.used[c.id] = true;
+    if (locked) {
       progress.unlocked[c.id] = true;
       if (cost > 0) progress.paidThisRun[c.id] = true;
-      progress.pearls -= cost;
       game.rewardJustUnlockedId = c.id;
-      game.rewardUnlockPaid = cost;
-      game.rewardPickSince = 0;
-      saveProgress();
-      drawRewardCards();
-      if (upNoticeEl) upNoticeEl.textContent = "\u2713 \u300C" + c.name + "\u300D\u89E3\u9501\u6210\u529F \xB7 \u6B63\u5728\u6062\u590D\u5361\u724C\u539F\u8272";
-      updateGameHud();
-      setTimeout(() => {
-        if (!game.rewardOpen || game.rewardJustUnlockedId !== c.id) return;
-        const paid = game.rewardUnlockPaid;
-        game.rewardJustUnlockedId = null;
-        game.rewardUnlockPaid = 0;
-        progress.used[c.id] = true;
-        saveProgress();
-        animateRewardTake(c, performance.now(), paid, true);
-      }, 950);
-      return;
     }
-    progress.used[c.id] = true;
-    progress.pearls -= cost;
+    saveProgress();
     syncPearlBalance();
-    saveProgress();
-    animateRewardTake(c, nowMs, cost, wasLocked);
-  }
-  function applyRewardCard(card, nowMs, paidCost, wasLocked) {
-    progress.relics[card.id] = relicLevel(card) + 1;
-    let bobaNote = "";
-    if (card.id === "boba") {
-      progress.bobaRoundsLeft = params.bobaBonusRounds;
-      bobaNote = " \xB7 \u63A5\u4E0B\u6765 " + progress.bobaRoundsLeft + " \u5C40\u901A\u5173\u73CD\u73E0 +" + Math.round(params.bobaBonusRatio * 100) + "%";
-    }
-    saveProgress();
-    const isRunStartPick = game.rewardMode === "runStart";
-    game.rewardOpen = false;
-    game.rewardPending = false;
-    rewardOverlayEl.classList.remove("show");
-    if (isRunStartPick) {
-      game.rewardMode = "roundEnd";
-      const after = game.runStartAfterDraw;
-      game.runStartAfterDraw = null;
-      goRewardEl.style.display = "none";
-      goUnlockEl.style.display = "none";
-      if (after !== "startPage") bumpRunNo();
-      if (after === "startPage") showStartPageAfterDraw();
-      else restartGame();
-      updateGameHud();
+    if (!locked) {
+      animateRewardTake(c);
       return;
     }
-    updateGoAction(game.won);
-    game.rewardPickSince = 0;
-    game.rewardPick = 0;
-    game.rewardCards = [];
-    const lv = difficultyLevel();
-    const payNote = paidCost > 0 ? " \xB7 \u672C\u6B21\u652F\u4ED8 \u25C8" + paidCost + (wasLocked ? "\uFF08\u89E3\u9501\uFF09" : "\uFF08\u53E0\u5C42\uFF09") : " \xB7 \u672C\u6B21\u514D\u8D39";
-    goRewardEl.style.display = "block";
-    goRewardEl.textContent = "\u2605 \u5DF2\u83B7\u5F97\u9053\u5177\uFF1A" + card.name + " \xB7 \u7B2C " + relicLevel(card) + "/" + card.max + " \u5C42 \xB7 \u4E0B\u5C40\u751F\u6548 \xB7 \u4E0B\u5C40 " + difficultyTitle(lv) + payNote + bobaNote;
-    spawnRewardEffect(card, nowMs);
+    drawRewardCards();
+    upNoticeEl.textContent = "\u2713 \u5DF2\u89E3\u9501\u300C" + c.name + "\u300D";
+    setTimeout(() => {
+      if (!game.rewardOpen || game.rewardJustUnlockedId !== c.id) return;
+      game.rewardJustUnlockedId = null;
+      animateRewardTake(c);
+    }, 950);
+  }
+  function applyRewardCard(card) {
+    if (isLuckyShop()) {
+      queueLuckyCard(card);
+      return;
+    }
+    const oldCombos = comboKeys.filter(hasCombo);
+    progress.relics[card.id] = relicLevel(card) + 1;
+    if (card.id === "boba") progress.bobaRoundsLeft = params.bobaBonusRounds;
+    saveProgress();
+    game.rewardSold.add(card.id);
+    game.rewardIdleSince = performance.now();
+    game.rewardPick = game.rewardCards.findIndex((c) => availableInShop(c) && nextPickCost(c) <= progress.pearls);
+    drawRewardCards();
+    upNoticeEl.textContent = "\u2713 " + card.name + " \xB7 \u7B2C " + relicLevel(card) + " \u5C42 \xB7 \u4E0B\u5173\u751F\u6548";
+    const gained = comboKeys.filter((k) => hasCombo(k) && !oldCombos.includes(k));
+    if (gained.length) {
+      upNoticeEl.textContent = "\u2605 \u6FC0\u6D3B " + gained.map((k) => COMBOS[k].name + " \xB7 " + COMBOS[k].text).join(" / ");
+      comboToggleEl.animate([{ background: "#ff40a0", color: "#fff" }, { background: "#143533", color: "#92f5ea" }], { duration: 1200 });
+    }
+    spawnRewardEffect(card, performance.now());
     updateGameHud();
   }
-  function rollRewardCards(pool, isRunStart, rerollCost = 0) {
-    const n = Math.min(params.rewardChoiceCount, pool.length);
+  function includePinned(cards) {
+    const pinned = RELIC_POOL.find((c) => c.id === game.pinnedId && availableInShop(c));
+    if (!pinned) {
+      game.pinnedId = null;
+      return;
+    }
+    const index = Math.max(0, game.rewardCards.indexOf(pinned));
+    cards.splice(index, 0, pinned);
+  }
+  function rollRewardCards(pool, isRunStart, rerollCost = 0, slots = params.rewardChoiceCount) {
+    const n = Math.min(slots, pool.length);
     if (!n) return [];
     const shuffled = pool.slice();
     for (let i = shuffled.length - 1; i > 0; i--) {
@@ -22825,70 +23824,116 @@ void main() {
     }
     return cards;
   }
+  function isLuckyShop() {
+    return game.rewardOpen && game.rewardMode === "lucky";
+  }
+  function openLuckyShop(nowMs) {
+    if (game.over || game.paused || game.rewardOpen || !luckyShopAvailable()) return;
+    openPause(nowMs);
+    if (!game.paused) return;
+    pauseModalEl.classList.remove("show");
+    window.jellyCue?.play("pearl");
+    updateGameHud();
+    openReward("lucky");
+    if (!isLuckyShop()) closePause(nowMs);
+  }
+  function queueLuckyCard(card) {
+    game.pendingLuckyId = card.id;
+    finishShopping(performance.now());
+    const center = jellyScreenCenter(params.jellyScale);
+    game.healEffects.push({
+      kind: "text",
+      x: center.x,
+      y: center.y - 40,
+      vy: -0.035,
+      born: performance.now(),
+      life: 1450,
+      label: card.name + " \xB7 \u4E0B\u5173\u751F\u6548"
+    });
+  }
+  function grantLuckyCard() {
+    const c = cardById(game.pendingLuckyId);
+    game.pendingLuckyId = null;
+    if (!c || !canOfferRelic(c)) return;
+    progress.used[c.id] = true;
+    progress.unlocked[c.id] = true;
+    progress.relics[c.id] = relicLevel(c) + 1;
+    if (c.id === "boba") progress.bobaRoundsLeft = params.bobaBonusRounds;
+    if (game.pinnedId === c.id) game.pinnedId = null;
+  }
+  function setShopBrand(lucky) {
+    rewardOverlayEl.classList.toggle("lucky-shop", lucky);
+    if (lucky) {
+      starfishIcon.setAttribute("aria-hidden", "true");
+      rewardOverlayEl.querySelector(".shop-brand").prepend(starfishIcon);
+    } else starfishIcon.remove();
+    document.getElementById("up-title").textContent = lucky ? "LUCKY SHOP" : "CARD SHOP";
+    document.querySelector(".shop-brand > span").textContent = lucky ? "\u5E78\u8FD0\u5546\u5E97" : "\u5361\u724C\u5546\u5E97";
+  }
   function openReward(mode) {
+    const lucky = mode === "lucky";
     const isRunStart = mode === "runStart";
     if (!params.rewardEnabled || game.rewardOpen) return;
-    if (!isRunStart && (!game.over || !game.won)) return;
+    if (!isRunStart && !lucky && (!game.over || !game.won)) return;
+    game.rewardSold.clear();
     const pool = RELIC_POOL.filter(canOfferRelic);
+    if (game.pinnedId && !pool.some((c) => c.id === game.pinnedId)) game.pinnedId = null;
     if (!pool.length) return;
-    game.rewardCards = rollRewardCards(pool, isRunStart);
-    if (!game.rewardCards.length) return;
-    game.rewardInitialCards = game.rewardCards.slice();
-    game.rewardRerolledCards = [];
-    game.rewardPage = 0;
-    game.rewardRerolled = false;
-    game.rewardMode = isRunStart ? "runStart" : "roundEnd";
+    game.rewardMode = lucky ? "lucky" : isRunStart ? "runStart" : "roundEnd";
+    game.rewardOpen = true;
+    if (lucky) {
+      game.rewardCards = rollRewardCards(pool, true, 0, 3);
+    } else {
+      const offers = pool.filter((c) => c.id !== game.pinnedId);
+      game.rewardCards = rollRewardCards(offers, isRunStart, 0, params.rewardChoiceCount - (game.pinnedId ? 1 : 0));
+      includePinned(game.rewardCards);
+    }
+    setShopBrand(lucky);
+    game.paidRefreshes = 0;
+    game.freeRefreshUsed = false;
     game.rewardPick = 0;
     game.rewardTakingId = null;
     game.rewardPickSince = 0;
-    game.rewardOpen = true;
     game.rewardIdleSince = performance.now();
     game.quitPromptOpen = false;
     const lv = difficultyLevel();
     if (isRunStart) {
-      const keptCards = Object.keys(progress.unlocked).map((id) => RELIC_POOL.find((c) => c.id === id && c.need > 0)).filter(Boolean);
-      upNextEl.textContent = "\u65B0\u4E00\u8F6E\u5F00\u59CB \xB7 " + difficultyTitle(lv) + " \xB7 \u4FDD\u7559 " + progress.pearls + " \u73CD\u73E0 \xB7 \u672A\u4FDD\u7559\u7684\u5361\u4ECE\u96F6\u5F00\u59CB\u91CD\u65B0\u89E3\u9501" + (keptCards.length ? " \xB7 \u5DF2\u4FDD\u7559\uFF08\u5C42\u6570\u7EE7\u7EED\u751F\u6548\uFF09\uFF1A" + keptCards.map((c) => c.name + " " + (progress.relics[c.id] || 0) + "/" + c.max + " \u5C42").join("\u3001") : "");
+      upNextEl.textContent = "\u65B0\u4E00\u8F6E \xB7 " + difficultyTitle(lv) + " \xB7 \u5DF2\u4FDD\u7559\u7684\u5361\u724C\u5F00\u5C40\u751F\u6548";
     } else {
-      upNextEl.textContent = "\u4E0B\u4E00\u5C40 " + difficultyTitle(lv) + " \xB7 " + difficultySummary(lv);
+      upNextEl.textContent = "\u4E0B\u4E00\u5173 " + difficultyTitle(lv) + " \xB7 " + computeLevelStats(lv).duration + " \u79D2 \xB7 " + LEVEL_BRIEF_TITLES[lv];
     }
-    if (upHintEl) upHintEl.textContent = "\u70B9\u5361\u9762\u9009\u4E2D \xB7 \u70B9\u4E0B\u65B9\u4EF7\u683C\u6846\u4ED8\u8D39\u5E76\u751F\u6548 \xB7 R \u6362\u4E00\u6279\uFF08\u6BCF\u5C40\u4E00\u6B21\uFF09\xB7 Z \u5207\u6362\u9875\u9762 / CLICK PRICE \xB7 R \xB7 Z";
+    upHintEl.textContent = "\u70B9\u51FB\u4EF7\u683C\u6216\u6309 1 / 2 / 3 \u8D2D\u4E70 \xB7 \u6BCF\u6B21\u8FDB\u5E97\u540C\u540D\u5361\u9650\u8D2D\u4E00\u6B21";
+    if (game.difficulty >= params.difficultyMax - 2) upHintEl.textContent = "\u6700\u540E\u4E00\u6B21\u8FDB\u5E97 \xB7 \u9501\u5B9A\u4EC5\u5728\u5237\u65B0\u65F6\u4FDD\u7559";
+    skBtnEl.textContent = (isRunStart ? "\u5F00\u59CB\u65B0\u4E00\u8F6E" : "\u8FDB\u5165\u4E0B\u4E00\u5173") + "  [S]";
+    if (lucky) {
+      upNextEl.textContent = difficultyTitle(game.difficulty) + " \xB7 \u5DF2\u6682\u505C \xB7 \u5269\u4F59 " + Math.ceil(game.timeLeft) + " \u79D2";
+      upHintEl.textContent = "";
+      skBtnEl.textContent = "\u8DF3\u8FC7\u5E76\u7EE7\u7EED  [S]";
+    }
     resetDefense();
-    drawRewardCards();
+    drawRewardCards(true);
     rewardOverlayEl.classList.add("show");
+    rewardOverlayEl.scrollTop = 0;
   }
-  function confirmReward(nowMs) {
-    if (!game.rewardOpen || game.quitPromptOpen) return;
-    const card = game.rewardCards[game.rewardPick];
-    if (!card) return;
-    payAndTakeCard(card, game.rewardPick, nowMs);
-  }
-  function skipReward(nowMs) {
-    if (!game.rewardOpen || game.quitPromptOpen) return;
-    if (game.rewardTakingId) return;
-    if (game.rewardJustUnlockedId) {
-      if (upNoticeEl) upNoticeEl.textContent = "\u5361\u724C\u89E3\u9501\u52A8\u753B\u64AD\u653E\u4E2D \xB7 \u5373\u5C06\u81EA\u52A8\u83B7\u5F97\u7B2C 1 \u5C42";
-      return;
-    }
-    const isRunStartPick = game.rewardMode === "runStart";
-    game.rewardOpen = false;
-    game.rewardPending = false;
+  function finishShopping(nowMs) {
+    if (!game.rewardOpen || game.quitPromptOpen || shopBusy()) return;
+    const lucky = isLuckyShop();
+    const isRunStart = game.rewardMode === "runStart";
+    game.rewardOpen = game.rewardPending = false;
+    showCombos(false);
+    game.rewardMode = "roundEnd";
+    game.rewardCards = [];
+    game.rewardSold.clear();
     rewardOverlayEl.classList.remove("show");
-    if (isRunStartPick) {
-      game.rewardMode = "roundEnd";
-      goRewardEl.style.display = "none";
-      goUnlockEl.style.display = "none";
-      finishRunStartDraw();
+    if (lucky) {
+      setShopBrand(false);
+      resetMoveKeys();
+      closePause(nowMs);
       updateGameHud();
       return;
     }
-    updateGoAction(game.won);
-    game.rewardPickSince = 0;
-    game.rewardPick = 0;
-    game.rewardCards = [];
-    const lv = difficultyLevel();
-    goRewardEl.style.display = "block";
-    goRewardEl.textContent = "\u2605 \u672C\u6B21\u672A\u9009\u9053\u5177 \xB7 \u73CD\u73E0\u672A\u6D88\u8017 \xB7 \u4E0B\u5C40 " + difficultyTitle(lv);
-    updateGameHud();
+    if (isRunStart) finishRunStartDraw();
+    else openLevelIntro(nowMs);
   }
   function spawnRewardEffect(card, nowMs) {
     const sc = jellyScreenCenter(params.jellyScale);
@@ -22917,9 +23962,9 @@ void main() {
     }
   }
   var PAUSE_SHIFT_KEYS = [
-    "invincibleUntil",
     "diamondUntil",
-    "defenseSince",
+    "diamondReadyAt",
+    "ghostUntil",
     "defenseUntil",
     "flashUntil",
     "jellyFlashUntil",
@@ -22931,7 +23976,7 @@ void main() {
     "winStart",
     "finaleStart"
   ];
-  function openPause(nowMs) {
+  function openPause(nowMs) {if(death)return;
     if (!game.started || game.over || game.paused || game.finaleActive) return;
     if (game.rewardOpen || game.rewardPending || game.quitPromptOpen || game.levelIntroOpen || game.runSummaryOpen) return;
     game.paused = true;
@@ -22944,6 +23989,7 @@ void main() {
   }
   function closePause(nowMs) {
     if (!game.paused) return;
+    game.previousBell = null;
     const delta = Math.max(0, nowMs - game.pauseStart);
     for (const k of PAUSE_SHIFT_KEYS) if (game[k] > 0) game[k] += delta;
     for (const e of game.healEffects) if (typeof e.born === "number") e.born += delta;
@@ -22956,8 +24002,8 @@ void main() {
   }
   var pauseQuitArmed = false;
   var pauseQuitTimer = 0;
-  var PAUSE_QUIT_LABEL = "\u9000\u51FA\u5E76\u91CD\u542F / QUIT & RESTART";
-  var PAUSE_QUIT_ARMED_LABEL = "\u518D\u70B9\u4E00\u6B21\u786E\u8BA4\u91CD\u542F / CLICK AGAIN TO CONFIRM";
+  var PAUSE_QUIT_LABEL = "\u9000\u51FA\u5E76\u91CD\u542F";
+  var PAUSE_QUIT_ARMED_LABEL = "\u786E\u8BA4\u91CD\u542F\uFF1F";
   function disarmPauseQuit() {
     pauseQuitArmed = false;
     clearTimeout(pauseQuitTimer);
@@ -22998,10 +24044,8 @@ void main() {
     game.controllers.length = 0;
     game.healEffects.length = 0;
     game.bossSpawned = 0;
-    game.bossTimer = params.spawnDelay + 6;
-    game.controlTimer = params.spawnDelay + 4;
+    game.bossTimer = game.controlTimer = 0;
     game.controlUntil = 0;
-    game.invincibleUntil = 0;
     game.diamondUntil = 0;
     game.diamondSec = 0.5;
     game.flashUntil = 0;
@@ -23009,11 +24053,11 @@ void main() {
     game.healFlashUntil = 0;
     game.spawnDelayLeft = params.spawnDelay;
     game.targetsSpawned = false;
-    game.runPearlRank = 0;
-    game.runPearlCat = 0;
     hideRoundBanner();
     game.bonusPoints = 0;
-    game.openingPoints = game.points = params.maxPoints;
+    game.carryDamage = 0;
+    game.runPearlCat = 0;
+    game.points = params.maxPoints;
     game.timeLeft = params.gameDuration;
     game.won = false;
     game.over = false;
@@ -23035,11 +24079,26 @@ void main() {
     const lv = Math.max(0, Math.min(params.difficultyMax - 1, difficultyLevel()));
     const brief = LEVEL_BRIEFS[lv] || LEVEL_BRIEFS[0];
     const s = computeLevelStats(lv);
-    liRoundEl.textContent = "ROUND " + (lv + 1) + " / " + difficultyTitle(lv);
+    liRoundEl.textContent = difficultyTitle(lv) + "  \xB7  " + s.duration + "s";
+    const route = document.getElementById("li-route");
+    route.replaceChildren(...Array.from({ length: params.difficultyMax }, (_, i) => shopNode("span", i < lv ? "cleared" : i === lv ? "current" : "", String(i + 1))));
     liTitleEl.textContent = brief.title;
     liChangesEl.innerHTML = brief.changes.map((t) => '<div class="li-change">' + t + "</div>").join("");
-    const rushTxt = s.rush > 0 ? "\u5F00\u573A " + s.rush + "s \u51B2\u523A" : "\u65E0\u51B2\u523A";
-    liStatsEl.innerHTML = "\u5F00\u5C40 " + s.openingPoints + " AP \xB7 \u5C0F\u9C7C " + s.fish + " \u6761 \xD7" + s.fishSpd + " \xB7 \u7AE0\u9C7C " + s.octo + " \u53EA \xB7 \u9CA8\u9C7C " + s.boss + " \u6761 \xD7" + s.bossSpd + "<br>\u56DE\u8840\u732B " + s.cat + " \u53EA \xB7 \u649E\u9C7C \u2212" + s.hit + " AP \xB7 \u649E\u9CA8 \u2212" + s.bossHit + " AP<br>\u5B9A\u8EAB " + s.freeze + "s \xB7 \u6D3B\u52A8\u8303\u56F4 " + Math.round(s.range * 100) + "% \xB7 \u5168\u573A \xD7" + s.spd + " \xB7 " + rushTxt;
+    const stats = [
+      ["\u5F00\u5C40", healthLabel(s.hp)],
+      ["\u5C0F\u9C7C", s.fish + " \u6761 \xD7" + s.fishSpd],
+      ["\u9CA8\u9C7C", s.boss + " \u6761 \xD7" + s.bossSpd],
+      ["\u7AE0\u9C7C", s.octo + " \u53EA \xB7 \u5B9A\u8EAB " + s.freeze + "s"],
+      ["\u56DE\u8840\u732B", s.cat + " \u53EA" + (s.cat ? " \xB7 \u6EE1\u8840 +" + catPearls(lv) + " \u73CD\u73E0" : "")],
+      ["\u78B0\u649E", "\u5C0F\u9C7C \u2212" + s.hit + " / \u9CA8\u9C7C \u2212" + s.bossHit + " AP"],
+      ["\u6D3B\u52A8\u8303\u56F4", Math.round(s.range * 100) + "%"],
+      ["\u5168\u573A\u901F\u5EA6", "\xD7" + s.spd + " \xB7 " + (s.rush > 0 ? "\u6700\u540E " + s.rush + "s \u51B2\u523A" : "\u65E0\u51B2\u523A")]
+    ];
+    liStatsEl.replaceChildren(...stats.map(([label, value]) => {
+      const line = shopNode("div", "li-stat", label + " ");
+      line.append(shopNode("b", "", value));
+      return line;
+    }));
     levelIntroEl.classList.add("show");
   }
   function closeLevelIntro(nowMs) {
@@ -23049,20 +24108,13 @@ void main() {
     restartGame();
   }
   function advanceAfterResult(nowMs) {
+    if (!game.over || game.finaleActive || game.levelIntroOpen || game.runSummaryOpen || game.quitPromptOpen || game.rewardOpen) return;
     window.jellyCue?.leave();
-    if (!game.over) return;
-    if (game.finaleActive) {
-      endFinale();
-      return;
-    }
     if (game.runComplete) {
       fullClearAfterRun();
       return;
     }
-    if (game.quitPromptOpen) return;
-    if (game.runSummaryOpen) return;
-    if (game.rewardOpen) return;
-    if (game.rewardPending && !game.rewardOpen) {
+    if (game.rewardPending) {
       openReward();
       return;
     }
@@ -23077,31 +24129,57 @@ void main() {
     bumpRunNo();
     restartGame();
   }
+  function survivalTime(seconds) {
+    const whole = Math.floor(seconds + 1e-6);
+    return String(Math.floor(whole / 60)).padStart(2, "0") + ":" + String(whole % 60).padStart(2, "0");
+  }
+  function summaryCard(card, added) {
+    const item = shopNode("div", "rs-card");
+    const art = rewardArt(cardById(card.id), card.level);
+    art.className = "rs-thumb";
+    art.setAttribute("aria-hidden", "true");
+    const info = shopNode("div", "rs-kept-info");
+    const meta = shopNode("div", "rs-meta");
+    meta.append(shopNode("span", "", added ? "\u672C\u8F6E\u65B0\u589E" : "\u7EE7\u7EED\u4FDD\u7559"));
+    meta.append(shopNode("b", "rs-tier", "\u7B2C " + card.level + " \u5C42"));
+    info.append(shopNode("strong", "rs-name", card.name), meta);
+    item.append(art, info);
+    return item;
+  }
   function openRunSummary(nowMs) {
     if (game.runSummaryOpen || !game.over || game.won) return;
-    const s = game.lastRunSummary || { roundPearls: 0, carry: 0, newly: [], all: [] };
+    const s = game.lastRunSummary || { roundPearls: 0, carry: 0, kept: null, inherited: [] };
     const curRun = Math.max(1, Math.round(progress.runNo) || 1);
     const nextRun = curRun + 1;
     if (rsRoundEl) rsRoundEl.textContent = "RUN " + curRun + " \u2192 RUN " + nextRun;
-    if (rsPearlsEl) {
-      rsPearlsEl.innerHTML = '<div class="rs-line">\u672C\u8F6E\u7D2F\u8BA1 <b class="rs-big">' + s.roundPearls + "</b> \u9897\u73CD\u73E0</div>" + (s.carry > 0 ? '<div class="rs-line">\u7ED3\u8F6C\u4E0B\u4E00\u8F6E\uFF08' + Math.round(params.carryPearlRatio * 100) + '%\uFF0C\u5411\u4E0A\u53D6\u6574\uFF09\uFF1A<b class="rs-num">' + s.carry + "</b> \u9897</div>" : '<div class="rs-line dim">\u672C\u8F6E\u6CA1\u6709\u5269\u4F59\u73CD\u73E0\u53EF\u7ED3\u8F6C\uFF08\u7ED3\u8F6C 0 \u9897\uFF09</div>');
+    const t = s.stats || game.stats;
+    const results = [
+      ["\u6700\u9AD8\u5173\u5361", "LV." + t.stage],
+      ["\u5B58\u6D3B\u65F6\u95F4", survivalTime(t.seconds)],
+      ["\u5403\u5230\u732B\u54AA", t.cats],
+      ["\u6EE1\u8840\u5403\u732B", t.fullCats],
+      ["\u4E3E\u76FE\u62B5\u6321", t.blocks],
+      ["\u5361\u724C\u95EA\u907F", t.dodges],
+      ["\u8D5A\u53D6\u73CD\u73E0", t.earned],
+      ["\u81F4\u547D\u4F24\u5BB3", t.fatal || "\u2014"]
+    ];
+    document.getElementById("rs-stats").innerHTML = results.map(([title, value]) => "<div><span>" + title + "</span><b>" + value + "</b></div>").join("");
+    const percent = Math.round(params.carryPearlRatio * 100);
+    rsAmountEl.textContent = s.carry;
+    rsCalcEl.textContent = "\u5269\u4F59 " + s.roundPearls + " \u9897 \xD7 " + percent + "%\uFF08\u5411\u4E0A\u53D6\u6574\uFF09";
+    const count = s.inherited.length + (s.kept ? 1 : 0);
+    rsKeptEl.classList.toggle("empty", !s.kept);
+    if (s.kept) {
+      rsKeptEl.replaceChildren(summaryCard(s.kept, true));
+    } else {
+      rsKeptEl.replaceChildren(
+        shopNode("strong", "rs-name", count ? "\u672C\u8F6E\u672A\u65B0\u589E\u5361\u724C" : "\u672A\u4FDD\u7559\u5361\u724C"),
+        shopNode("div", "rs-meta", count ? "\u5DF2\u7EE7\u627F\u7684\u5361\u724C\u5168\u90E8\u4FDD\u7559" : "\u672C\u8F6E\u6CA1\u6709\u53EF\u4FDD\u7559\u7684\u4ED8\u8D39\u89E3\u9501\u5361")
+      );
     }
-    if (rsKeptEl) {
-      const newlyCards = s.newly.map((id) => RELIC_POOL.find((c) => c.id === id)).filter(Boolean);
-      const maxedCards = (s.maxed || []).map((id) => RELIC_POOL.find((c) => c.id === id)).filter(Boolean);
-      const candCount = (s.candidates || []).length;
-      const ruleLine = '<div class="rs-line dim">\u968F\u673A\u4FDD\u7559\u53EA\u4ECE\u672C\u8F6E\u82B1\u73CD\u73E0\u89E3\u9501\u7684\u5361\u91CC\u62BD \xB7 \u53E0\u5C42\u4E0E\u514D\u8D39\u5361\u4E0D\u53C2\u4E0E \xB7 \u6EE1\u7EA7\u5361\u81EA\u52A8\u6C38\u4E45\u4FDD\u7559\uFF08\u4E0D\u518D\u8FDB\u5361\u6C60\uFF09</div>';
-      const lvOf = (c) => progress.relics[c.id] || 0;
-      const maxedLine = maxedCards.length ? '<div class="rs-line">\u6EE1\u7EA7\u6C38\u4E45\u4FDD\u7559\uFF1A' + maxedCards.map((c) => c.icon + " " + c.name + "\uFF08" + lvOf(c) + "/" + c.max + " \u5C42 \xB7 \u6548\u679C\u4E00\u76F4\u751F\u6548\uFF0C\u4E0D\u518D\u8FDB\u5361\u6C60\uFF09").join("\u3001") + "</div>" : "";
-      rsKeptEl.innerHTML = (newlyCards.length ? '<div class="rs-card">' + newlyCards.map((c) => c.icon + " " + c.name + " \xB7 " + c.en + "\uFF08\u4FDD\u7559 " + lvOf(c) + "/" + c.max + " \u5C42\uFF09").join("<br>") + '</div><div class="rs-line dim">\u4E0B\u4E00\u8F6E\u5F00\u5C40\u5373\u751F\u6548\uFF0C\u5C42\u6570\u8DE8\u8F6E\u7D2F\u8BA1\uFF1B\u518D\u9009\u5230\u6309\u5F53\u524D\u5C42\u6570\u7684\u53E0\u5C42\u4EF7\u4ED8\u8D39</div>' + ruleLine : candCount ? '<div class="rs-line">\u672C\u8F6E\u6CA1\u6709\u65B0\u7684\u968F\u673A\u4FDD\u7559\u5361</div>' + ruleLine : '<div class="rs-line">\u672C\u8F6E\u6CA1\u6709\u82B1\u73CD\u73E0\u89E3\u9501\u7684\u5361 \xB7 \u65E0\u968F\u673A\u4FDD\u7559</div>' + ruleLine) + maxedLine;
-    }
-    if (rsPoolEl) {
-      const allCards = (s.all || []).map((id) => RELIC_POOL.find((c) => c.id === id)).filter(Boolean);
-      rsPoolEl.innerHTML = allCards.length ? '<div class="rs-line">' + allCards.map((c) => c.name + " " + (progress.relics[c.id] || 0) + "/" + c.max + " \u5C42").join("\u3001") + "\uFF08\u5171 " + allCards.length + " \u5F20\uFF09</div>" : '<div class="rs-line dim">\u7A7A</div>';
-    }
-    if (rsNextEl) {
-      rsNextEl.textContent = "\u4E0B\u4E00\u8F6E\uFF1A\u7B2C " + nextRun + " \u8F6E \xB7 \u4ECE LV.1 \u5F00\u59CB \xB7 \u4FDD\u7559\u5361\u4E0E\u6EE1\u7EA7\u5361\u7684\u5C42\u6570\u7EE7\u7EED\u751F\u6548\uFF08\u6EE1\u7EA7\u5361\u4E0D\u518D\u8FDB\u5361\u6C60\uFF09\xB7 \u5176\u4F59\u5361\u5C42\u6570\u4E0E\u8FDE\u80DC\u5DF2\u6E05\u96F6";
-    }
+    rsInheritedEl.replaceChildren(...s.inherited.map((card) => summaryCard(card, false)));
+    rsNextEl.textContent = count ? "\u5171\u4FDD\u7559 " + count + " \u5F20\u5361\u724C\uFF0C\u4E0B\u8F6E\u4ECE LV.1 \u5F00\u59CB\uFF0C\u6309\u5F53\u524D\u5C42\u6570\u751F\u6548\u3002" : "\u4E0B\u4E00\u8F6E\u4ECE LV.1 \u5F00\u59CB\uFF0C\u53EF\u5728\u901A\u5173\u540E\u8D2D\u4E70\u65B0\u5361\u3002";
+    runSummaryEl.scrollTop = 0;
     game.runSummaryOpen = true;
     runSummaryEl.classList.add("show");
     resetDefense();
@@ -23113,8 +24191,26 @@ void main() {
     bumpRunNo();
     restartGame();
   }
+  var shopExitTimer;
+  function disarmShopExit() {
+    clearTimeout(shopExitTimer);
+    qpQuitEl.classList.remove("armed");
+    qpQuitEl.textContent = "\u9000\u51FA\u6E38\u620F";
+  }
+  function confirmShopExit() {
+    if (!game.quitPromptOpen) return;
+    if (qpQuitEl.classList.contains("armed")) {
+      disarmShopExit();
+      quitToStart();
+      return;
+    }
+    qpQuitEl.classList.add("armed");
+    qpQuitEl.textContent = "\u786E\u8BA4\u9000\u51FA\uFF1F";
+    shopExitTimer = setTimeout(disarmShopExit, 4e3);
+  }
   function openQuitPrompt() {
     if (!game.rewardOpen || game.quitPromptOpen) return;
+    disarmShopExit();
     game.quitPromptOpen = true;
     quitPromptEl.classList.add("show");
   }
@@ -23136,7 +24232,9 @@ void main() {
     runSummaryEl.classList.remove("show");
     resetRewardRun();
     game.bonusPoints = 0;
-    game.openingPoints = game.points = params.maxPoints;
+    game.carryDamage = 0;
+    game.runPearlCat = 0;
+    game.points = params.maxPoints;
     game.timeLeft = params.gameDuration;
     game.won = false;
     game.over = false;
@@ -23147,7 +24245,7 @@ void main() {
     updateGameHud();
   }
   function checkRewardIdle(nowMs) {
-    if (!game.rewardOpen || game.quitPromptOpen || game.rewardJustUnlockedId || game.rewardTakingId || params.rewardIdleQuitMs <= 0) return;
+    if (!game.rewardOpen || isLuckyShop() || game.quitPromptOpen || game.rewardJustUnlockedId || game.rewardTakingId || params.rewardIdleQuitMs <= 0) return;
     if (nowMs - game.rewardIdleSince >= params.rewardIdleQuitMs) openQuitPrompt();
   }
   function startGame() {
@@ -23178,13 +24276,14 @@ void main() {
     gameStartEl.classList.remove("hidden");
     inputMode = null;
     mouseActive = false;
+    mousePoint = null;
+    asciiCanvas.classList.remove("mouse-aim");
     mouseDefenseArmed = true;
     resetMoveKeys();
     leftDetected = false;
     targetFollowX = targetFollowY = lastFollowX = lastFollowY = 0;
     modePromptEl.classList.remove("hidden");
     resetDefense();
-    if (startPearlsEl) startPearlsEl.innerHTML = '<i class="px-pearl"></i>\u73CD\u73E0 ' + progress.pearls + " \xB7 " + progress.wins + "\u80DC/" + progress.runs;
     updateGameHud();
   }
   function takeBobaBonus(won, earned) {
@@ -23192,48 +24291,25 @@ void main() {
     progress.bobaRoundsLeft--;
     return won ? Math.round(earned * params.bobaBonusRatio) : 0;
   }
-  function settleGame() {
+  function settleGame() {if(game.started&&!game.over&&game.points<=0&&motionOK()&&sparks.length&&!death&&!deathDone){deathDone=true;beginDeath();return;}
     if (game.over || game.points > 0 && game.timeLeft > 0) return;
     const won = game.points > 0;
-    if (!won) window.jellyCue?.finish("fail");
     game.over = true;
+    asciiCanvas.classList.remove("mouse-aim");
+    endSeaEvent();
+    if (!won) game.pendingLuckyId = null;
     resetMoveKeys();
     game.won = won;
     resetDefense();
     resetRewardRun();
     goRewardEl.style.display = "none";
     game.runComplete = won && game.difficulty >= params.difficultyMax - 1;
-    const scaledAP = game.points * 100;
-    const percent = Math.floor(scaledAP * 10 / game.openingPoints) / 10;
-    const title = game.runComplete ? "RUN COMPLETE" : won ? "YOU WIN" : "GAME OVER";
-    const sub = game.runComplete ? "\u4E5D\u5C40\u901A\u5173 / ALL 9 ROUNDS CLEARED" : won ? `\u751F\u5B58\u6210\u529F \xB7 \u5269\u4F59 ${game.points}/${game.openingPoints} AP \xB7 ${percent}%` : "";
-    goTitleEl.textContent = title;
-    goSubEl.textContent = sub;
-    let grade = "B";
-    if (won) {
-      let titleCn, titleEn;
-      if (scaledAP >= game.openingPoints * params.rankSPercent) {
-        grade = "S";
-        titleCn = "\u6DF1\u6D77\u5973\u738B";
-        titleEn = "QUEEN OF THE DEEP";
-      } else if (scaledAP >= game.openingPoints * params.rankAPercent) {
-        grade = "A";
-        titleCn = "\u7075\u52A8\u6C34\u6BCD";
-        titleEn = "NIMBLE JELLYFISH";
-      } else {
-        grade = "B";
-        titleCn = "\u5E78\u5B58\u8005";
-        titleEn = "SURVIVOR";
-      }
-      window.jellyCue?.finish(game.runComplete ? "clear" : "rank" + grade);
-      goRankEl.dataset.grade = grade;
-      rankLetterEl.textContent = grade;
-      rankTitleCnEl.textContent = titleCn;
-      rankTitleEnEl.textContent = titleEn;
-      goRankEl.classList.add("show");
-    } else {
-      goRankEl.classList.remove("show");
-    }
+    if (!won || game.runComplete) resetGoldCat();
+    if(won||!deathDone)window.jellyCue?.finish(!won ? "fail" : game.runComplete ? "clear" : "victory");
+    goTitleEl.textContent = game.runComplete ? "ALL CLEAR" : won ? "LEVEL CLEAR" : "GAME OVER";
+    goSubEl.textContent = won ? `\u7B2C ${game.difficulty + 1} \u5173\u901A\u8FC7 \xB7 \u5269\u4F59 ` + healthLabel({ start: game.points - game.bonusPoints - game.catPoints, base: params.maxPoints, bonus: game.bonusPoints }) + (game.catPoints ? " \xB7 \u732B\u54AA +" + game.catPoints : "") : "";
+    const missing = effectiveMaxPoints() - game.points;
+    game.carryDamage = won && !game.runComplete ? missing - Math.round(missing * params.clearHealRatio) : 0;
     if (params.progressEnabled) {
       progress.runs += 1;
       if (won) {
@@ -23242,48 +24318,37 @@ void main() {
       } else {
         progress.streak = 0;
       }
-      const rankPearl = grade === "S" ? params.pearlsRankS : grade === "A" ? params.pearlsRankA : params.pearlsRankB;
-      const earn = won && !game.runComplete ? Math.max(1, Math.round(rankPearl)) : 0;
+      const earn = won && !game.runComplete ? levelClearPearls(game.difficulty) : 0;
       const catPart = game.runPearlCat;
       const bonus = takeBobaBonus(won, earn + catPart);
-      game.runPearlRank = earn;
       progress.pearls += earn + bonus;
+      game.stats.earned += earn + bonus;
       if (game.runComplete) {
         progress.streak = 0;
-        progress.relics = {};
-        progress.unlocked = {};
-        progress.paidThisRun = {};
+        clearRunCards();
         progress.carryPool = 0;
-        progress.reboundUsed = false;
-        progress.bobaRoundsLeft = 0;
+        progress.pearls = 0;
         persistProgress();
         goEarnEl.style.display = "none";
         goUnlockEl.style.display = "block";
-        goUnlockEl.textContent = "\u672C\u8F6E\u5B8C\u6210 \xB7 \u5168\u90E8\u7D2F\u79EF\u6E05\u96F6\uFF08\u73CD\u73E0 / \u5361\u724C / \u5361\u724C\u6548\u679C\uFF09\xB7 \u5E86\u795D\u52A8\u753B\u7ED3\u675F\u540E\u81EA\u52A8\u56DE\u5230\u5F00\u59CB\u9875\uFF0C\u4ECE LV.1 \u5168\u65B0\u5F00\u59CB" + (bonus ? " \xB7 \u73CD\u73E0\u5976\u8336 +" + bonus : "");
+        goUnlockEl.textContent = "\u672C\u8F6E\u5B8C\u6210 \xB7 \u5168\u90E8\u7D2F\u79EF\u6E05\u96F6\uFF08\u73CD\u73E0 / \u5361\u724C / \u5361\u724C\u6548\u679C\uFF09\xB7 \u70B9\u51FB\u6309\u94AE\u56DE\u5230\u5F00\u59CB\u9875\uFF0C\u4ECE LV.1 \u5168\u65B0\u5F00\u59CB" + (bonus ? " \xB7 \u73CD\u73E0\u5976\u8336 +" + bonus : "");
       } else if (won) {
+        if (game.pendingLuckyId) grantLuckyCard();
         saveProgress();
-        goUnlockEl.style.display = "block";
-        goUnlockEl.textContent = "\u2605 \u70B9\u51FB NEXT ROUND \u8FDB\u5165\u4E09\u9009\u4E00 \xB7 \u6697\u5361\u82B1\u73CD\u73E0\u5F00\u9501\u540E\u53EF\u9009";
-        const totalEarn = earn + catPart + bonus;
-        const bonusLine = bonus ? '<div class="dim">\u73CD\u73E0\u5976\u8336 +' + bonus + " \xB7 " + (progress.bobaRoundsLeft ? "\u5269\u4F59 " + progress.bobaRoundsLeft + " \u5C40" : "\u52A0\u6210\u7ED3\u675F") + "</div>" : "";
-        const catLine = catPart > 0 ? " \xB7 \u6EE1\u8840\u5403\u732B +" + catPart : "";
+        goUnlockEl.style.display = "none";
+        const totalEarn = earn + catPart + game.runPearlShield + game.runPearlTide + bonus;
+        const bonusLine = bonus ? " \xB7 \u5976\u8336 +" + bonus + (progress.bobaRoundsLeft ? "\uFF08\u4F59 " + progress.bobaRoundsLeft + " \u5173\uFF09" : "\uFF08\u7ED3\u675F\uFF09") : "";
         goEarnEl.style.display = "block";
-        goEarnEl.innerHTML = '<i class="px-pearl hero"></i><div class="go-earn-amount">+' + totalEarn + '<span class="unit"> PEARLS</span></div><div class="dim">RANK ' + grade + " \u5956\u52B1 +" + earn + catLine + " \xB7 \u7D2F\u8BA1 " + progress.pearls + " \xB7 " + progress.streak + " \u8FDE\u80DC \xB7 " + progress.wins + "\u80DC/" + progress.runs + "\u5C40</div>" + bonusLine;
+        goEarnEl.classList.toggle("base-only", totalEarn === earn);
+        goEarnEl.innerHTML = '<div class="go-total"><i class="px-pearl hero" role="img" aria-label="\u672C\u5173\u73CD\u73E0"></i><div class="go-earn-amount">+' + totalEarn + '</div></div><div class="dim">\u901A\u5173 +' + earn + (catPart ? " \xB7 \u6EE1\u8840\u5403\u732B +" + catPart : "") + (game.runPearlShield ? " \xB7 \u4E3E\u76FE +" + game.runPearlShield : "") + (game.runPearlTide ? " \xB7 \u6F6E\u6C50 +" + game.runPearlTide : "") + bonusLine + '</div><div class="go-wallet">\u53EF\u7528\u73CD\u73E0 ' + progress.pearls + "</div>";
       } else {
         const roundPearls = Math.max(0, Math.floor(progress.pearls));
-        const carry = carryOverPearls();
-        progress.carryPool = carry;
-        progress.streak = 0;
-        const keptRes = settleRunUnlocks();
-        game.lastRunSummary = {
-          roundPearls,
-          carry,
-          newly: keptRes.newly.slice(),
-          all: keptRes.all.slice(),
-          maxed: (keptRes.maxed || []).slice(),
-          candidates: (keptRes.candidates || []).slice()
-        };
+        const carry = carryOverPearls(roundPearls);
+        const { kept, inherited } = settleRunUnlocks();
+        game.lastRunSummary = { roundPearls, carry, kept, inherited, stats: { ...game.stats } };
+        game.pinnedId = null;
         progress.reboundUsed = false;
+        saveProgress();
         restoreRunParams();
         if (gui) gui.controllersRecursive().forEach((c) => c.updateDisplay());
         goEarnEl.style.display = "none";
@@ -23297,16 +24362,27 @@ void main() {
     }
     goLifeEl.hidden = !won || game.runComplete;
     if (!goLifeEl.hidden) {
-      const nextBase = computeLevelStats(difficultyLevel()).basePoints;
-      const gain = nextBase - params.maxPoints;
-      goLifeGainEl.textContent = gain > 0 ? "+" + gain + " AP" : nextBase + " AP";
-      goLifeRangeEl.textContent = gain > 0 ? params.maxPoints + " \u2192 " + nextBase : nextBase >= params.pointsCap ? "\u5DF2\u8FBE\u4E0A\u9650" : "";
+      const next = computeLevelStats(difficultyLevel());
+      const gain = next.hp.base - params.maxPoints;
+      goLifeGainEl.textContent = gain > 0 ? "+" + gain + " AP" : "\u5DF2\u6EE1\u7EA7";
+      goLifeRangeEl.textContent = "\u4E0B\u5173\u5F00\u5C40 " + healthLabel(next.hp);
     }
     game.rewardPending = won && !game.runComplete && params.rewardEnabled && RELIC_POOL.some(canOfferRelic);
     updateGoAction(won);
     updateGameHud();
     gameOverEl.classList.add("show");
     gameOverEl.classList.toggle("win", won);
+if(won&&motionOK()){
+const pearl=goEarnEl.querySelector('.px-pearl'),wallet=goEarnEl.querySelector('.go-wallet');
+if(pearl&&wallet){
+const a=pearl.getBoundingClientRect(),b=wallet.getBoundingClientRect();
+for(let j=0;j<5;j++){
+const p=document.createElement('div');p.style.cssText='position:fixed;z-index:999999;pointer-events:none;width:8px;height:8px;background:#fff6ee;box-shadow:2px 2px #ffacce,-2px -2px #9eeaff;left:'+(a.x+a.width/2)+'px;top:'+(a.y+a.height/2)+'px';document.body.appendChild(p);
+p.animate([{opacity:0,transform:'scale(.3)'},{opacity:1,transform:'translate('+(18+j*5)+'px,-23px)',offset:.36},{opacity:0,transform:'translate('+(b.right-a.x-24)+'px,'+(b.y-a.y)+'px) scale(.55)'}],{delay:430+j*80,duration:540,fill:'both'}).onfinish=()=>p.remove()
+}
+wallet.animate([{color:'#fff',transform:'scale(1.09)'},{transform:'scale(1)'}],{delay:975,duration:340})}
+[goTitleEl,goEarnEl,document.querySelector('#go-life'),document.querySelector('#go-again')].forEach((el,j)=>el.animate([{opacity:0,transform:'translateY(12px) scale(.95)'},{opacity:1,transform:'translateY(-3px) scale(1.04)',offset:.72},{opacity:1,transform:'none'}],{duration:380,delay:110*j,fill:'backwards'}));
+}
     game.winStart = performance.now();
     if (won) {
       game.lastCelebrate = 0;
@@ -23322,12 +24398,8 @@ void main() {
     resetRewardRun();
     goRewardEl.style.display = "none";
     startLevelHealth();
-    game.timeLeft = params.gameDuration;
     game.won = false;
     game.over = false;
-    game.runPearlRank = 0;
-    game.runPearlCat = 0;
-    game.invincibleUntil = 0;
     game.diamondUntil = 0;
     game.diamondSec = 0.5;
     resetDefense();
@@ -23352,30 +24424,93 @@ void main() {
     if (ghPearls.textContent !== balance) ghPearls.textContent = balance;
     if (game.rewardOpen && upPearls.textContent !== balance) upPearls.textContent = balance;
   }
-  function updateGameHud() {
+  const motionOK=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
+let oldHP,oldSecs;
+function hudFX(n,secs){
+ if(!game.started||game.over||!motionOK()){oldHP=n;oldSecs=secs;return}
+ if(oldHP!=null&&n!==oldHP){
+ const gain=n>oldHP;
+ for(let j=Math.min(n,oldHP);j<Math.max(n,oldHP);j++){
+ const el=ghHearts.children[j];if(!el)continue;
+ if(gain)el.animate([{transform:'scale(.6)'},{transform:'translateY(-5px) scale(1.35)',offset:.38},{transform:'scale(.9)',offset:.7},{transform:'none'}],{duration:460,delay:45*(j-oldHP)});
+ else{
+ const r=el.getBoundingClientRect();
+ for(let i=0;i<9;i++){
+ const p=document.createElement('i'),a=i*2.4;
+ p.style.cssText='position:fixed;pointer-events:none;z-index:99999;width:4px;height:4px;background:' + ['#ff458c','#ffd3ec','#ee2269'][i%3]+';left:'+(r.x+r.width/2)+'px;top:'+(r.y+r.height/2)+'px';document.body.append(p);
+ p.animate([{transform:'none'},{transform:'translate('+Math.round(16*Math.cos(a))+'px,'+Math.round(14*Math.sin(a)-5)+'px)',offset:.36},{transform:'translate('+Math.round(23*Math.cos(a))+'px,'+Math.round(19+14*Math.sin(a))+'px)',opacity:0}],480).onfinish=()=>p.remove()
+ }}}
+ ghLife.animate([{color:gain?'#94ffda':'#fff'},{color:'#ff98c9'}],360);
+ }
+ if(secs!==oldSecs&&secs>0&&secs<=5)ghTime.animate([{transform:'scale(1)'},{transform:'scale(1.24)',color:'#fff5bf',textShadow:'0 0 9px #ff4265',offset:.22},{transform:'scale(.96)',offset:.66},{transform:'scale(1)'}],350);
+ oldHP=n;oldSecs=secs
+}
+function shore(ctx,w,h,height,t){
+ if(!motionOK())return;
+ ctx.save();
+ for(let j=0;j<8;j++){
+ const x=Math.round(((j*.618+t*.028)%1)*w),y=6+j%4*4,b=Math.pow(Math.max(0,Math.cos(3*t+j*4.3)),5);
+ ctx.globalAlpha=.9*b;ctx.fillStyle='#defeff';ctx.fillRect(x-12,y,25,2);ctx.fillRect(x,y-4,2,10);ctx.fillRect(x+17,y+3,6,2)
+ }
+ for(let j=0;j<11;j++){
+ const f=(t/(3.5+j%3)+j*.381)%1,x=Math.round(w*(.062+(j*7%11)*.087)+5*Math.sin(f*7+j)),y=Math.round(h-height*.44-f*(65+j%4*22)),r=j%3+2;
+ ctx.globalAlpha=.57*Math.sin(Math.PI*f);ctx.fillStyle='#51cce8';ctx.fillRect(x-r,y-1,1,3);ctx.fillRect(x+r,y-1,1,3);ctx.fillRect(x-1,y-r,3,1);ctx.fillRect(x-1,y+r,3,1);ctx.fillStyle='#bafcff';ctx.fillRect(x-2,y-r,2,2)
+ }ctx.restore()
+}
+
+ function updateGameHud() {
     syncRoundHud();
-    if (defenseRuleEl) defenseRuleEl.textContent = `\u6309\u4F4F\u9F20\u6807\u5DE6\u952E \u2192 \u4E3E\u76FE\u9632\u5FA1\uFF0C\u4F24\u5BB3 \u2212${defensePercent()}%\uFF08\u677E\u624B\u518D\u6309\u53EF\u518D\u4E3E\uFF09`;
-    if (ruleWinEl) ruleWinEl.textContent = `\u5B58\u6D3B ${params.gameDuration} \u79D2\u901A\u5173\uFF0CAP \u5F52\u96F6\u7ACB\u5373\u7ED3\u675F`;
-    if (diamondRuleEl) diamondRuleEl.textContent = `\u6309\u9F20\u6807\u53F3\u952E \u2192 \u91D1\u521A\u6A21\u5F0F\uFF0C\u5B8C\u5168\u514D\u4F24 0.5~1 \u79D2\uFF08\u9700\u62FF\u5230\u91D1\u521A\u6C34\u6BCD\u5361\uFF09`;
+    syncStartPanel();
     syncPearlBalance();
     const hearts = Math.max(1, Math.round(params.heartCount));
-    const fullHearts = Math.max(0, Math.min(hearts, Math.ceil(game.points / Math.max(1, game.openingPoints) * hearts)));
-    ghLife.textContent = "\u2665".repeat(fullHearts) + "\u2661".repeat(hearts - fullHearts) + " " + game.points + "/" + game.openingPoints;
-    const secs = Math.max(0, Math.ceil(game.timeLeft));
-    ghTime.textContent = secs + "s";
-    ghTime.classList.toggle("urgent", secs <= 10);
-    if (startPearlsEl) {
-      const unlockedCount = RELIC_POOL.filter(isCardUnlocked).length;
-      const relicCount = Object.keys(progress.relics).reduce((s, k) => s + progress.relics[k], 0);
-      startPearlsEl.innerHTML = '<i class="px-pearl"></i>\u73CD\u73E0 ' + progress.pearls + " \xB7 " + progress.wins + "\u80DC/" + progress.runs + "\u5C40 \xB7 \u9053\u5177 " + relicCount + " \xB7 \u89E3\u9501 " + unlockedCount + "/" + RELIC_POOL.length + " \xB7 \u4E0B\u5C40 " + difficultyTitle(difficultyLevel());
+    const baseHealth = game.points - game.bonusPoints - game.catPoints;
+    const fullHearts = Math.min(hearts, Math.ceil(baseHealth / params.maxPoints * hearts));
+    const life = baseHealth + "/" + params.maxPoints;
+    if (ghLife.textContent !== life) {
+      ghLife.textContent = life;
+      ghLife.style.minWidth = 2 * String(params.maxPoints).length + 1 + "em";
     }
+    if (ghHearts.children.length !== hearts) {
+      ghHearts.replaceChildren(...Array.from({ length: hearts }, () => document.createElement("i")));
+    }
+    for (let i = 0; i < hearts; i++) ghHearts.children[i].classList.toggle("full", i < fullHearts);
+    ghEgg.hidden = game.bonusPoints <= 0;
+    ghEggAp.textContent = game.bonusPoints > 0 ? "+" + game.bonusPoints + " AP" : "";
+    ghCat.hidden = game.catPoints <= 0;
+    ghCatAp.textContent = "+" + game.catPoints + " AP";
+    ghGift.hidden = !game.started || game.over || !game.pendingLuckyId;
+    if (!ghGift.hidden) {
+      const giftName = cardById(game.pendingLuckyId).name;
+      if (ghGiftCard.textContent !== giftName) ghGiftCard.textContent = giftName;
+    }
+    ghGold.hidden = !game.started || game.over || !hasCombo("goldenCat");
+    if (!ghGold.hidden) {
+      const ready = !game.goldCatSpawned && game.goldCatCharge === GOLD_CAT_TARGET;
+      const status = game.goldCatSpawned ? "\u672C\u5173\u5DF2\u51FA" : ready ? "\u4E0B\u53EA\u91D1\u732B" : game.goldCatCharge + "/" + GOLD_CAT_TARGET;
+      if (ghGoldCount.textContent !== status) ghGoldCount.textContent = status;
+      ghGold.classList.toggle("ready", ready);
+    }
+    ghDiamond.hidden = !diamondStacks() || !game.started || game.over;
+    if (!ghDiamond.hidden) {
+      const t = game.paused ? game.pauseStart : performance.now();
+      const left = game.diamondReadyAt - t;
+      const state = t < game.diamondUntil ? "\u514D\u4F24\u4E2D" : left > 0 ? "\u51B7\u5374 " + (Math.ceil(left / 100) / 10).toFixed(1) + "s" : "\u5DF2\u5C31\u7EEA";
+      if (ghDiamondTime.textContent !== state) ghDiamondTime.textContent = state;
+      ghDiamond.classList.toggle("charging", t >= game.diamondUntil && left > 0);
+    }
+    const secs = Math.max(0, Math.ceil(game.timeLeft));
+    if (ghTime.textContent !== secs + "s") ghTime.textContent = secs + "s";
+    ghTime.classList.toggle("urgent", secs <= 10);hudFX(fullHearts,secs);
   }
   var BELL_R = 1.42;
   function jellyScreenCenter(scale) {
-    const w = asciiCanvas.width;
-    const h = asciiCanvas.height;
     const c = jellyfishGroup.position.clone();
     c.y += 0.72 * scale;
+    return projectBell(c, scale);
+  }
+  function projectBell(c, scale) {
+    const w = asciiCanvas.width;
+    const h = asciiCanvas.height;
     const p1 = c.clone().project(camera);
     const p2 = c.clone().add(new Vector3(BELL_R * scale, 0, 0)).project(camera);
     const bellHalfW = Math.abs(p2.x - p1.x) * 0.5 * w;
@@ -23394,19 +24529,58 @@ void main() {
     const dx = tx - center.x;
     return Math.hypot(dx, dy) < center.r + fr;
   }
+  function bodyTouchesBell(center, left, top, rows, scale) {
+    const cx = (center.x - left) / scale, cy = (center.y - top) / scale;
+    const r = center.r / scale;
+    for (let y = Math.max(0, Math.floor(cy - r)); y < Math.min(cy, rows.length); y++) {
+      const dy = Math.max(0, cy - y - 1);
+      const half = Math.sqrt(Math.max(0, r * r - dy * dy));
+      for (const [start, end] of rows[y]) {
+        if (start < cx + half && end > cx - half) return true;
+      }
+    }
+    return false;
+  }
+  function fishTouchesBell(center, f) {
+    if (!f.img.complete || !f.img.naturalWidth) return false;
+    const cos = Math.cos(f.pitch), sin = Math.abs(Math.sin(f.pitch));
+    const rx = (f.drawW * cos + f.drawH * sin) / 2, ry = (f.drawH * cos + f.drawW * sin) / 2;
+    if (Math.abs(center.x - f.x) >= center.r + rx || f.y - ry >= center.y || f.y + ry <= center.y - center.r) return false;
+    let mask = fishMasks.get(f);
+    if (!mask || mask.x !== f.x || mask.y !== f.y || mask.pitch !== f.pitch || mask.img !== f.img || mask.drawW !== f.drawW || mask.drawH !== f.drawH) {
+      const left = Math.floor(f.x - rx), top = Math.floor(f.y - ry);
+      const width = Math.ceil(f.x + rx) - left, height = Math.ceil(f.y + ry) - top;
+      const rows = bodyRows(width, height, (ctx) => {
+        ctx.translate(-left, -top);
+        drawFish(ctx, f);
+      });
+      mask = { x: f.x, y: f.y, pitch: f.pitch, img: f.img, drawW: f.drawW, drawH: f.drawH, left, top, rows };
+      fishMasks.set(f, mask);
+    }
+    return bodyTouchesBell(center, mask.left, mask.top, mask.rows, 1);
+  }
   function bossTouchesBell(center, b, frame) {
     if (!frame) return false;
     const scale = b.drawW / bossWidth;
-    const cx = (center.x - b.x + b.drawW / 2) / scale;
-    const cy = (center.y - b.y + b.drawH / 2) / scale;
-    const r = center.r / scale;
-    if (cx + r <= 0 || cx - r >= frame.width || cy <= 0 || cy - r >= bossHeight) return false;
-    for (let y = Math.max(0, Math.floor(cy - r)); y < Math.min(cy, bossHeight); y++) {
-      const dy = Math.max(0, cy - y - 1);
-      const half = Math.sqrt(r * r - dy * dy);
-      for (const [left, right] of frame.rows[y]) {
-        if (left < cx + half && right > cx - half) return true;
-      }
+    const left = b.x - b.drawW / 2, top = b.y - b.drawH / 2;
+    if (center.x + center.r <= left || center.x - center.r >= left + frame.width * scale || center.y <= top || center.y - center.r >= top + b.drawH) return false;
+    return bodyTouchesBell(center, left, top, frame.rows, scale);
+  }
+  function crossesBell(center, prev, target, oldX, oldY, touches, frame) {
+    if (touches(center, target, frame)) return true;
+    if (!prev) return false;
+    const x = center.x - target.x, y = center.y - target.y;
+    const x0 = prev.x - oldX, y0 = prev.y - oldY;
+    const dx = x0 - x, dy = y0 - y;
+    const steps = Math.ceil(Math.hypot(dx, dy) / 3);
+    if (steps < 2) return false;
+    const reach = Math.hypot(target.drawW, target.drawH) / 2 + center.r;
+    if (Math.min(x, x0) >= reach || Math.max(x, x0) <= -reach || Math.min(y, y0) >= reach || Math.max(y, y0) <= -reach) return false;
+    const sample = { r: center.r };
+    for (let i = 1; i < steps; i++) {
+      sample.x = center.x + dx * i / steps;
+      sample.y = center.y + dy * i / steps;
+      if (touches(sample, target, frame)) return true;
     }
     return false;
   }
@@ -23416,20 +24590,88 @@ void main() {
     const t = -camera.position.z / ray.z;
     return camera.position.y + ray.y * t;
   }
-  function jellyViewEdges() {
+  function swimMargin(h, rs) {
+    const { lo, hi } = safeYRange(h, 0);
+    return (h - (hi - lo) * rs) / 2;
+  }
+  function jellyPlanePoint(nx, ny, offset = 0) {
+    const ray = new Vector3(nx, ny, 0.5).unproject(camera).sub(camera.position);
+    const origin = camera.position.clone().addScaledVector(camera.up.clone().applyQuaternion(camera.quaternion), -offset);
+    return origin.addScaledVector(ray, -origin.z / ray.z);
+  }
+  function updateMouseAim(full, nowMs, unit) {
+    const { x, y } = mousePoint;
+    const scale = playerMoveScale();
+    if (scale < 1 && !lastPointer) {
+      const c = jellyScreenCenter(params.jellyScale);
+      pointerOffsetX = c.x - x;
+      pointerOffsetY = c.y - 4 * c.r / (3 * Math.PI) - y;
+    } else if (lastPointer && mousePoint !== lastPointer) {
+      const dx = x - lastPointer.x, dy = y - lastPointer.y;
+      if (scale < 1) {
+        const slow = 1 - scale * movementBoost(nowMs);
+        pointerOffsetX -= dx * slow;
+        pointerOffsetY -= dy * slow;
+      } else {
+        const offset = Math.hypot(pointerOffsetX, pointerOffsetY);
+        if (offset > 0) {
+          const keep = Math.max(0, 1 - 0.2 * Math.hypot(dx, dy) / offset);
+          pointerOffsetX *= keep;
+          pointerOffsetY *= keep;
+        }
+      }
+    }
+    lastPointer = mousePoint;
+    const nx = 2 * (x + pointerOffsetX) / window.innerWidth - 1;
+    const ny = 1 - 2 * (y + pointerOffsetY) / window.innerHeight;
+    const p = jellyPlanePoint(nx, ny, BELL_R * params.jellyScale * params.hitboxMul * 4 / (3 * Math.PI));
+    const py = p.y - full.centerCapY;
+    targetFollowX = lastFollowX = MathUtils.clamp(p.x, full.capMinX, full.capMaxX) / full.spanX;
+    targetFollowY = lastFollowY = normalizeFollowY(full, py);
+    if (scale < 1) {
+      pointerOffsetX -= (p.x - targetFollowX * full.spanX) / unit;
+      pointerOffsetY += (py - followYWorld(full, targetFollowY)) / unit;
+    }
+  }
+  function updatePlayerMovement(dt, nowMs, full) {
+    const unit = 2 * full.spanX / (window.innerWidth * rangeScale());
+    const pull = currentPull(), drift = pull - previousPull;
+    previousPull = pull;
+    if (inputMode === "keyboard") {
+      updateKeyboardFollow(dt, nowMs, full, unit, drift);
+      return;
+    }
+    if (!mousePoint) {
+      smoothFollowX = MathUtils.clamp(
+        smoothFollowX + drift,
+        full.capMinX / full.spanX,
+        full.capMaxX / full.spanX
+      );
+      return;
+    }
+    updateMouseAim(full, nowMs, unit);
+    const x = MathUtils.clamp(
+      targetFollowX + pull,
+      full.capMinX / full.spanX,
+      full.capMaxX / full.spanX
+    );
+    const dx = x - smoothFollowX;
+    const dy = followYWorld(full, targetFollowY) - followYWorld(full, smoothFollowY);
+    const gap = Math.hypot(dx * full.spanX, dy) / unit;
+    const boost = movementBoost(nowMs);
+    const lag = gap <= params.mouseSnapPx ? 0 : Math.min(Math.pow(0.38, dt * 60 * boost), params.mouseLagPx / (gap * boost));
+    smoothFollowX = x - dx * lag;
+    smoothFollowY = normalizeFollowY(full, followYWorld(full, targetFollowY) - dy * lag);
+  }
+  function jellyViewEdges(rs) {
     camera.updateMatrixWorld();
-    const at = (nx, ny) => {
-      const ray = new Vector3(nx, ny, 0.5).unproject(camera).sub(camera.position);
-      const t = -camera.position.z / ray.z;
-      return { x: camera.position.x + ray.x * t, y: camera.position.y + ray.y * t };
-    };
-    const top = at(0, 1), bottom = at(0, -1), right = at(1, 0), left = at(-1, 0);
+    const h = asciiCanvas.height;
+    const limitY = 1 - 2 * swimMargin(h, rs) / h;
     return {
-      centerY: (top.y + bottom.y) / 2,
-      topY: top.y,
-      bottomY: bottom.y,
-      halfH: (top.y - bottom.y) / 2,
-      halfW: (right.x - left.x) / 2
+      centerY: jellyPlanePoint(0, 0).y,
+      topY: jellyPlanePoint(0, limitY).y,
+      bottomY: jellyPlanePoint(0, -limitY).y,
+      halfW: (jellyPlanePoint(rs, 0).x - jellyPlanePoint(-rs, 0).x) / 2
     };
   }
   function jellySafeY(scale) {
@@ -23442,7 +24684,7 @@ void main() {
       center: centerY - capOffset,
       // smoothFollowY=0 时水母所在的画面正中
       halfSpan: halfH * ndcLimit,
-      // 手从中心移到顶/底对应的位移幅度
+      // 从中心到边缘的位移幅度
       minY: centerY - halfH * ndcLimit - capOffset,
       // 可下沉的最低 position.y
       maxY: centerY + halfH * ndcLimit - capOffset
@@ -23450,23 +24692,15 @@ void main() {
     };
   }
   function rangeScale() {
-    const step = DIFFICULTY_STEPS[game.difficulty];
-    return step && step.rangeAbs != null ? step.rangeAbs : 1;
+    return DIFFICULTY_STEPS[game.difficulty]?.rangeAbs ?? 1;
   }
   function jellyFullRange(scale) {
-    const view = jellyViewEdges();
-    const centerY = view.centerY;
+    const { centerY, topY: boxTop, bottomY: boxBottom, halfW: boxHalfW } = jellyViewEdges(rangeScale());
     const capOffset = 0.72 * scale;
     const bellR = BELL_R * scale;
-    const rimDrop = -BELL_R * Math.cos(Math.PI * 0.55) * scale;
-    const rs = rangeScale();
-    const boxTop = centerY + (view.topY - centerY) * rs;
-    const boxBottom = centerY - (centerY - view.bottomY) * rs;
-    const boxHalfW = view.halfW * rs;
-    const boxH = boxTop - boxBottom;
-    const overflow = boxH * params.topOverflow;
+    const rimDrop = -bellR * Math.cos(Math.PI * 0.55);
     const capMinY = boxBottom + rimDrop;
-    const capMaxY = boxTop + overflow - bellR;
+    const capMaxY = boxTop - bellR;
     const insetX = Math.min(bellR * 1.19, boxHalfW * 0.9);
     const capMinX = -boxHalfW + insetX;
     const capMaxX = boxHalfW - insetX;
@@ -23492,22 +24726,12 @@ void main() {
       maxY: capMaxY - capOffset
     };
   }
-  function clampJellyWorldY(posY, scale) {
-    const { minY, maxY } = jellyFullRange(scale);
-    return Math.max(minY, Math.min(maxY, posY));
-  }
-  function clampJellyWorldX(posX, scale) {
-    const { capMinX, capMaxX } = jellyFullRange(scale);
-    return Math.max(capMinX, Math.min(capMaxX, posX));
-  }
   function rangeBoxEnabled() {
     if (!game.started || game.over) return false;
-    const step = DIFFICULTY_STEPS[game.difficulty];
-    return !!(step && step.rangeAbs != null && step.rangeAbs < 1);
+    return rangeScale() < 1;
   }
   function drawRangeBox(nowMs, scale) {
     if (!rangeBoxEnabled()) return;
-    const step = DIFFICULTY_STEPS[game.difficulty];
     const full = jellyFullRange(scale);
     const w = asciiCanvas.width, h = asciiCanvas.height;
     const proj = (x, y) => {
@@ -23537,21 +24761,15 @@ void main() {
     asciiCtx.stroke();
     asciiCtx.setLineDash([]);
     asciiCtx.shadowBlur = 0;
-    asciiCtx.font = '700 12px "Press Start 2P", "Courier New", monospace';
+    asciiCtx.font = '700 12px "Press Start 2P", "Jelly Pixel", monospace';
     asciiCtx.fillStyle = "rgba(255,224,64," + Math.min(1, pulse + 0.2).toFixed(3) + ")";
     asciiCtx.textAlign = "left";
     asciiCtx.textBaseline = "top";
-    asciiCtx.fillText("MOVE RANGE " + Math.round(step.rangeAbs * 100) + "%", tl.x + 7, tl.y + 7);
+    asciiCtx.fillText("MOVE RANGE " + Math.round(rangeScale() * 100) + "%", tl.x + 7, tl.y + 7);
     asciiCtx.restore();
   }
   function updateGame(dt, nowMs, scale) {
-    gameOverEl.style.pointerEvents = "none";
-    if (params.showGameHud) {
-      document.getElementById("game-hud").style.display = "block";
-      gameOverEl.style.pointerEvents = game.over ? "auto" : "none";
-    } else {
-      document.getElementById("game-hud").style.display = "none";
-    }
+    if (gameHudEl.hidden === params.showGameHud) gameHudEl.hidden = !params.showGameHud;
     if (!game.started) return;
     if (game.over) {
       if (game.won && nowMs - game.lastCelebrate > 900) {
@@ -23565,8 +24783,11 @@ void main() {
       settleGame();
       return;
     }
+    let opening = null;
     if (!game.targetsSpawned) {
-      game.spawnDelayLeft = Math.max(0, game.spawnDelayLeft - dt);
+      const introStep = Math.min(dt, game.spawnDelayLeft);
+      game.spawnDelayLeft -= introStep;
+      dt -= introStep;
       if (game.spawnDelayLeft > 0) {
         if (params.introEnabled) {
           const bigScale = scale * params.introZoom;
@@ -23605,11 +24826,18 @@ void main() {
         updateGameHud();
         return;
       }
-      resetFish();
+      const portrait = asciiCanvas.width < asciiCanvas.height;
+      opening = {
+        x: asciiCanvas.width * (0.5 + params.openingOffsetX + (portrait ? 0.04 : 0)),
+        octopusY: asciiCanvas.height * (portrait ? 0.52 : 0.5),
+        sharkDown: portrait || asciiCanvas.width < 960 || Math.random() < 0.5
+      };
+      resetFish(opening);
       resetHealFlowers();
       game.targetsSpawned = true;
     }
     window.jellyCue?.tick(game.timeLeft, game.timeLeft - dt);
+    game.stats.seconds += Math.min(game.timeLeft, dt);
     game.timeLeft = Math.max(0, game.timeLeft - dt);
     if (game.timeLeft <= 0) {
       settleGame();
@@ -23618,7 +24846,12 @@ void main() {
     const w = asciiCanvas.width;
     const h = asciiCanvas.height;
     const center = jellyScreenCenter(scale);
-    let invincible = nowMs < game.invincibleUntil || nowMs < game.diamondUntil;
+    updateSeaEvent(center, nowMs);
+    if (game.paused) return;
+    const diamondActive = nowMs < game.diamondUntil;
+    const last = game.previousBell;
+    const prev = dt > 0 && last && last.w === w && last.h === h && last.time >= game.diamondUntil ? last : null;
+    game.previousBell = { x: center.x, y: center.y, w, h, time: nowMs };
     const speedMul = (game.timeLeft <= params.rushSeconds ? params.rushSpeedMul : 1) * params.elementSpeed;
     if (params.moveTrailBubbles) {
       const moveSpeed = Math.hypot(velX * w, velY * h);
@@ -23648,31 +24881,48 @@ void main() {
       }
     }
     for (const f of game.fish) {
+      const oldX = f.x, oldY = f.y;
       f.x += f.dir * f.speed * dt * speedMul;
-      f.y = clampY(f.baseY + Math.sin(nowMs * 1e-3 * f.bobSpeed + f.phase) * f.bobAmp, h, f.drawH);
-      if (f.x < -40) Object.assign(f, makeFish());
-      const fr = f.drawW * 0.34;
-      window.jellyCue?.contact(f, nowMs < game.diamondUntil && isInHitBowl(center, f.x, f.y, fr));
-      if (!invincible && isInHitBowl(center, f.x, f.y, fr)) {
+      f.phase += dt * f.bobSpeed;
+      f.driftPhase += dt * f.bobSpeed * 0.47;
+      const { lo, hi } = safeYRange(h, f.drawH);
+      const amp = Math.min(f.bobAmp, (hi - lo) / 2);
+      const mid = Math.max(lo + amp, Math.min(hi - amp, f.baseY));
+      f.y = mid + amp * (0.82 * Math.sin(f.phase) + 0.18 * Math.sin(f.driftPhase));
+      const vy = amp * f.bobSpeed * (0.82 * Math.cos(f.phase) + 0.18 * 0.47 * Math.cos(f.driftPhase));
+      f.pitch = -Math.min(0.18, Math.max(-0.18, Math.atan2(vy, f.speed * speedMul) * 0.42));
+      const touching = crossesBell(center, prev, f, oldX, oldY, fishTouchesBell);
+      window.jellyCue?.contact(f, diamondActive && touching);
+      if (!diamondActive && touching) {
         if (tryDodge(nowMs)) {
-          f.x = w + f.drawW;
+          Object.assign(f, nextFish());
           continue;
         }
-        window.jellyCue?.play(game.defending ? "shield" : "fish");
-        const dmg = defenseAdjustedDamage(params.hitPenalty);
+        const extraBlock = game.defending && hasCombo("flex") ? 1 : 0;
+        const dmg = Math.max(0, defenseAdjustedDamage(params.hitPenalty) - extraBlock);
+        if (game.defending) hitGuard(center, f, nowMs, false, dmg);
+        else window.jellyCue?.play("fish");
+        if (dmg === 0) {
+          game.stats.blocks++;
+          Object.assign(f, nextFish());
+          continue;
+        }
         applyDamage(dmg);
-        game.invincibleUntil = nowMs + params.invincibleTime * 1e3;
-        invincible = true;
-        game.flashUntil = nowMs + 220;
-        game.jellyFlashUntil = nowMs + 700;
-        spawnDamageEffects(center.x, center.y, dmg, { defended: game.defending, base: params.hitPenalty });
         checkRebound(center.x, center.y);
-        f.x = w + f.drawW;
+        recordRunHit("\u5C0F\u9C7C", dmg);
+        if (!game.defending) {
+          if(game.points>0)flashScreen(false);
+          game.jellyFlashUntil=0;
+          impact=nowMs;fishHit=true;side=f.x<center.x?-1:1;spawnDamageEffects(center.x-48,Math.max(90,center.y-86),dmg);
+        }
+        Object.assign(f, nextFish());
         if (game.points <= 0) {
           settleGame();
           updateGameHud();
           return;
         }
+      } else if (f.x < -f.drawW / 2) {
+        Object.assign(f, nextFish());
       }
     }
     const rushOn = params.rushSeconds > 0;
@@ -23681,39 +24931,50 @@ void main() {
     if (game.bossSpawned < bossTarget) {
       game.bossTimer -= dt;
       const isLast = game.bossSpawned === bossTarget - 1;
-      if (game.bossTimer <= 0 && (!isLast || inRush || !rushOn)) {
-        game.bosses.push(makeBoss(isLast && rushOn));
+      const due = !opening && isLast && rushOn ? inRush : game.bossTimer <= 0;
+      if (due) {
+        game.bosses.push(makeBoss(isLast && inRush, opening));
         game.bossSpawned++;
-        if (!isLast) game.bossTimer = Math.max(3, params.gameDuration * 0.6 / Math.max(1, bossTarget - 1));
+        if (!isLast) game.bossTimer = Math.max(3, params.gameDuration * 0.75 / (bossTarget - 1));
       }
     }
     for (let i = game.bosses.length - 1; i >= 0; i--) {
       const b = game.bosses[i];
+      const oldX = b.x, oldY = b.y;
       b.x -= b.speed * dt * speedMul;
       b.phase = (b.phase + dt * 2 * Math.PI / b.swimPeriod) % (2 * Math.PI);
       const { lo, hi } = safeYRange(h, b.drawH);
       b.y = (lo + hi + (hi - lo) * Math.sin(b.phase)) / 2;
       const frame = bossFrameAt(b, nowMs);
-      if (b.x - b.drawW / 2 + b.drawW * (frame?.width ?? bossWidth) / bossWidth <= 0) {
-        game.bosses.splice(i, 1);
-        continue;
-      }
-      const touching = bossTouchesBell(center, b, frame);
+      const touching = crossesBell(center, b.contactResolved ? null : prev, b, oldX, oldY, bossTouchesBell, frame);
+      const exited = b.x - b.drawW / 2 + b.drawW * (frame?.width ?? bossWidth) / bossWidth <= 0;
+      if (exited) game.bosses.splice(i, 1);
       if (!touching) b.contactResolved = false;
-      window.jellyCue?.contact(b, nowMs < game.diamondUntil && touching);
-      if (touching && !b.contactResolved && !invincible) {
-        b.contactResolved = true;
-        if (tryDodge(nowMs)) continue;
-        window.jellyCue?.play(game.defending ? "shield" : "shark");
+      window.jellyCue?.contact(b, diamondActive && touching);
+      if (touching && !b.contactResolved && !diamondActive) {
+        if (tryDodge(nowMs)) {
+          b.contactResolved = bossTouchesBell(center, b, frame);
+          continue;
+        }
         const dmg = defenseAdjustedDamage(params.bossPenalty);
+        if (game.defending) hitGuard(center, b, nowMs, true, dmg);
+        else window.jellyCue?.play("shark");
         applyDamage(dmg);
-        if (dmg > 0) game.bosses.splice(i, 1);
-        game.invincibleUntil = nowMs + params.invincibleTime * 1e3;
-        invincible = true;
-        game.flashUntil = nowMs + 260;
-        game.jellyFlashUntil = nowMs + 700;
-        spawnBossHitEffects(center.x, center.y, dmg, { defended: game.defending, base: params.bossPenalty });
         checkRebound(center.x, center.y);
+        recordRunHit("\u9CA8\u9C7C", dmg);
+        if (game.defending && hasCombo("guard") && params.progressEnabled) {
+          game.runPearlShield += 2;
+          progress.pearls += 2;
+          game.stats.earned += 2;
+          saveProgress();
+          spawnHealEffects(center.x, center.y - 65, 2);
+        }
+        if (!exited && dmg > 0) game.bosses.splice(i, 1);
+        if (!game.defending) {
+          game.flashUntil = nowMs + 260;
+          game.jellyFlashUntil=0;
+          impact=nowMs;fishHit=false;side=b.x<center.x?-1:1;spawnBossHitEffects(center.x-48,Math.max(90,center.y-86),dmg);
+        }
         if (game.points <= 0) {
           settleGame();
           updateGameHud();
@@ -23724,13 +24985,20 @@ void main() {
     const ctrlTarget = Math.max(0, Math.round(params.controlCount));
     game.controlTimer -= dt;
     if (game.controlTimer <= 0 && game.controllers.length < ctrlTarget) {
-      game.controllers.push(makeController());
+      const c = makeController();
+      if (opening) {
+        c.x = opening.x;
+        c.y = c.baseY = opening.octopusY;
+        c.phase = 0;
+      }
+      game.controllers.push(c);
       game.controlTimer = 2 + Math.random() * 2;
     }
     for (let i = game.controllers.length - 1; i >= 0; i--) {
       const c = game.controllers[i];
       c.x -= c.speed * dt * speedMul;
-      c.y = clampY(c.baseY + Math.sin(nowMs * 1e-3 * c.bobSpeed + c.phase) * c.bobAmp * 0.35, h, c.drawH);
+      c.phase += dt * c.bobSpeed;
+      c.y = clampY(c.baseY + Math.sin(c.phase) * c.bobAmp * 0.35, h, c.drawH);
       if (c.x < -c.drawW) {
         game.controllers.splice(i, 1);
         game.controlTimer = 2 + Math.random() * 2;
@@ -23738,6 +25006,10 @@ void main() {
       }
       const fr = c.drawW * 0.32;
       if (isInHitBowl(center, c.x, c.y, fr)) {
+        if (nowMs < game.controlUntil) {
+          game.controllers.splice(i, 1);
+          continue;
+        }
         if (tryDodge(nowMs)) {
           game.controllers.splice(i, 1);
           game.controlTimer = 2 + Math.random() * 2;
@@ -23745,6 +25017,10 @@ void main() {
         }
         game.frozenFollowX = smoothFollowX;
         game.frozenFollowY = smoothFollowY;
+        if (inputMode === "keyboard") {
+          targetFollowX = game.frozenFollowX;
+          targetFollowY = game.frozenFollowY;
+        }
         game.controlUntil = nowMs + params.controlSeconds * 1e3;
         window.jellyCue?.play("freeze");
         spawnControlEffects(center.x, center.y);
@@ -23768,7 +25044,7 @@ void main() {
       f.drawH = plan.drawH;
       f.img = plan.img;
       f.x = asciiCanvas.width + f.drawW;
-      game.healFlowers.push(f);
+      addHealCat(f);
     }
     for (let i = game.healFlowers.length - 1; i >= 0; i--) {
       const fl = game.healFlowers[i];
@@ -23783,32 +25059,44 @@ void main() {
       const dy = fl.y - center.y;
       if (Math.hypot(dx, dy) < center.r + fr) {
         const wasFull = game.points >= effectiveMaxPoints() - 1e-6;
-        game.points = Math.min(effectiveMaxPoints(), game.points + params.flowerBonus);
+        game.stats.cats++;
+        if (wasFull) game.stats.fullCats++;
+        if (game.goldCatCharge < GOLD_CAT_TARGET && hasCombo("goldenCat")) game.goldCatCharge++;
+        const multiplier = fl.golden ? 2 : 1;
+        const extraLife = wasFull && game.difficulty === params.difficultyMax - 1;
+        if (extraLife) {
+          game.catPoints++;
+          game.points++;
+        }
+        const restored = wasFull ? 0 : Math.min(effectiveMaxPoints() - game.points, params.flowerBonus * multiplier);
+        game.points += restored;
         game.healFlashUntil = nowMs + 400;
         let pearlGain = 0;
-        if (wasFull && params.progressEnabled && params.fullHpCatPearl > 0) {
-          pearlGain = Math.max(1, Math.round(params.fullHpCatPearl));
+        if (wasFull && params.progressEnabled) {
+          pearlGain = catPearls(game.difficulty) * multiplier;
           progress.pearls += pearlGain;
           game.runPearlCat += pearlGain;
+          game.stats.earned += pearlGain;
           saveProgress();
         }
         if (pearlGain || !wasFull) window.jellyCue?.play(pearlGain ? "pearl" : "heal");
-        spawnHealEffects(fl.x, fl.y, pearlGain);
+        spawnHealEffects(fl.x, fl.y, pearlGain, extraLife, restored, fl.golden);
         game.healFlowers.splice(i, 1);
       }
     }
     updateGameHud();
   }
   function drawResultJellyfish(nowMs) {
-    if (!game.over && game.started) return;
-    const won = game.started ? game.won : true;
+    if (!game.over || game.finaleActive || game.levelIntroOpen || game.runSummaryOpen || game.rewardOpen) return;
+    const won = game.won;
     const w = asciiCanvas.width, h = asciiCanvas.height;
     const t = Math.max(0, (nowMs - game.winStart) / 1e3);
-    const R = Math.max(60, Math.min(110, Math.min(w, h) * 0.13));
-    const cell = Math.max(4, Math.round(R / 9));
+    const panelTop = goTitleEl.parentElement.getBoundingClientRect().top;
+    if (panelTop < 60) return;
+    const cell = Math.max(2, Math.min(7, Math.floor((panelTop - 30) / 21), Math.round(Math.min(w, h) / 118)));
     const px = (n) => Math.round(n * cell);
     const cx = w / 2 + Math.sin(t * (won ? 1.1 : 0.7)) * Math.min(won ? 28 : 14, w * 0.03);
-    const cy = h * 0.23 + (won ? Math.sin(t * 1.9) * 12 : Math.sin(t * 0.9) * 6 + (1 - Math.exp(-t * 0.4)) * 10);
+    const cy = panelTop - cell * 11 - 14 + (won ? Math.sin(t * 1.9) * 8 : Math.sin(t * 0.9) * 4 + (1 - Math.exp(-t * 0.4)) * 5);
     const tilt = won ? Math.sin(t * 1.9) * 0.08 : Math.sin(t * 0.8) * 0.05;
     const C = won ? {
       edge: "#c94f87",
@@ -23919,128 +25207,239 @@ void main() {
     }
     asciiCtx.restore();
   }
-  function drawDefenseShield(nowMs) {
-    const c = jellyScreenCenter(params.jellyScale);
-    const pulse = 1 + 0.055 * Math.sin(nowMs * 9e-3);
-    const r = Math.max(18, c.rVisual * 1.5 * pulse);
-    asciiCtx.save();
-    asciiCtx.translate(c.x, c.y);
-    asciiCtx.setLineDash([7, 5]);
-    asciiCtx.lineDashOffset = -(nowMs * 0.035) % 12;
-    asciiCtx.strokeStyle = "rgba(255,64,160,0.92)";
-    asciiCtx.lineWidth = 2.5;
-    asciiCtx.shadowColor = "rgba(255,64,160,0.75)";
-    asciiCtx.shadowBlur = 14;
-    asciiCtx.beginPath();
-    asciiCtx.arc(0, 0, r, 0, Math.PI * 2);
-    asciiCtx.stroke();
-    asciiCtx.setLineDash([3, 7]);
-    asciiCtx.lineDashOffset = nowMs * 0.02 % 10;
-    asciiCtx.strokeStyle = "rgba(123,224,255,0.55)";
-    asciiCtx.lineWidth = 1.5;
-    asciiCtx.shadowColor = "rgba(123,224,255,0.6)";
-    asciiCtx.shadowBlur = 8;
-    asciiCtx.beginPath();
-    asciiCtx.arc(0, 0, r * 0.86, 0, Math.PI * 2);
-    asciiCtx.stroke();
-    asciiCtx.setLineDash([]);
-    asciiCtx.font = '15px "Courier New", monospace';
-    asciiCtx.textAlign = "center";
-    asciiCtx.textBaseline = "middle";
-    asciiCtx.fillStyle = "#ff8ac4";
-    asciiCtx.shadowColor = "rgba(255,64,160,0.9)";
-    asciiCtx.shadowBlur = 10;
-    const glyphs = ["\u2726", "\u25C7", "\u2727", "\u2661"];
-    for (let i = 0; i < 6; i++) {
-      const a = nowMs * 16e-4 + i * Math.PI / 3;
-      asciiCtx.fillText(glyphs[i % glyphs.length], Math.cos(a) * r, Math.sin(a) * r);
+  var CAT_RIM_PAD = 6;
+  var goldenCatRim;
+  function makeGoldenCatRim(img) {
+    const w = 108, h = Math.round(w * img.naturalHeight / img.naturalWidth);
+    const rim = document.createElement("canvas");
+    rim.width = w;
+    rim.height = h;
+    const mask = rim.getContext("2d");
+    mask.drawImage(img, 0, 0, w, h);
+    mask.globalCompositeOperation = "source-in";
+    mask.fillStyle = "#ffda46";
+    mask.fillRect(0, 0, w, h);
+    const sprite = document.createElement("canvas");
+    const pad = CAT_RIM_PAD;
+    sprite.width = w + 2 * pad;
+    sprite.height = h + 2 * pad;
+    const ctx = sprite.getContext("2d");
+    function stamp(radius) {
+      for (let i = 0; i < 16; i++) {
+        const a = i * Math.PI / 8;
+        ctx.drawImage(rim, pad + Math.round(radius * Math.cos(a)), pad + Math.round(radius * Math.sin(a)));
+      }
     }
-    asciiCtx.font = '700 13px "Press Start 2P", "Courier New", monospace';
-    asciiCtx.fillStyle = "#ffffff";
-    asciiCtx.shadowColor = "rgba(255,64,160,0.95)";
-    asciiCtx.shadowBlur = 12;
-    asciiCtx.fillText("SHIELD ON", 0, -r - 16);
-    asciiCtx.restore();
+    stamp(pad);
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.drawImage(rim, pad, pad);
+    stamp(2);
+    return sprite;
   }
-  function drawDiamondAura(nowMs) {
-    if (nowMs >= game.diamondUntil) return;
-    const c = jellyScreenCenter(params.jellyScale);
-    const left = Math.max(0, game.diamondUntil - nowMs);
-    const total = Math.max(0.05, game.diamondSec) * 1e3;
-    const t = Math.min(1, left / total);
-    const pulse = 1 + 0.07 * Math.sin(nowMs * 0.016);
-    const r = Math.max(20, c.rVisual * 1.62 * pulse);
-    const fade = 0.35 + 0.65 * t;
-    asciiCtx.save();
-    asciiCtx.translate(c.x, c.y);
-    asciiCtx.setLineDash([10, 6]);
-    asciiCtx.lineDashOffset = -(nowMs * 0.06) % 16;
-    asciiCtx.strokeStyle = `rgba(255,212,94,${(0.95 * fade).toFixed(3)})`;
-    asciiCtx.lineWidth = 3;
-    asciiCtx.shadowColor = `rgba(255,212,94,${(0.85 * fade).toFixed(3)})`;
-    asciiCtx.shadowBlur = 20;
-    asciiCtx.beginPath();
-    asciiCtx.arc(0, 0, r, 0, Math.PI * 2);
-    asciiCtx.stroke();
-    asciiCtx.setLineDash([4, 8]);
-    asciiCtx.lineDashOffset = nowMs * 0.04 % 12;
-    asciiCtx.strokeStyle = `rgba(255,240,170,${(0.6 * fade).toFixed(3)})`;
-    asciiCtx.lineWidth = 1.5;
-    asciiCtx.shadowBlur = 10;
-    asciiCtx.beginPath();
-    asciiCtx.arc(0, 0, r * 0.84, 0, Math.PI * 2);
-    asciiCtx.stroke();
-    asciiCtx.setLineDash([]);
-    const coreR = Math.max(3, r * 0.13);
-    asciiCtx.fillStyle = `rgba(255,248,210,${(0.9 * fade).toFixed(3)})`;
-    asciiCtx.shadowColor = `rgba(255,212,94,${(0.95 * fade).toFixed(3)})`;
-    asciiCtx.shadowBlur = 18;
-    asciiCtx.beginPath();
-    asciiCtx.arc(0, 0, coreR, 0, Math.PI * 2);
-    asciiCtx.fill();
-    asciiCtx.font = '14px "Courier New", monospace';
-    asciiCtx.textAlign = "center";
-    asciiCtx.textBaseline = "middle";
-    asciiCtx.fillStyle = `rgba(255,224,130,${(0.9 * fade).toFixed(3)})`;
-    asciiCtx.shadowColor = `rgba(255,212,94,${(0.8 * fade).toFixed(3)})`;
-    asciiCtx.shadowBlur = 12;
-    const glyphs = ["\u2726", "\u2727", "\u2605", "\u2736"];
-    for (let i = 0; i < 4; i++) {
-      const a = nowMs * 32e-4 + i * Math.PI / 2;
-      asciiCtx.fillText(glyphs[i % glyphs.length], Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.62);
+  function drawGoldenCatEffects(cat, nowMs) {
+    if (!goldenCatRim) goldenCatRim = makeGoldenCatRim(cat.img);
+    const ctx = asciiCtx, sprite = goldenCatRim;
+    const w = cat.drawW * sprite.width / (sprite.width - 2 * CAT_RIM_PAD);
+    const h = cat.drawH * sprite.height / (sprite.height - 2 * CAT_RIM_PAD);
+    const t = nowMs * 1e-3 + cat.phase;
+    ctx.save();
+    ctx.translate(cat.x, cat.y);
+    ctx.drawImage(sprite, -w / 2, -h / 2, w, h);
+    for (let i = 0; i < 7; i++) {
+      const a = i * Math.PI * 2 / 7 + t * 0.42;
+      const sparkle = (1 + Math.sin(t * 5 + i * 2.4)) * 0.5;
+      const x = Math.round(Math.cos(a) * w * 0.62);
+      const y = Math.round(Math.sin(a) * h * 0.59);
+      const size = 1 + Math.round(4 * sparkle);
+      ctx.globalAlpha = 0.35 + sparkle * 0.65;
+      ctx.fillStyle = "#ffd443";
+      ctx.fillRect(x - size, y - 1, 2 * size, 2);
+      ctx.fillRect(x - 1, y - size, 2, 2 * size);
+      ctx.fillStyle = "#fffde0";
+      ctx.fillRect(x - 1, y - 1, 2, 2);
     }
-    asciiCtx.restore();
+    ctx.restore();
   }
-  function drawHitboxOutline() {
-    if (!params.showHitboxOutline || !game.started || game.over || introIsActive()) return;
+  function guardRadius(c) {
+    return c.r * 1.24;
+  }
+  function drawAbilityTimers(nowMs) {
+    if (introIsActive()) return;
+    const invulnerable = nowMs < game.diamondUntil;
+    const guarding = game.defending && nowMs < game.defenseUntil;
+    const cooling = !invulnerable && nowMs < game.diamondReadyAt;
+    const frozen = nowMs < game.controlUntil;
+    const thawed = !frozen && game.controlUntil > 0 && nowMs - game.controlUntil < 750;
+    const showNotice = nowMs < diamondNoticeUntil;
+    const notice = showNotice && !diamondStacks() ? "\u9700\u91D1\u521A\u6C34\u6BCD\u5361" : showNotice && cooling ? "\u51B7\u5374 " + (Math.ceil((game.diamondReadyAt - nowMs) / 100) / 10).toFixed(1) + "s" : !mouseDefenseArmed && !guarding && !invulnerable ? "\u677E\u5F00\u5DE6\u952E" : "";
+    if (!invulnerable && !guarding && !frozen && !thawed && !notice) return;
+    const c = jellyScreenCenter(params.jellyScale);
+    const x = Math.round(c.x);
+    const ctx = asciiCtx;
+    const top = Math.round(c.y - (guarding && !invulnerable ? guardRadius(c) : c.r));
+    const direction = top < (frozen || thawed ? 128 : 106) ? 1 : -1;
+    const edge = direction < 0 ? top : Math.round(c.y);
+    let cy = edge + direction * 20;
+    ctx.save();
+    if (invulnerable || guarding) {
+      const remaining = invulnerable ? (game.diamondUntil - nowMs) / (game.diamondSec * 1e3) : (game.defenseUntil - nowMs) / (params.defenseDuration * 1e3);
+      const width = Math.min(40, 2 * Math.round(c.r * 0.4));
+      const y = edge + direction * (invulnerable ? 10 : 16);
+      ctx.fillStyle = "#17263b";
+      ctx.fillRect(x - width / 2, y, width, 3);
+      ctx.fillStyle = invulnerable ? "#f4c75f" : "#ff87bf";
+      ctx.fillRect(x - width / 2, y, Math.ceil(width * Math.min(1, remaining)), 3);
+      cy += direction * 10;
+    }
+    function label(text, color) {
+      ctx.font = 'bold 14px "Jelly Pixel", monospace';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const width = Math.ceil(ctx.measureText(text).width) + 16;
+      const cx = Math.max(width / 2, Math.min(x, asciiCanvas.width - width / 2));
+      ctx.fillStyle = "#07112ced";
+      ctx.fillRect(cx - width / 2, cy - 12, width, 23);
+      ctx.fillStyle = color;
+      ctx.fillText(text, cx, cy);
+      cy += direction * 26;
+    }
+    if (notice) label(notice, "#fff4d5");
+    if (frozen || thawed) {
+      label(
+        frozen ? "\u2744 " + (Math.ceil((game.controlUntil - nowMs) / 100) / 10).toFixed(1) + "s" : "\u89E3\u51BB",
+        frozen ? "#93dfff" : "#88ffdd"
+      );
+    }
+    ctx.restore();
+  }
+  var reducedGuardMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  function hitGuard(c, enemy, nowMs, shark, damage) {
+    const dx = enemy.x - c.x, dy = Math.max(0, c.y - enemy.y);
+    game.guardHitAt = nowMs;
+    game.guardHitSegment = Math.abs(dx) <= dy / Math.sqrt(3) ? 1 : dx < 0 ? 0 : 2;
+    game.guardHitPower = shark ? 1.25 : 1;
+    window.jellyCue?.play("shield", shark ? 0.83 : 1, shark ? 1 : 0.88);
+    const top = c.y - guardRadius(c);
+    const above = top > 140;
+    const y = above ? top - 37 : c.y + 37;
+    const vy = above ? -0.065 : 0.065;
+    for (const e of game.healEffects) {
+      if (e.defended && Math.abs(e.x - c.x) < 65 && Math.abs(e.y + e.vy * (nowMs - e.born) - y) < 20) {
+        e.y += above ? -20 : 20;
+      }
+    }
+    game.healEffects.push({
+      kind: damage ? "damageText" : "diamondText",
+      defended: true,
+      x: c.x,
+      y,
+      vy,
+      born: nowMs,
+      life: 620,
+      label: damage ? "AP-" + Math.round(damage) : "\u5F39\u6027\u62A4\u76FE \xB7 \u683C\u6321"
+    });
+  }
+  function drawGuard(c, nowMs) {
+    const hit = game.guardHitAt > 0;
+    const start = hit ? game.guardHitAt : game.defenseUntil - params.defenseDuration * 1e3;
+    const age = Math.max(0, nowMs - start);
+    const amplitude = Math.min(9, c.r * 0.14) * (hit ? -game.guardHitPower : 1);
+    const wave = reducedGuardMotion.matches || age >= 540 ? 0 : amplitude * Math.sin(age * Math.PI / 90) * Math.exp(-age / 200) * 1.22;
+    const third = Math.PI / 3;
+    const radius = guardRadius(c);
+    asciiCtx.setLineDash([]);
+    for (let i = 0; i < 3; i++) {
+      const offset = hit && i !== game.guardHitSegment ? wave * 0.38 : wave;
+      const room = i === 0 ? c.x : i === 2 ? asciiCanvas.width - c.x : Infinity;
+      const segmentRadius = Math.min(radius + (offset < 0 ? offset * 0.5 : offset), Math.max(1, room - 2.5));
+      const angle = Math.PI + i * third;
+const g=asciiCtx, mid=1.5*Math.PI, open=1-Math.pow(1-Math.min(1,(nowMs-game.defenseUntil+params.defenseDuration*1000)/215),3);
+const lo=Math.max(angle+.07,mid-open*1.57),hi=Math.min(angle+third-.07,mid+open*1.57);
+if(hi<=lo)continue;
+function stroke(r,l,h,color,w){if(h<=l)return;g.beginPath();g.arc(c.x,c.y,r,l,h);g.strokeStyle=color;g.lineWidth=w;g.stroke()}
+g.save();g.shadowBlur=7+2*Math.sin(nowMs*.009);g.shadowColor='#ff3988';
+stroke(segmentRadius,lo,hi,'#ff70b1',3.6);g.shadowBlur=0;
+stroke(segmentRadius-.7,lo,hi,'#fff0fa',1.45);
+stroke(segmentRadius-6,lo+.08,Math.min(hi,lo+.43),'#ffabd790',1);
+const a=lo+(hi-lo)*(.5+.42*Math.sin(nowMs*.003+i*2));
+const x=Math.round(c.x+Math.cos(a)*segmentRadius),y=Math.round(c.y+Math.sin(a)*segmentRadius);
+g.fillStyle='#fff';g.fillRect(x-3,y,7,1);g.fillRect(x,y-4,1,9);
+if(hit&&age<375){
+ g.globalAlpha=1-age/375;g.shadowBlur=10;g.shadowColor='#fff1cb';
+ const origin=Math.PI+(game.guardHitSegment+.5)*third;
+ for(const sign of [-1,1]){let q=origin+sign*age*.007;stroke(segmentRadius,Math.max(lo,q-.26),Math.min(hi,q+.26),'#fffbe5',5)}
+}
+g.restore();
+    }
+  }
+  let lastDome=null,burst=null;
+const rimButton=document.getElementById("rim-toggle"),rimKey="neonjelly.hitbox.v1";
+let rimNotice;
+function setRim(on,save=true){
+ params.showHitboxOutline=on;
+ rimButton.setAttribute("aria-checked",String(on));
+ rimButton.querySelector("span").textContent=on?"开启":"关闭";
+ if(save)try{localStorage.setItem(rimKey,on?"1":"0")}catch{}
+ if(save&&game.started&&!game.over){
+ rimNotice?.remove();
+ const note=rimNotice=document.createElement("div");note.setAttribute('role','status');
+ note.style.cssText="position:fixed;top:16%;left:50%;transform:translateX(-50%);background:#07132c;color:#94fce5;border:1px solid #377b83;z-index:99999;padding:6px 12px;pointer-events:none;font:14px monospace";
+ note.textContent="碰撞箱提示已"+(on?"开启":"关闭");document.body.append(note);setTimeout(()=>note.remove(),850)
+ }}
+let initialRim=true;try{initialRim=localStorage.getItem(rimKey)!=="0"}catch{}
+setRim(initialRim,false);
+rimButton.addEventListener("click",e=>{e.stopPropagation();setRim(!params.showHitboxOutline);rimButton.blur()});
+rimButton.addEventListener("keydown",e=>{if(e.code==="Space"||e.code==="Enter")e.stopPropagation()});
+window.addEventListener("keydown",e=>{
+ if(e.code!=="KeyV"||e.repeat||e.isComposing||e.ctrlKey||e.metaKey||e.altKey||!inputMode)return;
+ setRim(!params.showHitboxOutline)
+});
+function drawHitboxOutline(nowMs) {
+    if (introIsActive()) return;
+    const golden = nowMs < game.diamondUntil;
+    const guarding = !golden && game.defending && nowMs < game.defenseUntil;
+    if(guarding){lastDome=jellyScreenCenter(params.jellyScale);burst=null}
+else if(lastDome){burst={...lastDome,t:nowMs};lastDome=null}
+if(burst&&nowMs-burst.t<480){
+ const g=asciiCtx,u=(nowMs-burst.t)/480;g.save();g.textAlign='center';
+ for(let i=0;i<23;i++){
+ const a=Math.PI+(i+.5)*Math.PI/23,r=guardRadius(burst)+(12+i*17%36)*u;
+ g.globalAlpha=(1-u)**1.4;g.font=(8+i%4)+'px sans-serif';g.fillStyle=['#ff86bf','#fff2ff','#ffd2ef'][i%3];
+ g.fillText(['✦','♥','⋆','✧'][i%4],burst.x+r*Math.cos(a),burst.y+r*Math.sin(a)+u*u*34)
+ }g.restore()}
+if (!params.showHitboxOutline && !guarding) return;
     const c = jellyScreenCenter(params.jellyScale);
     const r = c.r;
     if (!(r > 2)) return;
     asciiCtx.save();
     asciiCtx.setTransform(1, 0, 0, 1, 0, 0);
-    asciiCtx.shadowColor = "rgba(255,64,160,0.55)";
-    asciiCtx.shadowBlur = 5;
-    asciiCtx.strokeStyle = "rgba(255,64,160,0.92)";
-    asciiCtx.lineWidth = 1.2;
-    asciiCtx.setLineDash([5, 4]);
-    asciiCtx.beginPath();
-    asciiCtx.arc(c.x, c.y, r, Math.PI, Math.PI * 2);
-    asciiCtx.closePath();
-    asciiCtx.stroke();
+    if (params.showHitboxOutline) {
+const g=asciiCtx;g.save();g.translate(c.x,c.y);
+const tint=golden?'#ffdc74':'#51f5d4';
+g.globalAlpha=guarding?.42:1;
+const stroke=(width,dashes,shape)=>{
+ g.setLineDash(dashes);g.beginPath();shape();g.strokeStyle='#060f20';g.lineWidth=width+2;g.stroke();g.strokeStyle=tint;g.lineWidth=width;g.stroke()
+};
+const arc=()=>g.arc(0,0,r,Math.PI,2*Math.PI);
+const base=()=>{g.moveTo(-r,0);g.lineTo(r,0)};
+const dot=(angle,size)=>{
+ const x=Math.round(Math.cos(angle)*r),y=Math.round(-Math.sin(angle)*r);
+ g.fillStyle='#090e21';g.fillRect(x-size-1,y-size-1,2*size+2,2*size+2);g.fillStyle=tint;g.fillRect(x-size,y-size,2*size,2*size)
+};
+stroke(1.7,[7,4],arc);stroke(1.25,[4,4],base);
+dot(0,2);dot(Math.PI,2);g.restore();
+}
+    if (guarding) drawGuard(c, nowMs);
     asciiCtx.restore();
   }
   function drawFishLayer(nowMs) {
     if (game.started && !game.over) {
+      if (eventActive("current")) drawCurrentWaves(asciiCtx, game.seaEvent, asciiCanvas.width, asciiCanvas.height);
       drawRangeBox(nowMs, params.jellyScale);
-      if (game.defending) drawDefenseShield(nowMs);
-      drawDiamondAura(nowMs);
-      drawHitboxOutline();
+      drawHitboxOutline(nowMs);
       asciiCtx.save();
       for (const f of game.fish) {
-        const yy = f.y;
-        if (f.img.complete && f.img.naturalWidth) {
-          asciiCtx.drawImage(f.img, f.x - f.drawW / 2, yy - f.drawH / 2, f.drawW, f.drawH);
-        }
+        if (f.img.complete && f.img.naturalWidth) drawFish(asciiCtx, f);
       }
       for (const b of game.bosses) {
         const frame = bossFrameAt(b, nowMs);
@@ -24066,10 +25465,12 @@ void main() {
       for (const fl of game.healFlowers) {
         const yy = fl.y;
         if (fl.img.complete && fl.img.naturalWidth) {
+          if (fl.golden) drawGoldenCatEffects(fl, nowMs);
           asciiCtx.drawImage(fl.img, fl.x - fl.drawW / 2, yy - fl.drawH / 2, fl.drawW, fl.drawH);
         }
       }
       asciiCtx.restore();
+      drawSeaEvent();
     }
     asciiCtx.save();
     asciiCtx.textAlign = "center";
@@ -24088,46 +25489,10 @@ void main() {
       const px = eff.x + (eff.vx || 0) * age + wobble;
       const py = eff.y + (eff.vy || 0) * age;
       asciiCtx.globalAlpha = alpha;
-      if (eff.kind === "shieldHit") {
-        asciiCtx.save();
-        asciiCtx.translate(px, py);
-        asciiCtx.strokeStyle = "#ff40a0";
-        asciiCtx.lineWidth = Math.max(1, 4 * (1 - t));
-        asciiCtx.shadowColor = "rgba(255,64,160,0.95)";
-        asciiCtx.shadowBlur = 18;
-        asciiCtx.beginPath();
-        asciiCtx.arc(0, 0, 16 + t * 58, 0, Math.PI * 2);
-        asciiCtx.stroke();
-        asciiCtx.restore();
-      } else if (eff.kind === "defenseShard") {
-        const size = Math.round(15 + t * 6);
-        asciiCtx.font = `${size}px "Courier New", monospace`;
-        asciiCtx.shadowColor = "rgba(255,64,160,0.95)";
-        asciiCtx.shadowBlur = 12;
-        asciiCtx.lineWidth = 3;
-        asciiCtx.strokeStyle = "#000";
-        asciiCtx.strokeText(eff.glyph || "\u2726", px, py);
-        asciiCtx.fillStyle = t < 0.5 ? "#ffffff" : "#ff8ac4";
-        asciiCtx.fillText(eff.glyph || "\u2726", px, py);
-      } else if (eff.kind === "defenseText") {
-        const pop = t < 0.18 ? 0.55 + t / 0.18 * 0.6 : 1.15 - (t - 0.18) / 0.82 * 0.2;
-        const size = 15;
-        asciiCtx.save();
-        asciiCtx.translate(px, py);
-        asciiCtx.scale(pop, pop);
-        asciiCtx.font = `700 ${size}px "Press Start 2P", "Courier New", monospace`;
-        asciiCtx.lineWidth = 4;
-        asciiCtx.strokeStyle = "#000";
-        asciiCtx.shadowColor = "rgba(255,64,160,0.95)";
-        asciiCtx.shadowBlur = 16;
-        asciiCtx.strokeText(eff.label, 0, 0);
-        asciiCtx.fillStyle = "#ff40a0";
-        asciiCtx.fillText(eff.label, 0, 0);
-        asciiCtx.restore();
-      } else if (eff.kind === "heart") {
+      if (eff.kind === "heart") {
         const pop = t < 0.35 ? t / 0.35 * 1.5 : 1.5 - (t - 0.35) / 0.65 * 0.6;
         const size = Math.round(20 * pop);
-        asciiCtx.font = `${size}px "Menlo", "Monaco", monospace`;
+        asciiCtx.font = `${size}px "Jelly Pixel", monospace`;
         asciiCtx.fillStyle = eff.hue;
         asciiCtx.shadowColor = eff.hue;
         asciiCtx.shadowBlur = 12;
@@ -24175,10 +25540,10 @@ void main() {
       } else if (eff.kind === "text" || eff.kind === "damageText") {
         const isDamage = eff.kind === "damageText";
         const defended = !!eff.defended;
-        const size = Math.round(20 + t * 8);
-        asciiCtx.font = `700 ${size}px "Courier New", monospace`;
+        const size = defended ? 16 : Math.round(20 + t * 8);
+        asciiCtx.font = `${size}px "Jelly Pixel", monospace`;
         asciiCtx.shadowColor = isDamage && !defended ? "rgba(120,120,120,0.8)" : "rgba(255,64,160,0.9)";
-        asciiCtx.shadowBlur = 14;
+        asciiCtx.shadowBlur = defended ? 4 : 14;
         asciiCtx.lineWidth = 3;
         asciiCtx.strokeStyle = "#000";
         asciiCtx.strokeText(eff.label, px, py);
@@ -24191,7 +25556,7 @@ void main() {
         asciiCtx.fillText(eff.label, px, py);
       } else if (eff.kind === "diamondText") {
         const size = Math.round(20 + t * 8);
-        asciiCtx.font = `700 ${size}px "Courier New", monospace`;
+        asciiCtx.font = `${size}px "Jelly Pixel", monospace`;
         asciiCtx.shadowColor = "rgba(255,212,94,0.95)";
         asciiCtx.shadowBlur = 16;
         asciiCtx.lineWidth = 3;
@@ -24229,13 +25594,13 @@ void main() {
         const size = Math.round(18 * pop);
         asciiCtx.save();
         asciiCtx.translate(px, py);
-        asciiCtx.font = `700 ${size}px "Press Start 2P", "Courier New", monospace`;
+        asciiCtx.font = `700 ${size}px "Press Start 2P", "Jelly Pixel", monospace`;
         asciiCtx.lineWidth = 4;
         asciiCtx.strokeStyle = "#000";
-        asciiCtx.shadowColor = "rgba(255,255,255,0.85)";
+        asciiCtx.shadowColor = eff.golden ? "#ff9c00" : "rgba(255,255,255,0.85)";
         asciiCtx.shadowBlur = 18;
         asciiCtx.strokeText(eff.label, 0, 0);
-        asciiCtx.fillStyle = "#ffffff";
+        asciiCtx.fillStyle = eff.golden ? "#ffe572" : "#ffffff";
         asciiCtx.fillText(eff.label, 0, 0);
         asciiCtx.restore();
       } else if (eff.kind === "bigSnow") {
@@ -24307,25 +25672,15 @@ void main() {
         asciiCtx.save();
         asciiCtx.translate(px, py);
         asciiCtx.scale(pop, pop);
-        asciiCtx.font = `700 ${size}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+        asciiCtx.font = `${size}px "Jelly Pixel", monospace`;
         asciiCtx.lineWidth = 5;
         asciiCtx.strokeStyle = "#000";
         asciiCtx.shadowColor = "rgba(255,40,60,0.95)";
         asciiCtx.shadowBlur = 18;
         asciiCtx.strokeText(eff.label, 0, 0);
-        asciiCtx.fillStyle = eff.defended ? "#ff40a0" : "#ff2b3d";
+        asciiCtx.fillStyle = "#ff2b3d";
         asciiCtx.fillText(eff.label, 0, 0);
         asciiCtx.restore();
-      } else if (eff.kind === "controlText") {
-        const size = Math.round(19 + t * 7);
-        asciiCtx.font = `700 ${size}px "Courier New", monospace`;
-        asciiCtx.shadowColor = "rgba(60,170,255,0.9)";
-        asciiCtx.shadowBlur = 14;
-        asciiCtx.lineWidth = 3;
-        asciiCtx.strokeStyle = "#000";
-        asciiCtx.strokeText(eff.label, px, py);
-        asciiCtx.fillStyle = "#5bcdf7";
-        asciiCtx.fillText(eff.label, px, py);
       } else if (eff.kind === "confetti") {
         const sz = eff.size || 6;
         const rot = (eff.rot || 0) + (eff.vr || 0) * age;
@@ -24340,7 +25695,7 @@ void main() {
       } else if (eff.kind === "winStar") {
         const pop = t < 0.3 ? t / 0.3 * 1.3 : 1.3 - (t - 0.3) / 0.7 * 0.5;
         const size = Math.max(2, Math.round((eff.size || 14) * pop));
-        asciiCtx.font = `${size}px "Menlo", "Monaco", monospace`;
+        asciiCtx.font = `${size}px "Jelly Pixel", monospace`;
         asciiCtx.fillStyle = eff.color;
         asciiCtx.shadowColor = eff.color;
         asciiCtx.shadowBlur = 12;
@@ -24354,13 +25709,14 @@ void main() {
           sizeFactor = grow * followScale;
         }
         const size = Math.max(5, Math.round(eff.r * 3.4 * 1.2 * sizeFactor));
-        asciiCtx.font = `${size}px "Menlo", "Monaco", monospace`;
+        asciiCtx.font = `${size}px "Jelly Pixel", monospace`;
         asciiCtx.shadowBlur = 0;
         asciiCtx.fillStyle = asciiJellyColor(0.82, 0.45);
         asciiCtx.fillText(eff.ch || "\u2665", px, py);
       }
     }
     asciiCtx.restore();
+    if (game.started && !game.over) drawAbilityTimers(nowMs);
     drawResultJellyfish(nowMs);
     if (nowMs < game.flashUntil) {
       asciiCtx.save();
@@ -24383,11 +25739,9 @@ void main() {
     modePromptEl.classList.add("hidden");
     const keyboard = mode === "keyboard";
     const cn = keyboard ? "\u952E\u76D8\u63A7\u5236" : "\u9F20\u6807\u63A7\u5236";
-    const en = keyboard ? "WASD CONTROL" : "MOUSE CONTROL";
-    const moveText = keyboard ? "\u4F7F\u7528 WASD \u4E0A\u4E0B\u5DE6\u53F3\u79FB\u52A8" : "\u79FB\u52A8\u9F20\u6807\u63A7\u5236\u6C34\u6BCD";
-    if (startSubEl) startSubEl.textContent = `\u5B57\u7B26\u6C34\u6BCD \xB7 ${cn} / ${en}`;
-    if (ruleMoveEl) ruleMoveEl.textContent = `${moveText} \u2192 \u8EB2\u907F\u969C\u788D`;
-    if (startHintEl) startHintEl.textContent = "\u70B9\u51FB\u753B\u9762 \u6216 \u6309\u7A7A\u683C / CLICK OR PRESS SPACE TO START";
+    startSubEl.textContent = cn + (keyboard ? "\u3000/\u3000WASD" : "\u3000/\u3000MOUSE");
+    ruleMoveEl.firstElementChild.textContent = keyboard ? "\u6309\u4F4F WASD" : "\u79FB\u52A8\u9F20\u6807";
+    if (startHintEl) startHintEl.textContent = "\u70B9\u51FB\u753B\u9762\u6216\u6309\u7A7A\u683C\u5F00\u59CB";
     updateGameHud();
   }
   function bindControlChoice(id, mode) {
@@ -24411,19 +25765,19 @@ void main() {
     if (inputMode) startGame();
   });
   bindStartReset();
-  gameOverEl.addEventListener("click", () => advanceAfterResult(performance.now()));
+  goAgainEl.addEventListener("click", () => advanceAfterResult(performance.now()));
   document.getElementById("li-start").addEventListener("click", (e) => {
     e.stopPropagation();
     closeLevelIntro(performance.now());
   });
-  finaleEl.addEventListener("click", () => endFinale());
+  finConfirmEl.addEventListener("click", endFinale);
   qpStayEl.addEventListener("click", (e) => {
     e.stopPropagation();
     stayForReward();
   });
   qpQuitEl.addEventListener("click", (e) => {
     e.stopPropagation();
-    quitToStart();
+    confirmShopExit();
   });
   if (rsConfirmEl) rsConfirmEl.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -24433,80 +25787,94 @@ void main() {
     e.stopPropagation();
     rerollReward();
   });
-  if (ubBtnEl) ubBtnEl.addEventListener("click", (e) => {
-    e.stopPropagation();
-    toggleRewardPage();
-  });
   if (skBtnEl) skBtnEl.addEventListener("click", (e) => {
     e.stopPropagation();
-    skipReward(performance.now());
+    finishShopping(performance.now());
   });
   window.addEventListener("keydown", (e) => {
+    if (startHelp.open) return;
+    if (!game.started && e.target.closest?.(".start-tools button")) return;
     if (!inputMode) {
       if (e.code === "Digit1" || e.code === "Numpad1") chooseControl("mouse");
       else if (e.code === "Digit2" || e.code === "Numpad2") chooseControl("keyboard");
       return;
     }
-    if (game.paused) {
+    if (game.paused && !isLuckyShop()) {
+      if (e.target === pauseQuitEl && (e.code === "Enter" || e.code === "Space")) {
+        if (e.repeat) e.preventDefault();
+        return;
+      }
       if (e.code === "Space" || e.code === "Enter" || e.code === "KeyY") {
         e.preventDefault();
         closePause(performance.now());
       }
       return;
     }
-    if (game.finaleActive) {
-      endFinale();
-      return;
-    }
-    if (game.levelIntroOpen) {
-      if (e.code === "Space" || e.code === "Enter") closeLevelIntro(performance.now());
-      return;
-    }
-    if (game.runSummaryOpen) {
-      if (e.code === "Space" || e.code === "Enter") {
-        e.preventDefault();
-        closeRunSummary(performance.now());
-      }
+    if (game.finaleActive || game.levelIntroOpen || game.runSummaryOpen || game.over && !game.rewardOpen && !game.quitPromptOpen) {
+      if (e.repeat && (e.code === "Space" || e.code === "Enter")) e.preventDefault();
       return;
     }
     if (game.quitPromptOpen) {
+      if (e.repeat) {
+        e.preventDefault();
+        return;
+      }
       if (e.code === "Escape" || e.code === "Digit1" || e.code === "Numpad1") stayForReward();
-      else if (e.code === "Digit2" || e.code === "Numpad2") quitToStart();
+      else if (!e.repeat && (e.code === "Digit2" || e.code === "Numpad2")) confirmShopExit();
       return;
     }
     if (game.rewardOpen) {
-      if (game.rewardJustUnlockedId || game.rewardTakingId) return;
-      const n = game.rewardCards.length;
+      if (!comboListEl.hidden) {
+        if (e.code === "Escape") {
+          e.preventDefault();
+          showCombos(false);
+          comboToggleEl.focus({ preventScroll: true });
+        }
+        return;
+      }
+      if (isLuckyShop() && e.code === "Escape") {
+        e.preventDefault();
+        if (!e.repeat) finishShopping(performance.now());
+        return;
+      }
+      if (!/^(KeyR|KeyS|Digit[1-3]|Numpad[1-3]|ArrowLeft|ArrowRight|Enter|Space)$/.test(e.code)) return;
+      e.preventDefault();
+      if (shopBusy() || e.repeat) return;
       if (e.code === "KeyR") {
         rerollReward();
         return;
       }
-      if (e.code === "KeyZ") {
-        toggleRewardPage();
-        return;
-      }
       if (e.code === "KeyS") {
-        skipReward(performance.now());
+        finishShopping(performance.now());
         return;
       }
-      if (/^Digit[1-9]$/.test(e.code)) {
-        const idx = Number(e.code.slice(5)) - 1;
-        if (idx >= 0 && idx < n) {
-          game.rewardPick = idx;
-          confirmReward(performance.now());
+      if (e.code === "Enter" || e.code === "Space") {
+        if (rewardOverlayEl.contains(e.target) && e.target.matches("button")) {
+          e.target.click();
+          return;
         }
-      } else if (e.code === "ArrowLeft") {
-        selectRewardCard((game.rewardPick - 1 + n) % n);
-      } else if (e.code === "ArrowRight") {
-        selectRewardCard((game.rewardPick + 1) % n);
-      } else if (e.code === "Enter" || e.code === "Space") {
-        confirmReward(performance.now());
+        payAndTakeCard(game.rewardCards[game.rewardPick], game.rewardPick);
+        return;
       }
+      if (e.code.startsWith("Arrow")) {
+        const n = game.rewardCards.length, dir = e.code === "ArrowLeft" ? -1 : 1;
+        for (let i2 = 1; i2 <= n; i2++) {
+          const j = (game.rewardPick + n + dir * i2) % n;
+          if (availableInShop(game.rewardCards[j])) {
+            selectRewardCard(j);
+            break;
+          }
+        }
+        return;
+      }
+      const i = Number(e.code.slice(-1)) - 1;
+      payAndTakeCard(game.rewardCards[i], i);
       return;
     }
-    if (!game.started && (e.code === "Space" || e.code === "Enter")) startGame();
-    else if (game.started && game.over && (e.code === "Space" || e.code === "Enter")) advanceAfterResult(performance.now());
-    else if (game.started && !game.over) {
+    if (!game.started && (e.code === "Space" || e.code === "Enter")) {
+      e.preventDefault();
+      if (!e.repeat) startGame();
+    } else if (game.started && !game.over) {
       if (e.code === "Space" || e.code === "KeyP" || e.code === "Escape") {
         e.preventDefault();
         openPause(performance.now());
@@ -24530,29 +25898,40 @@ void main() {
     });
   }
   game.winStart = performance.now();
-  resetFish();
-  resetHealFlowers();
   updateGameHud();
-  var defenseShieldSince = 0;
   function resetDefense() {
+    skillButtons = 0;
+    pendingDiamondAt = 0;
+    diamondNoticeUntil = 0;
+    diamondWasActive = false;
+    keyLeftHeld = keyRightHeld = false;
+    keyLeftDownAt = keyRightDownAt = 0;
+    mouseDefenseArmed = true;
     game.defending = false;
     game.defenseUntil = 0;
-    defenseShieldSince = 0;
+    game.guardHitAt = 0;
   }
   function setDefending(on, nowMs) {
     if (game.defending === on) return;
     game.defending = on;
+    game.guardHitAt = 0;
+    game.defenseUntil = on ? nowMs + params.defenseDuration * 1e3 : 0;
     if (on) {
-      defenseShieldSince = nowMs;
-      game.defenseUntil = nowMs + params.defenseDuration * 1e3;
-      spawnDefenseOnEffects();
-    } else {
-      defenseShieldSince = 0;
-      game.defenseUntil = 0;
+      diamondNoticeUntil = 0;
+      if (nowMs >= game.diamondUntil) window.jellyCue?.play("shield", 1.16, 0.46);
     }
   }
+  function updateAbilityInput(nowMs) {
+    if (!canUseAbilities()) return;
+    if (pendingDiamondAt && nowMs >= pendingDiamondAt) {
+      if (skillButtons & 2 && nowMs - pendingDiamondAt < 120) triggerDiamond(nowMs);
+      pendingDiamondAt = 0;
+    }
+    const active = nowMs < game.diamondUntil;
+    if (diamondWasActive && !active) window.jellyCue?.play("hover", 0.7, 0.32);
+    diamondWasActive = active;
+  }
   function defenseAdjustedDamage(base) {
-    if (performance.now() < game.diamondUntil) return 0;
     if (!game.defending) return base;
     const keep = Math.max(0, 1 - params.defenseReduction);
     return Math.max(1, Math.round(base * keep));
@@ -24564,41 +25943,34 @@ void main() {
     const c = RELIC_POOL.find((x) => x.id === "evade");
     return c ? relicLevel(c) : 0;
   }
-  function triggerDiamond(nowMs) {
-    if (game.over || game.paused || !game.started || introIsActive()) return false;
-    if (game.rewardOpen || game.rewardPending || game.quitPromptOpen || game.levelIntroOpen || game.runSummaryOpen) return false;
-    const stacks = diamondStacks();
-    if (stacks <= 0) return false;
-    const sec = Math.min(
+  function diamondDuration() {
+    return Math.min(
       Math.max(0.05, params.diamondMaxSec),
-      Math.max(0.05, params.diamondSecPerCard) * stacks
+      Math.max(0.05, params.diamondSecPerCard) * diamondStacks()
     );
+  }
+  function triggerDiamond(nowMs) {
+    if (!canUseAbilities()) return false;
+    const sec = diamondDuration();
+    if (sec <= 0 || nowMs < game.diamondReadyAt) return false;
+    if (nowMs < game.controlUntil && hasCombo("icebreak")) game.controlUntil = nowMs;
     game.diamondSec = sec;
     game.diamondUntil = nowMs + sec * 1e3;
-    if (nowMs >= game.lastDiamondNoticeUntil) {
-      game.lastDiamondNoticeUntil = nowMs + sec * 1e3;
-      const sc = jellyScreenCenter(params.jellyScale);
-      game.healEffects.push({
-        kind: "diamondText",
-        x: sc.x,
-        y: sc.y - 52,
-        vy: -0.04,
-        born: nowMs,
-        life: 900,
-        label: "\u2726 \u91D1\u521A\u6A21\u5F0F " + sec.toFixed(1) + "s!" + (stacks > 1 ? " \xD7" + stacks : "")
-      });
-    }
+    game.diamondReadyAt = game.diamondUntil + params.diamondCooldown * 1e3;
+    pendingDiamondAt = 0;
+    diamondNoticeUntil = 0;
+    diamondWasActive = true;
+    window.jellyCue?.play("click", 1.4, 0.65);
     return true;
   }
-  function dodgeStacks() {
-    const c = RELIC_POOL.find((x) => x.id === "dance");
-    return c ? relicLevel(c) : 0;
+  function dodgePercent() {
+    return params.dodgePercent[relicLevel(cardById("dance")) - 1] ?? 0;
   }
   function tryDodge(nowMs) {
-    const stacks = dodgeStacks();
-    if (stacks <= 0) return false;
-    const chance = Math.min(1, stacks * params.dodgeChancePerCard);
-    if (Math.random() >= chance) return false;
+    const chance = dodgePercent() / 100;
+    if (!chance || Math.random() >= chance) return false;
+    game.stats.dodges++;
+    if (hasCombo("ghost")) game.ghostUntil = nowMs + params.ghostSeconds * 1e3;
     const sc = jellyScreenCenter(params.jellyScale);
     game.healEffects.push({
       kind: "text",
@@ -24607,21 +25979,24 @@ void main() {
       vy: -0.05,
       born: nowMs,
       life: 900,
-      label: "\u224B \u95EA\u907F! DODGE"
+      label: nowMs < game.ghostUntil ? "\u5E7D\u7075\u6C34\u6BCD \xB7 \u52A0\u901F!" : "\u224B \u95EA\u907F! DODGE"
     });
     return true;
   }
+  function reboundHealth(base, level) {
+    return Math.max(1, Math.round(base * params.reboundPercent[level - 1] / 100));
+  }
   function checkRebound(x, y) {
-    if (progress.reboundUsed) return;
-    if ((progress.relics.rebound || 0) <= 0) return;
-    if (game.points <= 0 || game.points >= params.reboundThreshold) return;
+    const level = progress.relics.rebound || 0;
+    if (!level || progress.reboundUsed || game.points > 0) return;
     progress.reboundUsed = true;
-    const before = game.points;
-    const layers = progress.relics.rebound || 0;
-    const target = params.reboundTarget + params.reboundStackBonus * (layers - 1);
-    game.points = Math.min(effectiveMaxPoints(), target);
+    game.points = reboundHealth(params.maxPoints, level);
+    if (hasCombo("revive")) {
+      game.bonusPoints += 5;
+      game.points += 5;
+    }
     saveProgress();
-    spawnReboundEffects(x, y, Math.max(1, Math.round(game.points - before)));
+    spawnReboundEffects(x, y, game.points);
     updateGameHud();
   }
   function spawnReboundEffects(x, y, amount) {
@@ -24651,7 +26026,11 @@ void main() {
   }
   var clock = new Clock();
   var lastElapsed = 0;
-  function animate() {
+  document.addEventListener("visibilitychange", () => {
+    lastElapsed = clock.getElapsedTime();
+  });
+  const trail=Array.from({length:13},()=>({x:0,y:0}));let tracking=false,lean=0,pitch=0;
+function animate() {
     requestAnimationFrame(animate);
     if (params.charCellSize !== lastCellSize) {
       lastCellSize = params.charCellSize;
@@ -24659,42 +26038,58 @@ void main() {
     }
     const nowMs = performance.now();
     const elapsed = clock.getElapsedTime();
-    const dt = Math.min(0.05, Math.max(0, elapsed - lastElapsed));
+    if (document.hidden) return;
+    const dt = Math.min(0.5, Math.max(0, elapsed - lastElapsed));
     lastElapsed = elapsed;
-    updateKeyboardFollow(dt);
+    if(death){showDeath(nowMs);return}
+    if (isLuckyShop()) return;
+    updateAbilityInput(nowMs);
     if (game.defending && nowMs >= game.defenseUntil) {
       setDefending(false, nowMs);
       mouseDefenseArmed = false;
     }
     checkRewardIdle(nowMs);
-    if (game.roundBannerUntil && nowMs >= game.roundBannerUntil) hideRoundBanner();
-    if (game.finaleActive) {
-      if (nowMs - game.finaleStart >= params.finaleMs) endFinale();
-      else drawFinale(nowMs);
+    if (!game.paused && game.roundBannerUntil && nowMs >= game.roundBannerUntil) hideRoundBanner();
+    if (game.finaleActive && finConfirmEl.hidden) {
+      drawFinale(nowMs);
+      if (nowMs - game.finaleStart >= params.finaleMs) finConfirmEl.hidden = false;
     }
     const jellyScale = params.jellyScale;
     const introActiveNow = introIsActive();
-    const introIdleX = Math.sin(elapsed * 0.45) * 0.035;
-    const introIdleY = Math.cos(elapsed * 0.65) * 0.03;
-    const idleFollowX = lastFollowX + introIdleX;
-    const idleFollowY = lastFollowY + introIdleY;
+    const full = jellyFullRange(jellyScale);
+    const playing = game.started && !game.over && !introActiveNow;
     const controlled = nowMs < game.controlUntil;
-    const pointerActive = leftDetected && !introActiveNow;
-    const goalFX = controlled ? game.frozenFollowX : introActiveNow ? introIdleX : pointerActive ? targetFollowX : idleFollowX;
-    const goalFY = controlled ? game.frozenFollowY : introActiveNow ? introIdleY : pointerActive ? targetFollowY : idleFollowY;
-    if (controlled) {
-      smoothFollowX = game.frozenFollowX;
-      smoothFollowY = game.frozenFollowY;
-    } else {
-      const gap = Math.hypot(goalFX - smoothFollowX, goalFY - smoothFollowY);
-      const catchUp = 1 + Math.min(1.6, gap * 1.8);
-      const alpha = 1 - Math.pow(1 - params.smoothness, Math.max(0.2, dt * 60 * catchUp));
-      smoothFollowX += (goalFX - smoothFollowX) * alpha;
-      smoothFollowY += (goalFY - smoothFollowY) * alpha;
+    const introCentered = introActiveNow && game.spawnDelayLeft > params.spawnDelay * 0.5;
+    const pointerActive = leftDetected && !introCentered;
+    if (!game.paused) {
+      if (controlled) {
+        smoothFollowX = game.frozenFollowX;
+        smoothFollowY = game.frozenFollowY;
+        previousPull = currentPull();
+        keyHold = 0;
+        mousePoint = lastPointer = null;
+        pointerOffsetX = pointerOffsetY = 0;
+      } else if (playing) {
+        updatePlayerMovement(Math.min(dt, 0.05), nowMs, full);
+      } else {
+        const idleX = Math.sin(elapsed * 0.45) * 0.035;
+        const idleY = Math.cos(elapsed * 0.65) * 0.03;
+        const goalFX = introCentered ? idleX : pointerActive ? targetFollowX : lastFollowX + idleX;
+        const goalFY = introCentered ? idleY : pointerActive ? targetFollowY : lastFollowY + idleY;
+        const gap = Math.hypot(goalFX - smoothFollowX, goalFY - smoothFollowY);
+        const catchUp = 1 + Math.min(1.6, gap * 1.8);
+        const follow = 1 - Math.pow(1 - params.smoothness, Math.max(0.2, dt * 60 * catchUp));
+        smoothFollowX += (goalFX - smoothFollowX) * follow;
+        smoothFollowY += (goalFY - smoothFollowY) * follow;
+      }
     }
     const frameScale = Math.min(3, 1 / 60 / Math.max(dt, 1 / 240));
     velX = controlled ? 0 : (smoothFollowX - prevFollowX) * frameScale;
     velY = controlled ? 0 : (smoothFollowY - prevFollowY) * frameScale;
+    if (playing) {
+      velX = MathUtils.clamp(velX, -0.026, 0.026);
+      velY = MathUtils.clamp(velY, -0.026, 0.026);
+    }
     prevFollowX = smoothFollowX;
     prevFollowY = smoothFollowY;
     jellyfishGroup.visible = game.started && !game.over;
@@ -24708,18 +26103,27 @@ void main() {
       jellyfishGroup.rotation.x = Math.sin(danceT * 1.4) * 0.1;
     } else {
       const normalScale = jellyScale;
-      const bobScale = controlled ? 0 : pointerActive ? 0.25 : 1;
+      const bobScale = controlled || playing ? 0 : pointerActive ? 0.25 : 1;
       const selfBobY = Math.sin(elapsed * 1.4) * params.bobAmount * bobScale;
       const selfBobX = Math.cos(elapsed * 0.9) * 0.06 * bobScale;
-      const full = jellyFullRange(jellyScale);
       const rawX = smoothFollowX * full.spanX + selfBobX;
-      const normalX = clampJellyWorldX(rawX, jellyScale);
+      const normalX = Math.max(full.capMinX, Math.min(full.capMaxX, rawX));
       const ySpan = smoothFollowY >= 0 ? full.spanYHigh : full.spanYLow;
       const rawPosY = full.centerCapY + smoothFollowY * ySpan - 0.72 * jellyScale + selfBobY;
-      const normalY = clampJellyWorldY(rawPosY, jellyScale);
-      const normalRotZ = controlled ? 0 : -velX * 4.5 + Math.sin(elapsed * 1.1) * 0.04;
-      const normalRotX = controlled ? 0 : velY * 3.5 + Math.cos(elapsed * 0.9) * 0.03;
-      let introW = 0;
+      const normalY = Math.max(full.minY, Math.min(full.maxY, rawPosY));
+      const swim=playing&&!controlled&&motionOK();
+const follow=1-Math.exp(-Math.min(dt,.05)/.035);
+for(let n=0;n<trail.length;n++){
+ const p=trail[n],prev=trail[n-1];
+ if(!swim||!tracking||!n){p.x=normalX;p.y=normalY}
+ else{p.x+=(prev.x-p.x)*follow;p.y+=(prev.y-p.y)*follow}
+}
+tracking=swim;
+lean=.125*Math.tanh((normalX-trail[4].x)/jellyScale);
+pitch=.08*Math.tanh((normalY-trail[4].y)/jellyScale);
+const normalRotZ= -lean;
+const normalRotX= pitch;
+let introW = 0;
       if (introActiveNow) {
         const p = Math.min(1, Math.max(0, 1 - game.spawnDelayLeft / params.spawnDelay));
         const easeOutCubic = (x) => 1 - Math.pow(1 - x, 3);
@@ -24748,10 +26152,9 @@ void main() {
         jellyfishGroup.rotation.y += 25e-4;
       }
     }
-    const breathRaw = Math.sin(elapsed * params.bellBreathSpeed);
-    const breath = Math.sign(breathRaw) * Math.pow(Math.abs(breathRaw), 0.75);
-    const bellXZ = 1 - breath * params.bellBreath;
-    const bellY = 1 + breath * params.bellBreath * 0.75;
+    const breath=motionOK()?Math.sin(nowMs*.00245):0;
+    const bellXZ=1+breath*.012;
+    const bellY=1+breath*.006;
     const bPos = bellGeo.getAttribute("position");
     for (let i = 0; i < bPos.count; i++) {
       const ox = bellOrigPos[i * 3];
@@ -24760,7 +26163,7 @@ void main() {
       const ang = Math.atan2(oz, ox);
       const rimFactor = Math.max(0, -oy / 1.42);
       const ripple = Math.sin(ang * 5 + elapsed * 2) * 0.04 * rimFactor;
-      const rimCurl = rimFactor * breath * params.bellBreath * 0.45;
+      const rimCurl = rimFactor * breath * .009;
       bPos.setXYZ(
         i,
         (ox + Math.cos(ang) * ripple) * bellXZ,
@@ -24771,15 +26174,16 @@ void main() {
     bPos.needsUpdate = true;
     bellGeo.computeVertexNormals();
     bellMat.uniforms.uTime.value = elapsed;
-    const jellyHitFlash = nowMs < game.jellyFlashUntil ? 1 : 0;
+    const playTime = game.paused ? game.pauseStart : nowMs;
+    const jellyHitFlash = playTime < game.jellyFlashUntil && playTime >= game.diamondUntil ? 1 : 0;
     bellMat.uniforms.uHitFlash.value = jellyHitFlash;
     for (const td of tentacleData) td.mesh.material.uniforms.uHitFlash.value = jellyHitFlash;
     const isDanceWin = game.over && game.won;
     const danceT2 = isDanceWin ? Math.max(0, (nowMs - game.winStart) / 1e3) : 0;
     const waveSpeed = isDanceWin ? 2.6 : 1.75;
     const swayStrength = isDanceWin ? 0.85 : 0.32;
-    const dragLagX = -velX * 14;
-    const dragLagY = -velY * 8;
+    const heading=jellyfishGroup.rotation.y,cosH=Math.cos(heading),sinH=Math.sin(heading);
+    
     for (let t = 0; t < tentacleData.length; t++) {
       const td = tentacleData[t];
       const pos = td.geo.getAttribute("position");
@@ -24799,9 +26203,13 @@ void main() {
           wave2 += (Math.cos(danceT2 * 4.7 + t * 2.1 + u * 8) * 0.55 + Math.cos(danceT2 * 7.3 + t * 1.3 + u * 5) * 0.28) * wild;
         }
         const drift = Math.sin(u * Math.PI * 0.7) * 0.25 * (td.isOuter ? 1 : -0.6);
-        const cx = Math.cos(ang) * rAnchor + wave1 + drift + dragLagX * u;
-        const cz = Math.sin(ang) * rAnchor + wave2;
-        let cy = 0.58 - u * td.length + dragLagY * u * 0.4;
+        const n=u*11.999,lo=Math.floor(n),mix=n-lo;
+ const ax=trail[lo],bx=trail[lo+1];
+ const lagX=playing?1.05*Math.tanh((ax.x+(bx.x-ax.x)*mix-trail[0].x)/jellyScale*.45):0;
+ const lagY=playing?.78*Math.tanh((ax.y+(bx.y-ax.y)*mix-trail[0].y)/jellyScale*.40):0;
+ const cx = Math.cos(ang)*rAnchor + wave1 + drift + lagX*cosH;
+        const cz = Math.sin(ang) * rAnchor + wave2+lagX*sinH;
+        let cy = 0.58 - u * td.length + lagY;
         if (isDanceWin) cy += Math.sin(danceT2 * 6.2 + t * 1.9 + u * 7) * 0.14 * Math.pow(u, 1.5);
         const perpX = -Math.sin(ang) * ox;
         const perpZ = Math.cos(ang) * ox;
@@ -24835,12 +26243,17 @@ void main() {
     renderer.clear();
     renderer.render(scene, camera);
     renderer.setRenderTarget(null);
-    renderAsciiFrame(params.charCellSize);
+    renderAsciiFrame(params.charCellSize, game.paused ? game.pauseStart : nowMs);
     if (game.paused) {
       drawFishLayer(game.pauseStart);
     } else {
-      updateGame(dt, nowMs, jellyScale);
-      drawFishLayer(nowMs);
+      const steps = Math.max(1, Math.ceil(dt / 0.05));
+      const step = dt / steps;
+      for (let i = 1; i <= steps; i++) {
+        updateGame(step, nowMs - (steps - i) * step * 1e3, jellyScale);
+        if (death||game.paused || game.over || !game.started) break;
+      }
+      if(death)showDeath(performance.now());else drawFishLayer(nowMs);
     }
   }
   window.addEventListener("resize", () => {

@@ -3,6 +3,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 // 游戏支持鼠标或 WASD 移动；左右键技能在两种模式下保持一致。
 
 import { params, ASCII_RAMPS } from './game-config.js';
+import { cardFace } from './card-face.js';
+import { drawSeaBorders } from './sea-borders.js';
 
 // 参数设置面板已移除：游戏参数在代码中固定，玩家不可在运行时修改（防作弊）。
 // params 仍作为内部数值表使用；原 GUI 控制器不再创建。
@@ -116,7 +118,8 @@ function createShadedMaterial(baseGradT, isBubble = false) {
           shade = clamp(shade * mix(0.16, 1.7, flick), 0.0, 1.0);
         }
 
-        gl_FragColor = vec4(shade, gradT, clamp(spec + fresnel * 0.4, 0.0, 1.0), 1.0);
+        // 蓝通道只作水母遮罩，让金刚变色不影响背景气泡。
+        gl_FragColor = vec4(shade, gradT, 1.0 - uIsBubble, 1.0);
       }
     `,
     side: THREE.DoubleSide
@@ -205,15 +208,19 @@ for (let i = 0; i < MAX_BUBBLES; i++) {
 let inputMode = null;         // 'mouse' | 'keyboard'；每轮开局由玩家选择
 let mouseActive = false;
 let mouseDefenseArmed = true; // 松开左键后才重新武装
-let lastMouseTime = 0;
+let mousePoint = null; // 记录画布上的实际指针，开场结束后第一次移动才接管
 const moveKeys = { KeyW: false, KeyA: false, KeyS: false, KeyD: false };
+let keyHold = 0, lastKeyX = 0, lastKeyY = 0;
+let previousPull = 0;
+let lastPointer = null;
+let pointerOffsetX = 0, pointerOffsetY = 0;
 
 let leftDetected = false;
 
 // 鼠标映射到 [-1..1]，控制水母漂浮跟随移动
 let targetFollowX = 0;
 let targetFollowY = 0;
-// 最后一次鼠标位置：鼠标静止时水母停在这里附近
+// 开场和结束动画的参考位置
 let lastFollowX = 0;
 let lastFollowY = 0;
 let smoothFollowX = 0;
@@ -228,45 +235,56 @@ let lastIntroBubbleMs = 0;   // 开场动画 ASCII 字符泡泡的节流时间�
 
 const startSubEl = document.getElementById('start-sub');
 const defenseRuleEl = document.getElementById('defense-rule');
-const diamondRuleEl = document.getElementById('diamond-rule');
 const ruleMoveEl = document.getElementById('rule-move');
 const ruleWinEl = document.getElementById('rule-win');
+document.getElementById('rule-life').textContent =
+  `首关 ${params.maxPoints} AP，第 ${params.difficultyMax} 关上限 ${params.pointsCap}，过关恢复已损血量的 ${Math.round(params.clearHealRatio * 100)}%`;
+document.getElementById('rule-cat').textContent =
+  `吃猫 +${params.flowerBonus} AP，满血时每三关一档，依次获得 ${params.fullHpCatPearls.join('、')} 颗珍珠`;
 const startHintEl = document.getElementById('start-hint');
 const modePromptEl = document.getElementById('mode-prompt');
-// 鼠标移动 = 水母跟随位置（不镜像，屏幕右=水母右）
+// 每帧只处理最新一次移动。画布铺满视口，CSS 像素和渲染分辨率可以不同。
 function updateMouseFollow(e) {
-  if (inputMode !== 'mouse' || !mouseActive || game.paused) return;
-  const rect = asciiCanvas.getBoundingClientRect();
-  if (!rect.width || !rect.height) return;
-  const nx = (e.clientX - rect.left) / rect.width;
-  const ny = (e.clientY - rect.top) / rect.height;
-  const normX = Math.max(-1, Math.min(1, (nx - 0.5) * 2.0));
-  const normY = Math.max(-1, Math.min(1, (0.5 - ny) * 2.0));
-  targetFollowX = normX;
-  targetFollowY = normY;
-  lastFollowX = normX;
-  lastFollowY = normY;
+  // 左右键交叠时浏览器也会发 pointermove，按键本身不应移动水母。
+  if (e.pointerType === 'mouse' && e.button !== -1) return;
+  if (inputMode !== 'mouse' || !mouseActive || !game.started || game.over || game.paused
+      || game.rewardOpen || game.levelIntroOpen || game.quitPromptOpen || introIsActive()) return;
+  mousePoint = { x: e.clientX, y: e.clientY };
   leftDetected = true;
-  lastMouseTime = performance.now();
 }
 window.addEventListener('pointermove', updateMouseFollow, { passive: true });
 
 function resetMoveKeys() {
   for (const code of Object.keys(moveKeys)) moveKeys[code] = false;
+  keyHold = lastKeyX = lastKeyY = 0;
+  mousePoint = lastPointer = null;
+  pointerOffsetX = pointerOffsetY = 0;
 }
-function updateKeyboardFollow(dt) {
-  if (inputMode !== 'keyboard' || !game.started || game.over || game.paused || introIsActive()
-      || game.rewardOpen || game.quitPromptOpen || game.levelIntroOpen || game.runSummaryOpen) return;
-  const dx = (moveKeys.KeyD ? 1 : 0) - (moveKeys.KeyA ? 1 : 0);
-  const dy = (moveKeys.KeyW ? 1 : 0) - (moveKeys.KeyS ? 1 : 0);
-  if (!dx && !dy) return;
-  const diagonal = dx && dy ? Math.SQRT1_2 : 1;
-  const step = Math.max(0.2, params.keyboardMoveSpeed) * dt * diagonal;
-  targetFollowX = Math.max(-1, Math.min(1, targetFollowX + dx * step));
-  targetFollowY = Math.max(-1, Math.min(1, targetFollowY + dy * step));
-  lastFollowX = targetFollowX;
-  lastFollowY = targetFollowY;
-  leftDetected = true;
+
+// 屏幕横纵轴共用一个速度，Y 在上下半区的归一化跨度不同。
+function followYWorld(full, value) {
+  return value * (value >= 0 ? full.spanYHigh : full.spanYLow);
+}
+function normalizeFollowY(full, value) {
+  return THREE.MathUtils.clamp(value / (value >= 0 ? full.spanYHigh : full.spanYLow), -1, 1);
+}
+function updateKeyboardFollow(dt, nowMs, full, unit, drift) {
+  const dx = Number(moveKeys.KeyD) - Number(moveKeys.KeyA);
+  const dy = Number(moveKeys.KeyW) - Number(moveKeys.KeyS);
+  const mag = Math.hypot(dx, dy);
+  if (!mag || dx * lastKeyX + dy * lastKeyY < 0) keyHold = 0;
+  lastKeyX = dx;
+  lastKeyY = dy;
+  // 仅起步加速。松键、反向和贴边时绝不积攒下一帧的位移。
+  const ramp = 0.55 + 0.45 * Math.min(1, keyHold / params.keyboardRampSec);
+  if (mag) keyHold += dt;
+  const step = mag ? params.keyboardMoveSpeed * window.innerHeight * unit * dt *
+      ramp * playerMoveScale() * movementBoost(nowMs) / mag : 0;
+  smoothFollowX = THREE.MathUtils.clamp(smoothFollowX + dx * step / full.spanX + drift,
+    full.capMinX / full.spanX, full.capMaxX / full.spanX);
+  smoothFollowY = normalizeFollowY(full, followYWorld(full, smoothFollowY) + dy * step);
+  targetFollowX = lastFollowX = smoothFollowX;
+  targetFollowY = lastFollowY = smoothFollowY;
 }
 window.addEventListener('keydown', (e) => {
   if (inputMode !== 'keyboard' || !(e.code in moveKeys)) return;
@@ -282,53 +300,54 @@ window.addEventListener('contextmenu', (e) => {
   e.preventDefault();
 });
 
-// ===== 金刚模式：鼠标右键触发（2026-12-04 用户定稿） =====
-// 原先是「空格」触发，但空格同时是暂停/继续键，两者重合容易误触 → 改为一律用鼠标右键。
-// 判定挂在 window 级：指针落在 HUD / 画布外任何位置都能触发（选卡面板、暂停窗等由
-// triggerDiamond 内部的状态判断拦截，不会误触发）。
-// 备用通道仍保留：方向键 ← → 同按，兼容无右键的触控板。
-let mouseLeftHeld = false;
-let mouseRightHeld = false;
-let mouseLeftDownAt = 0;     // 最近一次左键按下时刻（0 = 没按过）
-let mouseRightDownAt = 0;    // 最近一次右键按下时刻
+// 左右键重叠时浏览器只发 pointermove，按 buttons 位变化分别处理按下与松开。
+let skillButtons = 0;
+let pendingDiamondAt = 0;
+let diamondNoticeUntil = 0;
+let diamondWasActive = false;
+const DIAMOND_BUFFER_MS = 85;
 function diamondComboWindowMs() { return Math.max(60, Math.round(params.diamondComboWindow)); }
 function resetMouseButtons() {
-  mouseLeftHeld = false; mouseRightHeld = false;
-  mouseLeftDownAt = 0; mouseRightDownAt = 0;
+  resetDefense();
   resetMoveKeys();
 }
 function isInteractiveUiTarget(target) {
   return !!(target && target.closest && target.closest('button, a, input, select, textarea, [role="button"], .up-card, .uc-price'));
 }
-// 左右键统一挂在 window：HUD 空白区域也能举盾/金刚；按钮、卡牌和表单保持正常点击。
-window.addEventListener('pointerdown', (e) => {
+function canUseAbilities() {
+  return game.started && !game.over && !game.paused && !introIsActive() &&
+    !game.rewardOpen && !game.rewardPending && !game.quitPromptOpen && !game.levelIntroOpen && !game.runSummaryOpen;
+}
+function handleSkillPointer(e) {
+  if (e.pointerType === 'touch' && !e.isPrimary) return;
+  const next = e.buttons & 3;
+  const changed = skillButtons ^ next;
+  if (!changed) return;
+  skillButtons = next;
   const now = performance.now();
-  if (e.button === 0) {
-    mouseLeftHeld = true;
-    mouseLeftDownAt = now;
-    if (!isInteractiveUiTarget(e.target)
-        && params.defenseEnabled && game.started && !game.over && !game.paused && !introIsActive()
-        && !game.rewardOpen && !game.quitPromptOpen && !game.levelIntroOpen && !game.runSummaryOpen
-        && mouseDefenseArmed) {
-      setDefending(true, now);
-      if (game.defending) mouseDefenseArmed = false;
-      e.preventDefault();
-    }
-  }
-  if (e.button === 2) {
-    mouseRightHeld = true; mouseRightDownAt = now;
-    // 鼠标右键 = 金刚模式；状态拦截由 triggerDiamond 内部负责
-    triggerDiamond(now);
-  }
-}, { passive: true });
-window.addEventListener('pointerup', (e) => {
-  if (e.button === 0) {
-    mouseLeftHeld = false;
+  // 在按钮上松手也必须收盾并取消预输入。
+  if ((changed & 1) && !(next & 1)) {
     mouseDefenseArmed = true;
-    if (game.defending) setDefending(false, performance.now());
+    setDefending(false, now);
   }
-  if (e.button === 2) mouseRightHeld = false;
-});
+  if (!(next & 2)) pendingDiamondAt = 0;
+  if (!canUseAbilities() || isInteractiveUiTarget(e.target)) return;
+
+  // 焦点恢复时普通移动事件可能仍带着按键，必须有对应的按下边沿。
+  if ((changed & next & 1) && e.button === 0 && params.defenseEnabled && mouseDefenseArmed) {
+    setDefending(true, now);
+    mouseDefenseArmed = false;
+    if (e.cancelable) e.preventDefault();
+  }
+  if ((changed & next & 2) && e.button === 2 && !triggerDiamond(now) && now >= game.diamondUntil) {
+    const left = game.diamondReadyAt - now;
+    if (diamondStacks() && left > 0 && left <= DIAMOND_BUFFER_MS) pendingDiamondAt = game.diamondReadyAt;
+    else diamondNoticeUntil = now + (left > 0 ? 310 : 700);
+  }
+}
+for (const type of ['pointerdown', 'pointermove', 'pointerup']) {
+  window.addEventListener(type, handleSkillPointer, { passive: false });
+}
 // 指针被系统取消 / 窗口失焦 / 切后台 → 复位按键状态，避免「卡住按住」导致误触发或漏触发（增强④）
 window.addEventListener('pointercancel', resetMouseButtons);
 window.addEventListener('blur', resetMouseButtons);
@@ -339,7 +358,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) reset
 let keyLeftHeld = false, keyRightHeld = false;
 let keyLeftDownAt = 0, keyRightDownAt = 0;
 window.addEventListener('keydown', (e) => {
-  if (e.code !== 'ArrowLeft' && e.code !== 'ArrowRight') return;
+  if (e.repeat || (e.code !== 'ArrowLeft' && e.code !== 'ArrowRight') || !canUseAbilities()) return;
   const now = performance.now();
   if (e.code === 'ArrowLeft') { keyLeftHeld = true; keyLeftDownAt = now; }
   else { keyRightHeld = true; keyRightDownAt = now; }
@@ -425,7 +444,9 @@ function resizeAsciiViewport() {
 
 resizeAsciiViewport();
 
-function renderAsciiFrame(cellSize) {
+const diamondGold = ['#965523','#c48330','#e6a93e','#f4c75f','#ffdf86','#ffebaa'];
+function renderAsciiFrame(cellSize, nowMs) {
+  const golden = game.started && !game.over && nowMs < game.diamondUntil;
   const w = asciiCanvas.width;
   const h = asciiCanvas.height;
 
@@ -435,19 +456,23 @@ function renderAsciiFrame(cellSize) {
   bgGrad.addColorStop(1, '#010308');
   asciiCtx.fillStyle = bgGrad;
   asciiCtx.fillRect(0, 0, w, h);
+  if (game.started && !game.over) {
+    const margin = swimMargin(h, rangeScale());
+    drawSeaBorders(asciiCtx, w, h, margin, game.stats.seconds);
+  }
 
   renderer.readRenderTargetPixels(renderTarget, 0, 0, renderW, renderH, pixelBuffer);
 
   const ramp = ASCII_RAMPS[params.asciiRamp] || ASCII_RAMPS.shading;
   const maxIdx = ramp.length - 1;
 
-  asciiCtx.font = `700 ${Math.max(8, Math.round(cellSize * 1.02))}px "Menlo", "Monaco", "Consolas", monospace`;
+  asciiCtx.font = `${Math.max(8, Math.round(cellSize * 1.02))}px "Jelly Pixel", monospace`;
   asciiCtx.textAlign = 'center';
   asciiCtx.textBaseline = 'middle';
 
   for (let gy = 0; gy < renderH; gy++) {
     const srcY = renderH - 1 - gy;
-    const drawY = (gy + 0.5) * cellSize;
+    const drawY = (gy + 0.5) * h / renderH;
 
     for (let gx = 0; gx < renderW; gx++) {
       const idx = (srcY * renderW + gx) * 4;
@@ -460,9 +485,13 @@ function renderAsciiFrame(cellSize) {
         const ch = ramp[charIdx];
         if (ch === ' ') continue;
 
-        const drawX = (gx + 0.5) * cellSize;
+        const drawX = (gx + 0.5) * w / renderW;
 
-        asciiCtx.fillStyle = asciiJellyColor(shaded, gradT);
+        if (golden && pixelBuffer[idx + 2] > 127) {
+          asciiCtx.fillStyle = diamondGold[Math.floor(shaded * 5)];
+        } else {
+          asciiCtx.fillStyle = asciiJellyColor(shaded, gradT);
+        }
 
         asciiCtx.fillText(ch, drawX, drawY);
       }
@@ -499,32 +528,40 @@ const HEAL_FLOWER_IMG = "data:image/webp;base64,UklGRhg0AABXRUJQVlA4WAoAAAAQAAAA
 const ghPearls = document.getElementById('gh-pearls');
 const upPearls = document.getElementById('up-pearls');
 const ghLife = document.getElementById('gh-life');
+const ghHearts = document.getElementById('gh-hearts');
+const ghEgg = document.getElementById('gh-egg');
+const ghEggAp = document.getElementById('gh-egg-ap');
+const ghGift = document.getElementById('gh-gift');
+const ghGiftCard = document.getElementById('gh-gift-card');
+const ghGold = document.getElementById('gh-gold');
+const ghGoldCount = document.getElementById('gh-gold-count');
+const ghCat = document.getElementById('gh-cat');
+const ghCatAp = document.getElementById('gh-cat-ap');
+const ghDiamond = document.getElementById('gh-diamond');
+const ghDiamondTime = document.getElementById('gh-diamond-time');
 const ghTime = document.getElementById('gh-time');
 const roundHudValue = document.getElementById('round-hud-value');
 const stageHudValue = document.getElementById('stage-hud-value');
 const gameOverEl = document.getElementById('game-over');
 const gameStartEl = document.getElementById('game-start');
-const startTitleEl = document.getElementById('start-title');
 const goTitleEl = document.getElementById('go-title');
 const goSubEl = document.getElementById('go-sub');
 const goLifeEl = document.getElementById('go-life');
 const goLifeGainEl = document.getElementById('go-life-gain');
 const goLifeRangeEl = document.getElementById('go-life-range');
 const goHintEl = document.getElementById('go-hint');
-const goRankEl = document.getElementById('go-rank');
-const rankLetterEl = document.getElementById('rank-letter');
-const rankTitleCnEl = document.getElementById('rank-title-cn');
-const rankTitleEnEl = document.getElementById('rank-title-en');
 const goEarnEl = document.getElementById('go-earn');
 const goUnlockEl = document.getElementById('go-unlock');
 const goRewardEl = document.getElementById('go-reward');
 const goAgainEl = document.getElementById('go-again');
 const rewardOverlayEl = document.getElementById('reward-overlay');
 const upCardsEl = document.getElementById('up-cards');
-const upRerollEl = document.getElementById('up-reroll');
+const ownedCardsEl = document.getElementById('owned-cards');
+const ownedCountEl = document.getElementById('owned-count');
+const comboToggleEl = document.getElementById('combo-toggle');
+const comboListEl = document.getElementById('combo-list');
 const rrBtnEl = document.getElementById('rr-btn');
-const ubBtnEl = document.getElementById('ub-btn');
-const ubLabelEl = document.getElementById('ub-label');
+const boughtEl = document.getElementById('up-bought');
 const rrLabelEl = document.getElementById('rr-label');
 const rrSubEl = document.getElementById('rr-sub');
 const skBtnEl = document.getElementById('sk-btn');
@@ -534,9 +571,10 @@ const upNextEl = document.getElementById('up-next');
 const quitPromptEl = document.getElementById('quit-prompt');
 const runSummaryEl = document.getElementById('run-summary');
 const rsRoundEl = document.getElementById('rs-round');
-const rsPearlsEl = document.getElementById('rs-pearls');
+const rsAmountEl = document.getElementById('rs-amount');
+const rsCalcEl = document.getElementById('rs-calc');
 const rsKeptEl = document.getElementById('rs-kept');
-const rsPoolEl = document.getElementById('rs-pool');
+const rsInheritedEl = document.getElementById('rs-inherited');
 const rsNextEl = document.getElementById('rs-next');
 const rsConfirmEl = document.getElementById('rs-confirm');
 const qpStayEl = document.getElementById('qp-stay');
@@ -544,7 +582,46 @@ const qpQuitEl = document.getElementById('qp-quit');
 const pauseModalEl = document.getElementById('pause-modal');
 const pauseResumeEl = document.getElementById('pause-resume');
 const pauseQuitEl = document.getElementById('pause-quit');
-const startPearlsEl = document.getElementById('start-pearls');
+// 开场复用对局原图，装饰层不参与点击和碰撞。
+const fauna = document.querySelector('.gate-fauna');
+for (const [name, source] of Object.entries({
+  mascot: JELLY_DECO_IMG, tuna: FISH_IMAGES[4], silver: FISH_IMAGES[0],
+  fin: BOSS_FRAMES[0], octopus: CONTROL_IMG, mackerel: FISH_IMAGES[1],
+  shrimp: FISH_IMAGES[2], cat: HEAL_FLOWER_IMG, blue: JELLY_SAD_IMG, fish: FISH_IMAGES[3]
+})) {
+  const sprite = new Image();
+  sprite.alt = '';
+  sprite.className = name;
+  sprite.src = source;
+  fauna.appendChild(sprite);
+}
+
+const startHelp = document.getElementById('start-help');
+document.getElementById('start-info').addEventListener('click', (e) => {
+  e.stopPropagation();
+  startHelp.showModal();
+});
+
+function syncStartPanel() {
+  if (game.started) return;
+  const lv = difficultyLevel();
+  const stats = computeLevelStats(lv);
+  defenseRuleEl.lastElementChild.textContent = '举盾 ' + params.defenseDuration + ' 秒　减伤 ' + defensePercent() + '%';
+  ruleWinEl.firstElementChild.textContent = '首关 ' + params.gameDuration + ' 秒';
+  ruleWinEl.lastElementChild.textContent = '最后 ' + params.rushSeconds + ' 秒加速';
+  document.getElementById('start-balance').textContent = progress.pearls;
+  document.getElementById('start-hp').textContent = stats.hp.start + stats.hp.bonus;
+  document.getElementById('start-lv').textContent = difficultyTitle(lv);
+  document.getElementById('rule-shield').textContent =
+    '按住左键举盾，最长 ' + params.defenseDuration + ' 秒，松开后可再次举盾。获得金刚水母卡后，按右键免伤 0.5～1 秒，结束后冷却 ' + params.diamondCooldown + ' 秒。';
+  document.getElementById('start-record').textContent =
+    progress.wins + ' 胜 / ' + progress.runs + ' 局　·　道具 ' + Object.values(progress.relics).reduce((sum, num) => sum + num, 0)
+    + '　·　解锁 ' + RELIC_POOL.filter(isCardUnlocked).length + '/' + RELIC_POOL.length;
+}
+startHelp.addEventListener('close', () => {
+  document.getElementById('start-title').focus({ preventScroll: true });
+});
+
 const startResetEl = document.getElementById('start-reset-btn');
 const levelIntroEl = document.getElementById('level-intro');
 const liRoundEl = document.getElementById('li-round');
@@ -561,7 +638,7 @@ function bindStartReset() {
   const disarm = () => {
     armed = false;
     startResetEl.classList.remove('armed');
-    startResetEl.textContent = '清空存档 · 从零开始 / RESET SAVE';
+    startResetEl.textContent = '清空存档';
   };
   startResetEl.addEventListener('click', (e) => {
     e.stopPropagation();     // 阻止冒泡到「点击画面开始游戏」
@@ -569,7 +646,7 @@ function bindStartReset() {
     if (!armed) {
       armed = true;
       startResetEl.classList.add('armed');
-      startResetEl.textContent = '再点一次确认清空 / CLICK AGAIN TO CONFIRM';
+      startResetEl.textContent = '再次点击确认清空';
       clearTimeout(armTimer);
       armTimer = setTimeout(disarm, 4000);   // 4 秒内不确认就自动取消
       return;
@@ -577,13 +654,9 @@ function bindStartReset() {
     clearTimeout(armTimer);
     disarm();
     if (params.progressEnabled) resetProgress();   // 真清空：珍珠/解锁/连胜
-    if (startPearlsEl) {
-      startPearlsEl.innerHTML = '<i class="px-pearl"></i>珍珠 ' + progress.pearls
-        + ' · ' + progress.wins + '胜/' + progress.runs;
-    }
     updateGameHud();
     startResetEl.textContent = '已清空 · 从零开始 / CLEARED';
-    setTimeout(() => { startResetEl.textContent = '清空存档 · 从零开始 / RESET SAVE'; }, 2200);
+    setTimeout(() => { startResetEl.textContent = '清空存档'; }, 2200);
   });
 }
 const roundBannerEl = document.getElementById('round-banner');
@@ -593,6 +666,7 @@ const finaleCanvasEl = document.getElementById('finale-canvas');
 const finTopEl = document.getElementById('fin-top');
 const finMidEl = document.getElementById('fin-mid');
 const finBottomEl = document.getElementById('fin-bottom');
+const finConfirmEl = document.getElementById('fin-confirm');
 
 // 预加载 5 种鱼的图片（data URL，无需外部文件）
 const fishImages = FISH_IMAGES.map((src) => {
@@ -625,71 +699,92 @@ function bossFrameAt(b, nowMs) {
   if (i < 0) return null;
   const frame = bossCrops[i];
   if (frame.rows) return frame;
-  // 内嵌 PNG 只在首次使用时读取一次。按行缓存实心像素段，忽略透明区和零星飞溅的水点。
-  const canvas = document.createElement('canvas');
-  canvas.width = frame.width;
-  canvas.height = bossHeight;
-  const ctx = canvas.getContext('2d');
   frame.img = bossFrames[i];
-  ctx.drawImage(frame.img, -frame.x, 0);
-  const pixels = ctx.getImageData(0, 0, frame.width, bossHeight).data;
-  frame.rows = [];
-  for (let y = 0; y < bossHeight; y++) {
+  frame.rows = bodyRows(frame.width, bossHeight, ctx => ctx.drawImage(frame.img, -frame.x, 0));
+  return frame;
+}
+
+// 共用一块小画布，避免读回整张游戏画面。鲨鱼按动画帧缓存，小鱼仅在靠近时按实际姿态取样。
+const maskCanvas = document.createElement('canvas');
+const maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
+const fishMasks = new WeakMap();
+function drawFish(ctx, f) {
+  ctx.save();
+  ctx.translate(f.x, f.y);
+  ctx.rotate(f.pitch);
+  ctx.drawImage(f.img, -f.drawW / 2, -f.drawH / 2, f.drawW, f.drawH);
+  ctx.restore();
+}
+function bodyRows(width, height, paint) {
+  if (maskCanvas.width < width) maskCanvas.width = width;
+  if (maskCanvas.height < height) maskCanvas.height = height;
+  const ctx = maskCtx;
+  ctx.clearRect(0, 0, width, height);
+  ctx.save();
+  paint(ctx);
+  ctx.restore();
+  // 仅取最大的连通主体，剔除透明区、飞溅的水点和离散噪点。
+  const pixels = ctx.getImageData(0, 0, width, height).data;
+  const region = new Uint32Array(width * height);
+  const queue = new Uint32Array(region.length);
+  let label = 0, body = 0, largest = 0;
+  for (let i = 0; i < region.length; i++) {
+    if (region[i] || pixels[i * 4 + 3] < 128) continue;
+    region[i] = ++label;
+    queue[0] = i;
+    let size = 1;
+    for (let head = 0; head < size; head++) {
+      const x = queue[head] % width, y = Math.floor(queue[head] / width);
+      for (let j = Math.max(0, y - 1); j <= Math.min(height - 1, y + 1); j++) {
+        for (let k = Math.max(0, x - 1); k <= Math.min(width - 1, x + 1); k++) {
+          const n = j * width + k;
+          if (region[n] || pixels[n * 4 + 3] < 128) continue;
+          region[n] = label;
+          queue[size++] = n;
+        }
+      }
+    }
+    if (size > largest) { largest = size; body = label; }
+  }
+  const rows = [];
+  for (let y = 0; y < height; y++) {
     const spans = [];
     let start = -1;
-    for (let x = 0; x <= frame.width; x++) {
-      const solid = x < frame.width && pixels[(y * frame.width + x) * 4 + 3] >= 128;
+    for (let x = 0; x <= width; x++) {
+      const solid = body && x < width && region[y * width + x] === body;
       if (solid && start < 0) start = x;
       if (!solid && start >= 0) {
-        if (x - start >= 10) spans.push([start, x]);
+        spans.push([start, x]);
         start = -1;
       }
     }
-    frame.rows.push(spans);
+    rows.push(spans);
   }
-  return frame;
+  return rows;
 }
+
 const controlImg = new Image();
 controlImg.src = CONTROL_IMG;
 
-// ===== 通关奖励道具池（局末三选一，本轮内保留、下一局生效；GAME OVER 清零） =====
+// ===== 通关奖励道具池（局末卡牌商店，下一关生效，失败时结转已继承卡与一张新付费卡） =====
 // apply 直接修改 params；开局抓基线快照，重开先恢复基线再重新套用道具与难度，
 // 避免跨局叠加失控。max = 同一道具最多叠加次数。
 // 12 张道具卡（用户 2026-11-30 定稿 + 2026-12-02 新增珍珠奶茶、水母之舞）：badge=卡面数值徽章，type=类型标签，max=叠加上限
 const RELIC_POOL = [
   { id:'reduce', art:'mega-defense', icon:'◈', name:'大大防御魔法', en:'MEGA DEFENSE',   badge:'−5%',  type:'防御', desc:'举盾伤害再 −5%（与基础 −40% 加算，可叠 4 层至 −60%）', unlocked:true,  need:0,   max:4, apply:(t)=>{ t=t||params; t.defenseReduction = Math.min(0.6, +(t.defenseReduction + t.defenseStackPerCard).toFixed(2)); } },
   { id:'slim',   art:'yoga-jelly', icon:'◇', name:'瑜伽水母',     en:'YOGA JELLY',    badge:'−5%',  type:'身形', desc:'体型缩小 5%，更难被撞',       unlocked:false, need:40,  max:4, apply:(t)=>{ t=t||params; t.jellyScale = Math.max(0.22, t.jellyScale * 0.95); } },
-  { id:'cat',    art:'cat-hotline', icon:'♥', name:'猫咪热线',     en:'CAT HOTLINE',   badge:'+2',   type:'回血', desc:'单局回血猫总数 +2 只（可叠 3 层，共 +6 只）', unlocked:true,  need:0,   max:3, apply:(t)=>{ t=t||params; t.flowerCount += 2; } },
-  { id:'rebound',art:'rebound', icon:'↟', name:'触底反弹',     en:'REBOUND',      badge:'→50', type:'保命', desc:'0 < AP < 30 时回血到 50，整轮仅触发一次（每层 +5）', unlocked:false, need:50, max:4, apply:()=>{} },
-  { id:'evade',  art:'diamond-jelly', icon:'✦', name:'金刚水母',     en:'DIAMOND JELLY', badge:'0.5s', type:'无敌', desc:'金刚模式：按鼠标右键触发，每层完全免伤 0.5 秒，最多叠 2 层至 1.0 秒', unlocked:false, need:70,  max:2, apply:()=>{} },
-  { id:'dance',  art:'jelly-dance', icon:'≋', name:'水母之舞',     en:'JELLY DANCE',   badge:'10%',  type:'闪避', desc:'被小鱼/章鱼/鲨鱼命中时第 1 层 10% 概率闪避（整次碰撞无效），之后每层再 +10%，叠 4 层至 40%', unlocked:false, need:40,  max:4, apply:()=>{} },
+  { id:'cat',    art:'cat-hotline', icon:'♥', name:'猫咪热线',     en:'CAT HOTLINE',   badge:'+2',   type:'回血', desc:'单局回血猫总数 +2 只（可叠 3 层，共 +6 只）', unlocked:false, need:40,  max:3, baseStackPrices:[15, 20], apply:(t)=>{ t=t||params; t.flowerCount += 2; } },
+  { id:'rebound',art:'rebound', icon:'↟', name:'触底反弹',     en:'REBOUND',      badge:'免死', type:'保命', desc:'每轮首次受致命伤时免死，按层数恢复本关基础血量上限的 ' + params.reboundPercent.join('% / ') + '%，四舍五入', unlocked:false, need:80, max:params.reboundPercent.length, apply:()=>{} },
+  { id:'evade',  art:'diamond-jelly', icon:'✦', name:'金刚水母',     en:'DIAMOND JELLY', badge:'0.5s', type:'无敌', desc:'右键免伤，每层 0.5 秒。免伤结束后冷却 5 秒', unlocked:false, need:70,  max:2, apply:()=>{} },
+  { id:'dance',  art:'jelly-dance', icon:'≋', name:'水母之舞',     en:'JELLY DANCE',   badge:params.dodgePercent[0] + '%', type:'闪避', desc:'碰到小鱼、章鱼或鲨鱼时可闪避整次碰撞。各层闪避率为 ' + params.dodgePercent.join('% / ') + '%', unlocked:false, need:40, max:params.dodgePercent.length, apply:()=>{} },
   { id:'heal',   art:'catnip', icon:'✿', name:'猫薄荷',       en:'CATNIP',        badge:'+1', type:'回血', desc:'每层使吃猫回血增加 1 AP',       unlocked:false, need:25,  max:4, apply:(t)=>{ t=t||params; t.flowerBonus += 1; } },
   { id:'freeze', art:'heating-up', icon:'➤', name:'加热中',       en:'HEATING UP',    badge:'−15%', type:'控制', desc:'章鱼定身时间 −15%（下限 1s）', unlocked:false, need:20,  max:3, apply:(t)=>{ t=t||params; t.controlSeconds = Math.max(1, +(t.controlSeconds * 0.85).toFixed(2)); } },
-  { id:'soft',   art:'soft-tentacle', icon:'◌', name:'柔软触手',     en:'SOFT TENTACLE', badge:'−2',   type:'减伤', desc:'撞小鱼伤害 −2 AP，最低 2',    unlocked:false, need:30,  max:3, apply:(t)=>{ t=t||params; t.hitPenalty = Math.max(2, t.hitPenalty - 2); } },
-  { id:'armor',  art:'shark-armor', icon:'▤', name:'鲨鱼护甲',     en:'SHARK ARMOR',   badge:'−10',  type:'减伤', desc:'撞鲨鱼伤害 −10 AP，最低 8',   unlocked:false, need:50,  max:3, apply:(t)=>{ t=t||params; t.bossPenalty = Math.max(8, t.bossPenalty - 10); } },
-  { id:'time',   art:'life-egg', icon:'◷', name:'生命彩蛋',     en:'LIFE EGG',      badge:'+5 AP', type:'生命', desc:'每关开局每层额外获得 5 AP，最多两层。受伤先扣额外血量',  unlocked:false, need:70,  max:2, apply:()=>{} },
-  { id:'boba',   art:'boba-milk-tea', icon:'◉', name:'珍珠奶茶',     en:'BOBA MILK TEA', badge:'+30%', type:'珍珠加成', desc:'接下来两局，每局通关额外获得本局珍珠的 30%', unlocked:false, need:45, max:1, apply:()=>{} }
+  { id:'soft',   art:'soft-tentacle', icon:'◌', name:'柔软触手',     en:'SOFT TENTACLE', badge:'−' + params.fishReductionPerCard, type:'减伤', desc:'每层减少 ' + params.fishReductionPerCard + ' AP 小鱼伤害',    unlocked:false, need:30,  max:3, apply:(t)=>{ t=t||params; t.hitPenalty -= params.fishReductionPerCard; } },
+  { id:'armor',  art:'shark-armor', icon:'▤', name:'鲨鱼护甲',     en:'SHARK ARMOR',   badge:'−' + params.sharkReductionPerCard, type:'减伤', desc:'每层减少 ' + params.sharkReductionPerCard + ' AP 鲨鱼伤害',   unlocked:false, need:50,  max:3, apply:(t)=>{ t=t||params; t.bossPenalty -= params.sharkReductionPerCard; } },
+  { id:'time',   art:'life-egg', icon:'◷', name:'生命彩蛋',     en:'LIFE EGG',      badge:'+' + params.bonusPerCard + ' AP', type:'生命', desc:'每关开局每层额外获得 ' + params.bonusPerCard + ' AP，最多两层。受伤先扣额外血量',  unlocked:false, need:70,  max:2, apply:()=>{} },
+  { id:'boba',   art:'boba-milk-tea', icon:'◉', name:'珍珠奶茶',     en:'BOBA MILK TEA', badge:'+30%', type:'珍珠加成', desc:'接下来两局，每局通关额外获得本局珍珠的 30%', unlocked:false, need:15, max:1, apply:()=>{} }
 ];
-// ===== 重复选择（叠层）付费规则（用户 2026-12-04 定稿，同日二次修订 + 三次修订）=====
-// 首次解锁：按 need 付全额，解锁当次即拿到第 1 层（解锁 = 付费 + 生效，一次点击完成）。
-// 之后每多叠一层，按「原解锁价 × 该次比例」付费，比例随叠层递增，各次合计 = 原解锁价的 50%。
-// 金额一律向上取整到整数珍珠，且任何叠层至少 1 颗（例：45×10% = 4.5 → 5；15×10% = 1.5 → 2）。
-//   max=1：第 2 次 50%（珍珠奶茶不可叠层，此档只用于「继承来的卡本轮再选」）
-//   max=2：第 2 次 50%
-//   max=3：第 2 次 20%、第 3 次 30%
-//   max=4：第 2 次 10%、第 3 次 15%、第 4 次 25%
-//   max=5：第 2 次 5%、第 3 次 10%、第 4 次 15%、第 5 次 20%（同样合计 50%）
-//   need=0 的初始卡（大大防御魔法、猫咪热线）任何时候都免费。
-//
-// 「下一次选择花多少」只看**当前层数**（2026-12-06 用户定稿，层数跨轮累计后不再需要 used 兜底）：
-//   · 层数 0（本轮还没拿过）→ 第 1 次选择，免费；
-//   · 层数 L → 第 L+1 次选择，按 STACK_COST_RATIOS[max][L] 的比例付费；
-//   · 层数已达 max → null（已叠满，不可再选，且不再进抽卡池）。
-//   保留卡的层数跨轮保留，所以第 2 轮再选到它就是接着往上叠，按当前层数取档，不会出现同档重复。
-//   used 仍照旧记录（跟存档走），但不再参与定价。
-//
-// 已知取舍（用户确认接受）：比例按 max 分档，因此「同一序号」在不同 max 的卡上比例不同，
-// 便宜的低 max 卡单次叠层费可能高于更贵的 max4 卡——这是「叠满总额恒为 50%」的必然结果。
+// 首次解锁获得第 1 层。后续按当前层数查专属叠层价格，其余卡按解锁价比例收费。
 const STACK_COST_RATIOS = {
   1: [0, 0.5],
   2: [0, 0.5],
@@ -697,24 +792,49 @@ const STACK_COST_RATIOS = {
   4: [0, 0.1, 0.15, 0.25],
   5: [0, 0.05, 0.1, 0.15, 0.2]
 };
+// 只读取实际持有的层数。保留卡、购买顺序与跨轮重置共用同一判定。
+const GOLD_CAT_TARGET = 4;
+const COMBOS = {
+  goldenCat: { name: '招财金猫', pair: ['cat','heal'], text: '吃满' + GOLD_CAT_TARGET + '只，下只金猫回血或珍珠×2，每关1次' },
+  fortune: { name: '珍珠富翁', pair: ['cat','boba'], text: '每店赠 1 次免费刷新，不计入涨价次数' },
+  guard: { name: '绝对防御', pair: ['reduce','armor'], text: '举盾挡住鲨鱼，获得 2 颗珍珠' },
+  ghost: { name: '幽灵水母', pair: ['slim','dance'], text: '闪避成功后提速 30%，持续 1.5 秒' },
+  revive: { name: '不死水母', pair: ['time','rebound'], text: '触底反弹时额外获得 5 点彩蛋血量' },
+  icebreak: { name: '破冰金刚', pair: ['evade','freeze'], text: '定身时开启金刚模式，立即解冻' },
+  flex: { name: '弹性护盾', pair: ['reduce','soft'], text: '举盾挡小鱼，减伤后再减 1 AP，可免伤' }
+};
+const hasCombo = key => COMBOS[key].pair.every(id => progress.relics[id] > 0);
+const comboKeys = Object.keys(COMBOS);
+function newRunStats() {
+  return { stage: 1, seconds: 0, cats: 0, fullCats: 0, blocks: 0, dodges: 0, earned: 0, fatal: '' };
+}
+function recordRunHit(source, damage) {
+  if (game.defending) game.stats.blocks++;
+  if (game.points <= 0) game.stats.fatal = source + ' −' + damage + ' AP';
+}
+function playerMoveScale() {
+  return eventActive('calm') ? 1 - params.calmSlowPercent / 100 : 1;
+}
+function movementBoost(nowMs) {
+  return nowMs < game.ghostUntil ? params.ghostSpeed : 1;
+}
 // 第 level+1 次选择（level = 当前已叠层数，跨轮累计）需要支付的珍珠；null = 已叠满不可再选。
 function stackCost(c, level) {
   if (level >= c.max) return null;
-  if (c.need <= 0) return 0;                     // 初始卡永远免费
-  const table = STACK_COST_RATIOS[c.max];
-  const idx = level;                             // 档位只看当前层数：层数跨轮累计，不会出现同档重复
-  const ratio = table ? (table[idx] || 0) : 0;
-  if (ratio <= 0) return 0;                               // 免费档（第 1 层）：不受「最低 1 颗」影响
-  return Math.max(1, Math.ceil(c.need * ratio - 1e-9));   // 向上取整，最低 1 颗
+  if (!level || !c.need) return 0;
+  // 先按原规则算整颗费用，再统一调价，首次解锁不走这里。
+  const oldPrice = c.baseStackPrices?.[level - 1]
+    ?? Math.ceil(c.need * STACK_COST_RATIOS[c.max][level] - 1e-9);
+  return Math.round(oldPrice * params.stackPriceMultiplier);
 }
-// 卡牌下方价格框显示的金额：未解锁 = 解锁价；已解锁 = 下一层叠层价；叠满 = null。
 function nextPickCost(c) {
+  if (isLuckyShop()) return canOfferRelic(c) ? 0 : null;
   if (!isCardUnlocked(c)) return c.need;
   return stackCost(c, relicLevel(c));
 }
 // 本局会改写的基线参数：道具 + 逐关难度都写在这里，重开时统一恢复
 const RUN_PARAM_KEYS = [
-  'maxPoints','defenseDuration','defenseReduction','defenseStackPerCard','jellyScale','flowerCount','invincibleTime',
+  'maxPoints','defenseDuration','defenseReduction','defenseStackPerCard','jellyScale','flowerCount',
   'flowerBonus','smoothness','hitPenalty','bossPenalty','gameDuration',
   'fishCount','fishSpeed','rushSeconds','controlSeconds',
   'controlCount','bossCount','bossSpeed','elementSpeed','followRangeX','followRangeY','bossSize'
@@ -726,8 +846,9 @@ let runParamSnapshot = null;
 //（GUI 改过初始值时以真实值为准）。
 const DIFFICULTY_BASE = {
   fishCount: 4, fishSpeed: 1.5, controlCount: 2, bossCount: 2, bossSpeed: 1,
-  flowerCount: 10, hitPenalty: 5, bossPenalty: 20, controlSeconds: 5,
-  elementSpeed: 1, bossSize: 1.5, followRangeX: 1, followRangeY: 1, rushSeconds: 15,
+  flowerCount: 10, hitPenalty: 5, bossPenalty: 20, controlSeconds: 2,
+  elementSpeed: params.elementSpeed, bossSize: 2, followRangeX: 1, followRangeY: 1,
+  gameDuration: params.gameDuration, rushSeconds: params.rushSeconds,
   defenseReduction: 0.4, defenseStackPerCard: 0.05, jellyScale: 0.4, maxPoints: 30, flowerBonus: 3
 };
 let difficultyBaseline = null; // 难度基线（GUI 初始值，不含道具、不含逐关累乘）
@@ -738,10 +859,11 @@ function buildLevelBase(lv) {
   const base = {};
   const b = difficultyBaseline || DIFFICULTY_BASE;
   for (const k of Object.keys(DIFFICULTY_BASE)) base[k] = b[k];
-  // 先累加到本关基础伤害，再套用卡牌的减伤和下限，避免前几关的下限削弱后续叠层。
+  // 先累加到本关基础伤害，再逐层减去卡牌提供的固定伤害减免。
   for (let i = 0; i <= lv && i < DIFFICULTY_STEPS.length; i++) {
     base.hitPenalty += DIFFICULTY_STEPS[i].hitAdd;
     base.bossPenalty += DIFFICULTY_STEPS[i].bossHitAdd;
+    base.controlSeconds += DIFFICULTY_STEPS[i].controlAdd || 0;
   }
   const baseCats = base.flowerCount;
   for (const card of RELIC_POOL) {
@@ -755,46 +877,24 @@ function buildLevelBase(lv) {
   return base;
 }
 
-// ===== 局外成长：珍珠货币 + 卡牌存档（localStorage） =====
-// 2026-12-04 定稿（用户确认）：**刷新页面 = 完全重置**。
-//   每次打开/刷新页面都视为开一局全新的游戏：轮次回第 1 轮、珍珠清零、
-//   已解锁卡 / 卡牌层数 / 「是否选过」标记全部清空。
-//   —— 这样不会出现「每次进去都停在第 2 轮」这种跨刷新的残留状态。
-// 存档（localStorage）仍然写入，但只在**本次打开的页面内**有意义：
-//   GAME OVER / 主动退出 → 轮次 +1（本次会话内累计）；九关通关 → 全清零回到第 1 轮。
-// 规则：一轮结束（通关或 GAME OVER）时，卡牌效果（relics）与已解锁卡全部清零，
-//   只有珍珠余额按 carryPearlRatio（20%）折算后带入下一轮。
-//   rationale：解锁卡是「本轮的战果」，清零让每轮仍有重新解锁的动力；
-//   珍珠是「跨轮的累计资源」，保留 20% 让「吃猫攒珍珠→解锁卡」这条成长线
-//   在一次失误后不至于完全归零（玩家感知到的不是「白玩」而是「重来」），
-//   又不至于让失败没有代价（80% 仍然损失，下一轮必须重新赚）。
+// 失败后保留历轮继承的卡牌，并从本轮付费首解中再抽一张。
+// 刷新、主动退出或完成九关会重新开始，不继承上轮进度。
 const SAVE_KEY = 'neonjelly_progress_v1';
 const progress = {
   pearls: 0,           // 珍珠余额（本轮可用：局内即时消费）
-  carryPool: 0,        // 结转池：上一轮 GAME OVER 折算后留下的「种子」金额（持久）
-                      //   —— 与 pearls 分开记账，避免刷新页面绕过 20% 折算惩罚
-  wins: 0,             // 累计胜场（持久）
-  runs: 0,             // 累计局数（持久）——注意这是「关数」：每打完一关 +1，不是肉鸽轮次
-  runNo: 1,            // 肉鸽轮次序号：本次打开页面内从 1 开始累计
-                       //   GAME OVER 后重开 / 主动退出 → +1；九关全通关 → 全清零回到第 1 轮
-                       //   刷新页面 = 完全重置（loadProgress 强制回到 1），不读回存档
-  streak: 0,           // 当前轮次的连胜数：决定难度；轮末清零回到 LV.1
-  unlocked: {},        // id -> true（珍珠解锁：本次打开页面内保留；刷新即清）
-  kept: {},            // id -> true：**永久保留池**。轮末随机抽中的解锁卡进入这里，
-                       //   一旦进入就跨所有后续轮次一直保留（不再重抽、不会被清掉），
-                       //   直到刷新页面 / 手动 RESET / 九关通关全清零。
-                       //   轮末 unlocked 会被重建为 kept 的完整快照。
-  relics: {},          // id -> 叠加层数（**跨轮累计**：永久保留池里的卡层数一直保留并继续往上叠；
-                       //   未被保留的卡在轮末清零、下轮要重新花珍珠解锁。刷新 / 退出 / 九关通关全清）
-  paidThisRun: {},     // id -> true：**本轮花珍珠「解锁」过的卡**（只记首次解锁那笔付费；
-                       //   已解锁后再选 = 叠层，叠层付费**不记** —— 2026-12-06 用户补充定稿）。
-                       //   随机保留池的**唯一候选来源**：免费卡（need=0 的初始卡、任何 0 珍珠拿到的卡）
-                       //   与仅叠层付费的卡一律不参与随机保留。
+  carryPool: 0,        // 上一次失败后结转的珍珠数
+  wins: 0,
+  runs: 0,             // 已结束的关卡数
+  runNo: 1,            // 当前轮次
+  streak: 0,
+  unlocked: {},        // 本轮的解锁资格，包括历轮继承卡和幸运商店赠卡
+  relics: {},          // 当前实际拥有的层数
+  inherited: {},       // 历次失败时抽中的卡牌 ID。层数始终以 relics 为准。
+  paidThisRun: {},     // 仅记录本轮实际花珍珠首次解锁的卡，叠层和赠卡不计
   used: {},            // id -> true：这张卡已经被选过（使用过）至少一次（跟存档走；仅作记录，定价改看层数）
   reboundUsed: false,  // 触底反弹整轮仅一次：是否已触发（跨局保留，轮末清零）
-  bobaRoundsLeft: 0,   // 剩余生效局数，满级卡跨轮保留时不重复激活
-  relicScope: 'run-v9'  // 存档标记：珍珠跨轮折算保留 + 开局抽卡 + 结转池(carryPool)与本轮余额分开记账
-                      //   ↑ 版本号变更会让旧存档自动失效并清零（scope 不匹配 → else 分支归零）
+  bobaRoundsLeft: 0,   // 保留奶茶时沿用剩余次数
+  relicScope: 'run-v10'
 };
 // 局内即时写入：珍珠余额 + 结转池 + 已解锁卡 + 累计胜/局数 + 轮次
 // 注意：这些数据**不会被下一次刷新读回**（loadProgress 一律重置），只用于本次页面内的局内记录。
@@ -809,30 +909,33 @@ function persistProgress() {
       runs: progress.runs,
       runNo: progress.runNo,
       unlocked: progress.unlocked,
-      kept: progress.kept,       // 永久保留池：轮末抽中的卡跨所有后续轮次一直保留
-      relics: progress.relics,   // 层数跟存档走（刷新不丢）
+      relics: progress.relics,
       used: progress.used,        // 「是否已被选过」跟存档走（仅记录，不参与定价）
+      inherited: progress.inherited,
       paidThisRun: progress.paidThisRun   // 本轮花珍珠「解锁」过的卡（随机保留池候选来源；叠层不记）
     }));
   } catch (e) {}
+}
+function clearRunCards() {
+  progress.unlocked = {};
+  progress.relics = {};
+  progress.inherited = {};
+  progress.used = {};
+  progress.paidThisRun = {};
+  progress.reboundUsed = false;
+  progress.bobaRoundsLeft = 0;
 }
 function loadProgress() {
   // 2026-12-04 定稿：刷新页面 = 完全重置。
   // 无论 localStorage 里有什么，一律不读回：轮次第 1 轮、珍珠 0、卡牌/层数/是否选过全部清空。
   // 这样每次打开页面都是干净的「第 1 轮 · 0 珍珠 · 无卡牌积累」，不会停在上一局的第 2/3 轮。
   progress.streak = 0;
-  progress.reboundUsed = false;
-  progress.bobaRoundsLeft = 0;
   progress.pearls = 0;
   progress.carryPool = 0;
   progress.wins = 0;
   progress.runs = 0;
   progress.runNo = 1;
-  progress.unlocked = {};
-  progress.kept = {};
-  progress.relics = {};
-  progress.used = {};
-  progress.paidThisRun = {};
+  clearRunCards();
   // 清掉旧存档并写回一份干净存档（只在本次会话内用于局内即时记录，不会被下一次刷新读回）
   try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
   // 顺手清掉旧版本遗留的「历史最高 AP」键（BEST 显示已按用户要求整体移除，不再需要这个键）
@@ -844,106 +947,92 @@ function saveProgress() {
   persistProgress();
 }
 function isCardUnlocked(c) { return c.unlocked || !!progress.unlocked[c.id]; }
-function relicLevel(c) { return progress.relics[c.id] || 0; }   // 叠加层数（跨轮累计：保留卡的层数一直带着）
-function canOfferRelic(c) { return relicLevel(c) < c.max; }  // 锁卡也进池：在选卡面板现场花珍珠开锁
-// 满级卡（层数已达 max）：**效果永久保留**（2026-12-07 用户定稿）。
-// 叠满 = 永久拥有：层数原样带进下一轮、开局即生效，只是它不再出现在抽卡池里（canOfferRelic 已挡住）。
-function isMaxedCard(c) { return relicLevel(c) >= c.max; }
-
-// 开局血量是固定的评级基准。生命彩蛋先消耗，消耗后不通过回血猫补充。
+function relicLevel(c) { return progress.relics[c.id] || 0; }
+function canOfferRelic(c) { return relicLevel(c) < c.max; }
+// 满层按本轮持有量判断。本店的购买记录跨刷新保留，下一次进店才重新计数。
+function availableInShop(c) { return canOfferRelic(c) && !game.rewardSold.has(c.id); }
+// 生命彩蛋每关重发，先于基础血量消耗，不参与跨关缺血计算。
 function lifeBonus() {
   return Math.max(0, (progress.relics.time || 0) * Math.round(params.bonusPerCard));
 }
 function effectiveMaxPoints() {
-  return params.maxPoints + game.bonusPoints;
+  return params.maxPoints + game.bonusPoints + game.catPoints;
+}
+function levelHealth(base, lv) {
+  return { base, start: base - (lv > 0 ? game.carryDamage : 0), bonus: lifeBonus() };
+}
+function healthLabel({ start, base, bonus }) {
+  return `${start}/${base} AP` + (bonus ? ` · 彩蛋 +${bonus}` : '');
+}
+function resetGoldCat() {
+  game.goldCatCharge = 0;
+  game.goldCatSpawned = false;
 }
 function startLevelHealth() {
-  game.bonusPoints = lifeBonus();
-  game.openingPoints = effectiveMaxPoints();
-  game.points = game.openingPoints;
+  resetGoldCat();
+  if (game.difficulty === 0) {
+    game.stats = newRunStats();
+    game.pinnedId = null;
+  }
+  game.stats.stage = game.difficulty + 1;
+  game.catPoints = 0;
+  game.runPearlShield = 0;
+  const hp = levelHealth(params.maxPoints, game.difficulty);
+  game.bonusPoints = hp.bonus;
+  game.points = hp.start + hp.bonus;
+  game.runPearlCat = 0;
+  game.carryDamage = 0;
 }
 function applyDamage(dmg) {
   const d = Math.max(0, Math.round(dmg));
   game.points = Math.max(0, game.points - d);
-  if (game.bonusPoints > 0) game.bonusPoints = Math.max(0, game.bonusPoints - d);
+  const spentCat = Math.min(game.catPoints, d);
+  game.catPoints -= spentCat;
+  game.bonusPoints = Math.max(0, game.bonusPoints - (d - spentCat));
 }
 
-// ===== 轮次结束：随机保留「已解锁卡」到下一轮（永久保留池，只增不减） =====
-// 规则（2026-12-06 用户定稿）：
-//   ① 每轮结束（GAME OVER）时，从**本轮花珍珠「解锁」过的卡**里随机抽 keepUnlockCount 张（默认 1 张），
-//      抽中的进入「永久保留池 kept」；
-//   ①-b **只算解锁、不算叠层；免费卡也不参与**（2026-12-06 用户定稿）：候选来源只看 progress.paidThisRun
-//      —— 本轮首次解锁时真正扣过珍珠的卡。已解锁后再选属于叠层，叠层付费不进候选；
-//      need=0 的初始卡（大大防御魔法 / 猫咪热线）、以及任何 0 珍珠拿到手的卡也都不会被保留。
-//   ② **只要保留下来，后面的轮次就一直保留** —— 永久保留池只增不减，下一轮不会再被重抽、
-//      也不会被清掉。所以第 2 轮保留的卡，到第 5 轮依然还在。
-//   ③ 轮末 unlocked 重建为 kept 的完整快照 → 所有保留卡在下一轮都是「已解锁」状态。
-//   ④ **保留卡的效果层数跨轮保留并继续累计**（2026-12-06 用户定稿）：
-//      保留卡下一轮**开局就生效**（不必再选一次），层数接着往上叠 —— 例：第 1 轮猫薄荷 2 层被保留，
-//      第 2 轮开局就是 2 层（吃猫 +3 AP），在抽卡界面再选到它就是叠第 3 层（按当前层数取档付费）。
-//      未被保留的卡：层数清零 + 解锁资格清零，下一轮要重新花珍珠解锁。
-//      层数保留后，**叠满的保留卡在后续所有轮次都不再进抽卡池**（canOfferRelic = level < max），
-//      直到整局重启 / 刷新 / 九关通关清零。
-//   ⑤ **满级卡（层数已达 max）自动永久保留**（2026-12-07 用户定稿）：
-//      叠满 = 永久拥有 —— 无论是不是免费卡、有没有进随机保留池，轮末都直接进永久保留池，
-//      层数原样带到下一轮并开局即生效；它只是不再出现在抽卡池里，不会被清零。
-//   为什么随机而非玩家自选：自选会让玩家只买最贵的一张刻意囤积，破坏卡池多样性；
-//   随机才有「下一轮开盲盒」的期待感，代价是缺少掌控感 —— 用结算页明示结果来补偿。
-// 返回 { newly: 本轮新抽中的 id 列表, all: 永久保留池全部 id 列表, candidates: 本轮候选池 id 列表 }
+// 继承资格与商店解锁分开。免费赠卡也会解锁，不能据此推断它已跨轮保留。
 function settleRunUnlocks() {
-  const want = Math.max(0, Math.round(params.keepUnlockCount));
-  const newly = [];
-  // 候选：**本轮花珍珠「解锁」过的卡**（paidThisRun），且尚未进入永久保留池。
-  // 叠层付费不记入 paidThisRun，所以只叠层没解锁的卡不会进候选；need>0 是防御性双保险。
-  const pool = RELIC_POOL.filter(c => c.need > 0 && progress.paidThisRun[c.id] && !progress.kept[c.id]);
-  const candidates = pool.map(c => c.id);
-  if (want) {
-    for (let i = 0; i < want && pool.length; i++) {
-      if (params.keepUnlockChance < 1 && Math.random() >= params.keepUnlockChance) break;
-      const idx = Math.floor(Math.random() * pool.length);
-      newly.push(pool.splice(idx, 1)[0].id);
-    }
-  }
-  for (const id of newly) progress.kept[id] = true;   // 永久保留：此后任何一轮都不会再被清掉
-  // 满级卡：不参与随机抽，但**效果永久保留** —— 直接进永久保留池，层数原样带到下一轮。
-  // 这样「叠满 = 永久拥有」：下一轮开局即生效，只是它不再出现在抽卡池里（免费卡如猫咪热线同样适用）。
-  const maxed = [];
-  for (const c of RELIC_POOL) {
-    if (isMaxedCard(c) && !progress.kept[c.id]) { progress.kept[c.id] = true; maxed.push(c.id); }
-  }
-  // 层数：**保留卡的层数跨轮带过去**（含本轮新抽中的那张与满级卡）；其余卡层数清零。
-  const carried = {};
-  for (const id of Object.keys(progress.kept)) {
-    const lv = progress.relics[id] || 0;
-    if (lv > 0) carried[id] = lv;
-  }
-  progress.relics = carried;
-  progress.paidThisRun = {};                         // 付费记录按轮清零：下一轮重新累计
-  progress.unlocked = {};                            // 解锁重建为永久保留池的完整快照
-  for (const id of Object.keys(progress.kept)) progress.unlocked[id] = true;
-  return { newly, all: Object.keys(progress.kept), candidates, maxed };
+  const pool = RELIC_POOL.filter(c => c.need > 0 && progress.paidThisRun[c.id]
+    && !progress.inherited[c.id] && relicLevel(c) > 0);
+  const draw = pool.length && params.keepUnlockCount > 0
+    && (params.keepUnlockChance >= 1 || Math.random() < params.keepUnlockChance);
+  const card = draw ? pool[Math.floor(Math.random() * pool.length)] : null;
+  const snapshot = c => ({ id: c.id, name: c.name, level: relicLevel(c) });
+  const inherited = RELIC_POOL.filter(c => progress.inherited[c.id] && relicLevel(c) > 0).map(snapshot);
+  const kept = card ? snapshot(card) : null;
+  const all = kept ? [...inherited, kept] : inherited;
+
+  // 保留结算时的实际层数，包括已叠满的卡，但不让下一轮的购买改写继承名单。
+  progress.relics = Object.fromEntries(all.map(c => [c.id, c.level]));
+  progress.inherited = Object.fromEntries(all.map(c => [c.id, true]));
+  progress.unlocked = { ...progress.inherited };
+  progress.paidThisRun = {};
+  progress.used = {};
+  if (!progress.inherited.boba) progress.bobaRoundsLeft = 0;
+  return { kept, inherited };
 }
 // ===== 肉鸽 9 局难度表（用户定稿 2026-11-30）=====
 // 每一项是「在上一局数值基础上」的变化量，逐局累积应用；
 // 伤害增量在 buildLevelBase 中先于减伤卡计算，其余难度变化在 simulateDifficulty 中应用。
 // LV.1 基线 → LV.2 小鱼更多更快 → LV.3 章鱼×3（初始 2 只 → 6 只） → LV.4～6 小鱼速度分三步升至 LV.3 的 1.5 倍，LV.4 小鱼提速25%、撞鱼+3、撞鲨+10
 // → LV.5 鲨鱼×3+鲨鱼提速 → LV.6 无回血猫+伤害+2 → LV.7 撞鲨+10、活动范围−15%+全场提速0.5倍
-// → LV.8 定身更久+鲨鱼提速+回血猫×1.5+范围回初始 → LV.9 终局围攻（鱼+4·章鱼×1.25·撞鲨60·范围85%·鲨鱼195%）
+// → LV.8 定身更久+鲨鱼提速+回血猫×1.5+范围保持85% → LV.9 终局围攻（鱼+4·章鱼×1.25·撞鲨60·范围85%·鲨鱼260%）
 // 2026-12-06 按「温和加难」定稿同步自 NEON_JELLY_九关难度与可调数值表.xlsx（逐关变化量表）。
 // 冲刺期只在 LV.1 出现：LV.2 的 rushMul=0 把 rushSeconds 归零，之后各档保持 1（0×1=0）
 // 范围语义：rangeMul 为逐关连乘；rangeAbs 为「本关绝对占初始的百分比」，一旦设置即覆盖连乘结果，
-//           用于 LV7/LV8/LV9 的 −15% → 回初始 → −15% 非单调变化。
+//           LV.7～9 均为初始范围的 85%，不逐关累乘。
 const DIFFICULTY_STEPS = [
-  // desc            fishAdd fishMul octoMul bossMul bossSpd catMul hitAdd bossHitAdd freezeMul rangeMul speedMul rushMul rangeAbs bossSizeMul
-  { desc:'标准难度',      fishAdd:0, fishMul:1,   octoMul:1, bossMul:1, bossSpd:1,   catMul:1, hitAdd:0, bossHitAdd:0, freezeMul:1,   rangeMul:1,   speedMul:1,   rushMul:1 },
-  { desc:'小鱼数量/速度×2·无冲刺', fishAdd:4, fishMul:2, octoMul:1, bossMul:1, bossSpd:1, catMul:1, hitAdd:0, bossHitAdd:0, freezeMul:1, rangeMul:1, speedMul:1, rushMul:0 },
-  { desc:'章鱼×3',        fishAdd:0, fishMul:1,   octoMul:3, bossMul:1, bossSpd:1,   catMul:1, hitAdd:0, bossHitAdd:0, freezeMul:1,   rangeMul:1,   speedMul:1,   rushMul:1 },
-  { desc:'章鱼累计×4·撞鱼+3·撞鲨+10', fishAdd:0, fishMul:1.25, octoMul:1.333, bossMul:1, bossSpd:1, catMul:1, hitAdd:3, bossHitAdd:10, freezeMul:1, rangeMul:1, speedMul:1, rushMul:1 },
-  { desc:'鲨鱼×3·鲨鱼提速', fishAdd:0, fishMul:1.1, octoMul:1, bossMul:3, bossSpd:1.15, catMul:1, hitAdd:0, bossHitAdd:0, freezeMul:1, rangeMul:1, speedMul:1, rushMul:1 },
-  { desc:'关卡无自带回血猫·撞鱼+2', fishAdd:0, fishMul:12/11,   octoMul:1, bossMul:1, bossSpd:1, catMul:0, hitAdd:2, bossHitAdd:0, freezeMul:1,   rangeMul:1,   speedMul:1,   rushMul:1 },
-  { desc:'范围−15%·回血猫恢复·全场提速·撞鲨+10', fishAdd:0, fishMul:1, octoMul:1, bossMul:1, bossSpd:1, catMul:1, hitAdd:0, bossHitAdd:10, freezeMul:1, rangeMul:1,   speedMul:1.5, rushMul:1, rangeAbs:0.85 },
-  { desc:'定身更久·鲨鱼提速·猫×1.5·范围回初始', fishAdd:0, fishMul:1, octoMul:1, bossMul:1, bossSpd:1.4, catMul:1.5, hitAdd:0, bossHitAdd:0, freezeMul:1.5, rangeMul:1, speedMul:1, rushMul:1, rangeAbs:1 },
-  { desc:'终局围攻·鱼+4·章鱼+25%·撞鲨+20·范围−15%·鲨鱼放大', fishAdd:4, fishMul:1, octoMul:1.25, bossMul:1, bossSpd:1, catMul:1, hitAdd:0, bossHitAdd:20, freezeMul:1, rangeMul:1, speedMul:1, rushMul:1, rangeAbs:0.85, bossSizeMul:1.3 }
+  // desc            fishAdd fishMul octoMul bossMul bossSpd catMul hitAdd bossHitAdd controlAdd rangeMul speedMul rushMul rangeAbs bossSizeMul
+  { desc:'标准难度',      fishAdd:0, fishMul:1,   octoMul:1, bossMul:1, bossSpd:1,   catMul:1, hitAdd:0, bossHitAdd:0,   rangeMul:1,   speedMul:1,   rushMul:1 },
+  { desc:'小鱼数量/速度×2·无冲刺', fishAdd:4, fishMul:2, octoMul:1, bossMul:1, bossSpd:1, catMul:1, hitAdd:0, bossHitAdd:0, rangeMul:1, speedMul:1, rushMul:0 },
+  { desc:'章鱼×3',        fishAdd:0, fishMul:1,   octoMul:3, bossMul:1, bossSpd:1,   catMul:1, hitAdd:0, bossHitAdd:0,   rangeMul:1,   speedMul:1,   rushMul:1 },
+  { desc:'章鱼累计×4·撞鱼+3·撞鲨+10', fishAdd:0, fishMul:1.25, octoMul:1.333, bossMul:1, bossSpd:1, catMul:1, controlAdd:1, hitAdd:3, bossHitAdd:10, rangeMul:1, speedMul:1, rushMul:1 },
+  { desc:'鲨鱼×3·鲨鱼提速', fishAdd:0, fishMul:1.1, octoMul:1, bossMul:3, bossSpd:1.15, catMul:1, hitAdd:0, bossHitAdd:0, rangeMul:1, speedMul:1, rushMul:1 },
+  { desc:'关卡无自带回血猫·撞鱼+2', fishAdd:0, fishMul:12/11,   octoMul:1, bossMul:1, bossSpd:1, catMul:0, hitAdd:2, bossHitAdd:0,   rangeMul:1,   speedMul:1,   rushMul:1 },
+  { desc:'范围−15%·回血猫恢复·全场提速·撞鲨+10', fishAdd:0, fishMul:1, octoMul:1, bossMul:1, bossSpd:1, catMul:1, hitAdd:0, bossHitAdd:10, rangeMul:1,   speedMul:1.5, rushMul:1, rangeAbs:0.85 },
+  { desc:'定身更久·鲨鱼提速·猫×1.5·范围保持85%', fishAdd:0, fishMul:1, octoMul:1, bossMul:1, bossSpd:1.4, catMul:1.5, controlAdd:1, hitAdd:0, bossHitAdd:0, rangeMul:1, speedMul:1, rushMul:1, rangeAbs:0.85, pointsAdd:5 },
+  { desc:'终局围攻·鱼+4·章鱼+25%·撞鲨+20·范围−15%·鲨鱼放大', fishAdd:4, fishMul:1, octoMul:1.25, bossMul:1, bossSpd:1, catMul:1, hitAdd:0, bossHitAdd:20, rangeMul:1, speedMul:1, rushMul:1, rangeAbs:0.85, bossSizeMul:1.3, pointsAdd:5 }
 ];
 
 // ===== 难度模拟：唯一的累乘实现 =====
@@ -955,7 +1044,7 @@ function simulateDifficulty(base, lv) {
   const c = {};
   for (const k of Object.keys(DIFFICULTY_BASE)) c[k] = base[k];
   // lv 从 0 开始，始终从第一关基线计算，重试和预览不会重复累加。
-  c.maxPoints = Math.min(params.pointsCap, base.maxPoints + lv * params.pointsPerLevel);
+  c.gameDuration = Math.min(params.maxGameDuration, base.gameDuration + lv * params.levelDurationStep);
   const baseX = c.followRangeX, baseY = c.followRangeY, baseBoss = c.bossSize;
   // 卡牌带来的猫（猫咪热线）：LV.6 的 catMul=0 只清掉关卡自带的猫，卡牌加成保留。
   const cardCats = Math.max(0, base.cardCats || 0);
@@ -965,6 +1054,7 @@ function simulateDifficulty(base, lv) {
   for (let i = 0; i <= lv; i++) {
     const d = DIFFICULTY_STEPS[i];
     if (!d) break;
+    if (i > 0) c.maxPoints = Math.min(params.pointsCap, c.maxPoints + (d.pointsAdd ?? params.pointsPerLevel));
     c.fishCount = Math.max(0, Math.round(c.fishCount + d.fishAdd));
     c.fishSpeed = +(c.fishSpeed * d.fishMul).toFixed(3);
     c.controlCount = Math.max(0, Math.round(c.controlCount * d.octoMul));
@@ -981,9 +1071,8 @@ function simulateDifficulty(base, lv) {
       }
       c.flowerCount = Math.max(0, Math.round(c.flowerCount * d.catMul));
     }
-    c.controlSeconds = +(c.controlSeconds * d.freezeMul).toFixed(2);
     // rangeAbs：本关绝对范围（占初始的百分比），覆盖前面所有连乘结果；
-    // 未设置则按 rangeMul 逐关连乘。用于 LV7/LV8/LV9 的 −10%→回初始→−10%。
+    // 未设置则按 rangeMul 逐关连乘。LV.7～9 使用相同的绝对比例。
     if (d.rangeAbs != null) {
       c.followRangeX = +(baseX * d.rangeAbs).toFixed(3);
       c.followRangeY = +(baseY * d.rangeAbs).toFixed(3);
@@ -1011,6 +1100,15 @@ function difficultyLevel() {
   // 肉鸽式：难度只取决于当前轮次的连胜数；GAME OVER 清零后回到 LV.1
   return Math.max(0, Math.min(params.difficultyMax - 1, progress.streak));
 }
+function catPearls(lv) {
+  return params.fullHpCatPearls[Math.floor(lv / 3)];
+}
+// lv 从 0 开始，每轮重新计算。终局没有后续商店。
+function levelClearPearls(lv) {
+  if (lv >= params.difficultyMax - 1) return 0;
+  const bonus = lv + 1 >= 6 ? params.lateClearBonus : 0;
+  return params.clearPearls + lv * params.clearPearlsPerLevel + bonus;
+}
 function difficultyTitle(lv) { return 'LV.' + (lv + 1); }
 function difficultySummary(lv) {
   if (!lv) return '标准难度';
@@ -1037,15 +1135,19 @@ const LEVEL_BRIEF_TITLES = [
 function buildBriefChanges(lv) {
   const cur = computeLevelStats(lv);
   const out = [];
+  const reward = levelClearPearls(lv);
+  if (reward) out.push('通关奖励 ' + reward + ' 颗珍珠');
   if (lv === 0) {
     out.push(cur.fish + ' 条小鱼 / ' + cur.octo + ' 只章鱼 / ' + cur.boss + ' 条鲨鱼');
     out.push('吃到小猫回血 +' + cur.fishBonus + ' AP，撞小鱼 −' + cur.hit + ' AP');
-    out.push(cur.rush > 0 ? '开场最后 ' + cur.rush + ' 秒全场加速冲刺' : '本关无冲刺');
+    out.push(cur.rush > 0 ? '最后 ' + cur.rush + ' 秒全场加速冲刺' : '本关无冲刺');
     return out;
   }
   const prev = computeLevelStats(lv - 1);
   const pct = (v) => Math.round(v * 100) + '%';
   // 小鱼
+  if (catPearls(lv) !== catPearls(lv - 1)) out.push('满血吃猫每只 +' + catPearls(lv) + ' 颗珍珠');
+  if (lv === params.difficultyMax - 1) out.push('满血吃猫额外 +1 AP，受伤时优先消耗');
   if (cur.fish !== prev.fish) out.push('小鱼 ' + prev.fish + ' → ' + cur.fish + ' 条');
   if (cur.fishSpd !== prev.fishSpd) out.push('小鱼速度 ×' + +(cur.fishSpd / prev.fishSpd).toFixed(2));
   // 章鱼
@@ -1058,7 +1160,7 @@ function buildBriefChanges(lv) {
   if (cur.bossSize !== prev.bossSize) out.push('鲨鱼尺寸 ' + Math.round(prev.bossSize * 100) + '% → ' + Math.round(cur.bossSize * 100) + '%');
   // 回血猫（LV.6 只清掉关卡自带的猫，猫咪热线带来的猫保留）
   if (cur.cat !== prev.cat) {
-    if (cur.cat === 0) out.push('本关没有回血小猫');
+    if (cur.cat === 0) out.push('本关没有自带回血猫 · 猫咪派对仍有机会出现');
     else if (DIFFICULTY_STEPS[lv] && DIFFICULTY_STEPS[lv].catMul === 0) out.push('关卡自带回血猫清零 · 猫咪热线保留 ' + cur.cat + ' 只');
     else out.push('回血小猫 ' + prev.cat + ' → ' + cur.cat + ' 只');
   }
@@ -1068,11 +1170,13 @@ function buildBriefChanges(lv) {
   if (cur.range !== prev.range) {
     const dir = cur.range < prev.range ? '缩小' : '扩大';
     out.push('水母活动范围' + dir + '至 ' + pct(cur.range) + '（黄虚线标出边界）');
+  } else if (cur.range < 1) {
+    out.push('活动范围保持 ' + pct(cur.range) + '（黄虚线标出边界）');
   }
   // 全场速度
   if (cur.spd !== prev.spd) out.push('全场元素速度 ×' + (cur.spd / prev.spd).toFixed(1).replace('.0', ''));
   // 冲刺
-  if (cur.rush !== prev.rush) out.push(cur.rush > 0 ? '本关恢复开场冲刺（最后 ' + cur.rush + 's）' : '本关取消开场冲刺加速');
+  if (cur.rush !== prev.rush) out.push(cur.rush > 0 ? '本关恢复冲刺（最后 ' + cur.rush + 's）' : '本关取消冲刺加速');
   return out;
 }
 // 兼容旧调用点：LEVEL_BRIEFS[lv].title / .changes
@@ -1088,31 +1192,33 @@ function computeLevelStats(lv) {
     fish: c.fishCount, fishSpd: c.fishSpeed, octo: c.controlCount,
     boss: c.bossCount, bossSpd: c.bossSpeed, bossHit: c.bossPenalty,
     cat: c.flowerCount, hit: c.hitPenalty, freeze: c.controlSeconds,
-    range: c.followRangeX, spd: c.elementSpeed, rush: c.rushSeconds, bossSize: c.bossSize,
-    fishBonus: c.flowerBonus, basePoints: c.maxPoints, openingPoints: c.maxPoints + lifeBonus()
+    duration: c.gameDuration, range: c.followRangeX, spd: c.elementSpeed, rush: c.rushSeconds, bossSize: c.bossSize,
+    fishBonus: c.flowerBonus, hp: levelHealth(c.maxPoints, lv)
   };
 }
-// 跨轮结转：把本轮剩余珍珠按 carryPearlRatio（20%）折算，带进下一轮（向上取整）。
-// rationale：完全清零会让「吃猫攒珍珠→解锁卡」这条成长线在一次失误后归零，
-// 玩家感知到的不是「重来」而是「白玩」；保留 20% 让积累有可见的跨轮回报
-// （单轮 160~250 珍珠 → 结转 32~50，够解锁一张中高档卡），
-// 又不至于让失败没有代价（80% 仍然损失，下一轮必须重新赚）。
-// 取整口径：向上取整（2026-12-08 定稿）—— 只要有结余就至少带 1 颗，不让小额珍珠被抹成 0。
-function carryOverPearls() {
-  const remain = Math.max(0, Math.floor(progress.pearls));
+// 只按结算前余额折算。与保留的卡牌一起保存，避免写入结算前的旧卡组。
+function carryOverPearls(remain) {
   const carry = Math.ceil(remain * params.carryPearlRatio);
-  progress.pearls = carry;        // 结转后的余额直接成为下一轮的起始资金
-  progress.carryPool = carry;     // 同时记入结转池：刷新读回时按「已折算」处理，不再二次折算
-  persistProgress();
+  progress.pearls = carry;
+  progress.carryPool = carry;
   return carry;
 }
-// 手动 RESET：珍珠/解锁/道具/连胜全部归零（含持久层，真正清空存档）
-// 注：解锁卡与卡牌效果一样属于「本轮战果」，每轮结束都会清零，需重新花珍珠解锁。
+
 function resetProgress() {
+  endSeaEvent();
+  game.pendingLuckyId = null;
+  resetGoldCat();
+  game.pinnedId = null;
+  game.stats = newRunStats();
+  game.catPoints = 0;
   game.lastEarlyOffers = [];
-  progress.pearls = 0; progress.carryPool = 0; progress.wins = 0; progress.runs = 0; progress.runNo = 1; progress.streak = 0; progress.unlocked = {}; progress.kept = {}; progress.relics = {}; progress.used = {}; progress.paidThisRun = {};
-  progress.reboundUsed = false;
-  progress.bobaRoundsLeft = 0;
+  progress.pearls = 0;
+  progress.carryPool = 0;
+  progress.wins = 0;
+  progress.runs = 0;
+  progress.runNo = 1;
+  progress.streak = 0;
+  clearRunCards();
   // 轮末标记一并复位：回到第 1 轮后，下一次 GAME OVER 必须能重新结算与 +1
   game.runNoBumped = false;
   saveProgress();
@@ -1132,25 +1238,30 @@ function bumpRunNo() {
 loadProgress();
 
 const game = {
-  openingPoints: params.maxPoints, // 评级分母固定为本关开局血量
-  points: params.maxPoints,   // 当前点数（满 = maxPoints + 生命彩蛋剩余额度），归零则 GAME OVER
-  bonusPoints: 0,             // 生命彩蛋赠送的剩余生命额度：掉血优先扣它，扣光后生命上限回到 params.maxPoints
+  carryDamage: 0,             // 通关后尚未恢复的基础血量缺口，仅在下一关开局使用一次
+  points: params.maxPoints,   // 当前点数（含生命彩蛋和终关额外血量），归零则 GAME OVER
+  bonusPoints: 0,             // 生命彩蛋赠送的剩余生命额度：受击先扣猫咪额外血量，再扣彩蛋，扣光后生命上限回到 params.maxPoints
+  catPoints: 0,               // 终关满血吃猫获得，受击先扣，不挤占基础与彩蛋血量
+  stats: newRunStats(),
+  runPearlShield: 0,
+  pinnedId: null,
   timeLeft: params.gameDuration, // 剩余秒数，归零且还有点数则胜利
   won: false,                 // 是否胜利结算
   winStart: 0,                // 胜利结算时刻，驱动水母舞蹈 loop
-  // 本局珍珠来源明细（结算框展示用）：评级奖励与局内满血吃猫分开记账，
-  // 避免只显示评级数字、让玩家以为「+25」就是本局全部收入（实际还含局内吃猫）。
-  runPearlRank: 0,            // 本局评级珍珠（S/A/B）
   runPearlCat: 0,             // 本局局内满血吃猫珍珠
   lastCelebrate: 0,           // 上次补充庆祝彩纸的时间
   started: false,             // 是否已经开始（开始框显示期间暂停游戏）
   over: false,
-  invincibleUntil: 0,
+  previousBell: null,
   diamondUntil: 0,            // 金刚模式无敌到期时刻（ms）：鼠标右键或方向键←→同按触发
-  diamondSec: 0.5,           // 本次金刚模式实际生效时长（秒）：用于光环进度环与飘字显示
-  lastDiamondNoticeUntil: 0,  // 金刚提示节流：避免连按时「金刚模式」飘字刷屏
+  diamondSec: 0.5,           // 本次金刚模式实际生效时长（秒）：用于免伤计时条
+  diamondReadyAt: 0,
+  ghostUntil: 0,
   defending: false,           // 鼠标左键举盾是否生效
-  defenseUntil: 0,            // 护盾自动到期时刻（ms）：到时自动收盾，即使手还捏着
+  guardHitAt: 0,             // 只驱动盾线回弹，不参与碰撞和减伤
+  guardHitSegment: 0,
+  guardHitPower: 0,
+  defenseUntil: 0,            // 护盾自动到期时刻（ms）：到时自动收盾，即使按住左键
   flashUntil: 0,
   jellyFlashUntil: 0,  // 水母本体受击闪烁结束时刻（比白闪更长，闪烁更明显）
   healFlashUntil: 0,   // 吃到猫的高亮提示
@@ -1160,40 +1271,43 @@ const game = {
   fish: [],
   healFlowers: [],          // 当前在场的回血猫（已投放且尚未离场/被吃）
   catSpawnPlan: [],         // 本关回血猫的投放计划（按时间排序）
+  seaEvent: null,
+  pendingLuckyId: null,
+  runPearlTide: 0,
+  goldCatCharge: 0,
+  goldCatSpawned: false,  // 本关金猫出场即用掉机会，漏接不再补发。
   catSpawnIndex: 0,         // 已投放到计划中的第几只
   bosses: [],          // 鲨鱼伤害随关卡和护甲层数变化
-  controllers: [],     // 章鱼：碰到后被定身 5 秒
+  controllers: [],     // 章鱼：碰到后被定身，时长随关卡增长
   bossSpawned: 0,      // 本局已生成的鲨鱼条数
-  bossTimer: 6,        // 首条 boss 出场延迟（秒）
-  controlTimer: 4,     // 首次章鱼出场延迟（秒）
+  bossTimer: 0,        // 下一条常规鲨鱼的出场倒计时
+  controlTimer: 0,     // 下一只章鱼的出场倒计时
   controlUntil: 0,     // 定身结束时刻（performance.now 毫秒）
   frozenFollowX: 0,    // 定身瞬间锁住的位置
   frozenFollowY: 0,
   healEffects: [],     // 爱心/骷髅/庆祝粒子 + AP 飘字特效
   // --- 通关奖励状态（仅在结算界面出现） ---
-  rewardPending: false,   // 胜利结算已显示、等待玩家进入三选一
-  rewardOpen: false,      // 通关三选一面板是否打开
-  rewardCards: [],        // 本局通关抽出的候选道具（当前显示的那一页）
+  rewardPending: false,   // 胜利结算已显示、等待玩家进入卡牌商店
+  rewardOpen: false,      // 通关卡牌商店面板是否打开
+  rewardCards: [],        // 本局通关抽出的候选道具（当前批次）
   lastEarlyOffers: [],    // 前三关上次展示的首批卡牌，用于轮换选项
-  rewardInitialCards: [], // 第 1 页：本局最初抽出的三选一
-  rewardRerolledCards: [],// 第 2 页：花珍珠「换一批」后抽出的三选一（与第 1 页不重复）
-  rewardPage: 0,          // 当前显示第几页：0=最初卡面，1=换后卡面（换过一批后可来回切换）
-  rewardRerolled: false,  // 本局是否已用过换一批（整局限一次）
-  rewardMode: 'roundEnd', // 选卡模式：roundEnd=局末常规三选一；runStart=新一轮开局前抽卡
+  rewardSold: new Set(),  // 本次进店已购买的卡牌 ID，含首次解锁和免费领取
+  paidRefreshes: 0,
+  freeRefreshUsed: false,
+  rewardMode: 'roundEnd', // 选卡模式：roundEnd=局末常规卡牌商店；runStart=新一轮开局前抽卡
   runStartAfterDraw: null,// 开局抽卡选完后去哪：'direct'=直接开 LV.1；'startPage'=回开始页选操控方式
   runNoBumped: false,    // 防止本轮重复增加轮次
   rewardPick: 0,          // 当前选中的卡索引
   rewardPickSince: 0,     // 当前指向稳定起始时刻（切卡需稳定才确认）
   rewardJustUnlockedId: null, // 正在播放解锁动画、动画结束后自动获得第 1 层的卡
   rewardTakingId: null, // 已确认使用，正在播放卡牌放大收回动画
-  rewardUnlockPaid: 0,        // 正在解锁的卡已支付的首次解锁价
   rewardIdleSince: 0,     // 选卡面板打开时刻（挂机计时锚点）
   quitPromptOpen: false,  // 挂机退出询问弹窗是否打开
   paused: false,          // 游戏中暂停（空格触发）：冻结倒计时/碰撞/特效，恢复时时间锚点整体后移
   pauseStart: 0,          // 暂停开始时刻（performance.now 毫秒）
   levelIntroOpen: false,  // 关卡难度说明弹窗是否打开（选卡确认后、下一关开始前）
   runSummaryOpen: false,  // 本轮结算弹窗是否打开（GAME OVER 后告知珍珠 + 随机保留卡，确认后进下一轮）
-  lastRunSummary: null,   // 最近一次 GAME OVER 的结算数据：{ roundPearls, carry, newly[], all[] }
+  lastRunSummary: null,   // 最近一次 GAME OVER 的结算快照
   runComplete: false,     // 第 9 局通关：本轮已结束，等待 NEW RUN
   runCleared: false,      // 通关后是否已执行过全清零（一次性标记，防止重复清）
   roundBannerUntil: 0,    // ROUND 字幕结束时刻（performance.now 毫秒）
@@ -1228,8 +1342,9 @@ function clampY(y, h, drawH) {
   return Math.max(r.lo, Math.min(r.hi, y));
 }
 
-// 小鱼统一从右侧进入、向左游（不再左右两侧同时出现）
-function makeFish() {
+// 补位的小鱼从右侧进入。开局领游的小鱼由 resetFish 放到画面内。
+const MIN_FISH_SPEED = 58;
+function makeFish(edge = 0) {
   const w = asciiCanvas.width;
   const h = asciiCanvas.height;
   const dir = -1;
@@ -1240,9 +1355,27 @@ function makeFish() {
   // 以宽度定尺寸：目标宽度随 fishSize 放大，高度按图片原始比例
   const drawW = 66 * params.fishSize * (0.9 + Math.random() * 0.25);
   const drawH = drawW * (imgH / imgW);
-  const bobAmp = 8 + Math.random() * 18;
-  // y 中心随机，但收在画面上下安全区内（预留摆动幅度，与章鱼/鲨鱼/猫区间重叠）
-  const baseY = randomSafeBaseY(h, drawH, bobAmp);
+  const speed = (MIN_FISH_SPEED + Math.random() * 62) * params.fishSpeed;
+  const wave = params.fishWaveMin + Math.random() * (params.fishWaveMax - params.fishWaveMin);
+  let bobAmp = Math.min(78, h * wave);
+  let baseY = randomSafeBaseY(h, drawH, bobAmp);
+  if (edge) {
+    // 边缘泳道覆盖伞帽可达的最高或最低位置。以伞帽上半圆为准，不追踪玩家。
+    const scale = params.jellyScale;
+    const range = jellyFullRange(scale);
+    const limit = edge < 0 ? range.capMaxY : range.capMinY;
+    const { y: rim, r: radius } = projectBell(new THREE.Vector3(0, limit, 0), scale);
+    const bounds = safeYRange(h, drawH);
+    const low = Math.max(bounds.lo, rim - radius);
+    const high = Math.min(bounds.hi, rim - radius * 0.08);
+    if (low < high) {
+      baseY = (low + high) / 2;
+      bobAmp = Math.min(bobAmp, (high - low) / 2);
+    }
+  }
+  // 快鱼也要能看见完整起伏，限制最短周期以免在小窗口里抖动。
+  const crossing = w / (speed * params.elementSpeed);
+  const period = Math.max(1.55, Math.min(2.5 + Math.random() * 1.1, crossing / 1.35));
   return {
     x: w + drawW,
     y: baseY,
@@ -1252,20 +1385,44 @@ function makeFish() {
     img,
     drawW,
     drawH,
-    speed: (58 + Math.random() * 62) * params.fishSpeed,   // 基础速度提高
+    speed,
     phase: Math.random() * Math.PI * 2,
+    driftPhase: Math.random() * Math.PI * 2,
     bobAmp,
-    bobSpeed: 1.4 + Math.random() * 1.6
+    bobSpeed: Math.PI * 2 / period,
+    pitch: 0
   };
 }
 
-function resetFish() {
+// 在原有鱼群中轮换上下两条边缘路线，其余保持随机，不增加数量或伤害。
+let fishPass = 0;
+function nextFish() {
+  const slot = fishPass++ % 6;
+  const f = makeFish(slot === 1 ? -1 : slot === 3 ? 1 : 0);
+  // 窄屏的高速鱼很快就能横穿半屏。只拉开右侧出发距离，不跳过任何碰撞。
+  const lead = 0.85 - (params.gameDuration - game.timeLeft);
+  if (fishPass > 1 && lead > 0) {
+    const bell = jellyScreenCenter(params.jellyScale);
+    const nose = Math.hypot(f.drawW, f.drawH) / 2;
+    f.x = Math.max(f.x, bell.x + bell.r + nose + f.speed * params.elementSpeed * lead);
+  }
+  return f;
+}
+function resetFish(opening) {
+  fishPass = 0;
   game.fish.length = 0;
   const n = Math.max(0, Math.round(params.fishCount));
-  // 全部从画面右侧外错开入场（x 逐级往后排），不会一开局就贴在水母附近
   for (let i = 0; i < n; i++) {
-    const f = makeFish();
-    f.x += i * (f.drawW + 60 + Math.random() * 80);   // 依次拉开距离，陆续从右侧游入
+    const f = nextFish();
+    if (i === 0) {
+      const h = asciiCanvas.height;
+      f.x = opening.x;
+      // 首帧就和鲨鱼分开，中间留给章鱼，三者都沿正常轨迹游动。
+      f.y = f.baseY = clampY(h * (opening.sharkDown ? 0.32 : 0.68), h, f.drawH + 2 * f.bobAmp);
+      f.phase = f.driftPhase = opening.sharkDown ? Math.PI : 0;
+    } else {
+      f.x += (i - 1) * (f.drawW + 60 + Math.random() * 80);
+    }
     game.fish.push(f);
   }
 }
@@ -1296,14 +1453,36 @@ function makeHealFlower() {
   };
 }
 
-// ===== 回血猫：每关固定总数，按时间轴均匀投放 =====
-// 设计（用户口径）：一关的猫咪总数固定（默认 10 只），均匀分布在 60 秒的游戏时长内陆续出现。
-//   → 猫被吃掉后不再原地回收补位；游出左边界离场后也不再补位。
-//   → 单局满血吃猫珍珠有硬上限（≤ 总数），杜绝「无限刷珍珠」。
-//   → 用户口径（2026-12-13）：默认 10 只要较均匀地覆盖整场 60 秒，不能集中堆在前半场；
-//     同时每只猫都必须完整横穿画面，最后一只也要在倒计时结束前离场。
-// 实现：这里只排一张「投放计划」（时间 + 出生参数），实际生成在 updateGame 里按时间推进，
-//   保证投放节奏与游戏时钟一致（入场延迟期间不生成）。
+// 普通猫和派对猫共用金猫资格。已经在场的猫不会中途变色。
+function catSpeedLimit() {
+  return MIN_FISH_SPEED * params.fishSpeed * 0.7;
+}
+function addHealCat(cat) {
+  cat.golden = !game.goldCatSpawned && game.goldCatCharge === GOLD_CAT_TARGET && hasCombo('goldenCat');
+  if (cat.golden) game.goldCatSpawned = true;
+  game.healFlowers.push(cat);
+}
+
+// 事件只在激活时加一队，不改动常规投放计划。两列交错，五只同时可见。
+function spawnCatParty(w, h) {
+  const margin = swimMargin(h, rangeScale());
+  const gapY = Math.min(65, (h - margin * 2) / 5);
+  const gapX = Math.min(93, w * .13);
+  const right = w - Math.max(42, w * .09);
+  const speed = Math.min(catSpeedLimit(), (right + 36) / (SEA_EVENT_SECONDS * params.elementSpeed));
+  const midY = h / 2 + (Math.random() - .5) * Math.max(0, h - margin * 2 - gapY * 5);
+  for (let i = 0; i < 5; i++) {
+    const f = makeHealFlower();
+    f.x = right - (i % 2 ? 0 : gapX);
+    f.baseY = f.y = midY + (i - 2) * gapY;
+    f.bobAmp = Math.min(f.bobAmp, gapY * .26);
+    f.speed = speed;
+    addHealCat(f);
+  }
+}
+
+// ===== 常规回血猫：每关固定总数，按时间轴均匀投放 =====
+// 从正式倒计时开始排程。猫被吃掉或游出画面后不补位。
 function resetHealFlowers() {
   game.healFlowers.length = 0;
   game.catSpawnIndex = 0;          // 已投放计数
@@ -1312,12 +1491,11 @@ function resetHealFlowers() {
   if (!n) return;
   // 猫从 x = 画布宽 + drawW 走到 x < -drawW 才算离场，需横跨 (画布宽 + 2×drawW)。
   // 猫的最高速度固定为当前关卡「最慢普通小鱼」的 70%：无论鱼速倍率或全场提速如何变化，
-  // 猫都会明显慢于小鱼。再按实际横穿耗时反推最晚出生时间，让 10 只猫均匀投放且最后一只仍能在 60 秒内离场。
+  // 猫都会明显慢于小鱼。
   const w = asciiCanvas.width;
   const speedScale = Math.max(0.01, params.elementSpeed);
   const cats = [];
-  const slowestFishSpeed = 58 * params.fishSpeed;
-  const catSpeedCeiling = slowestFishSpeed * 0.7;
+  const catSpeedCeiling = catSpeedLimit();
   let longestPassSeconds = 0;
   for (let i = 0; i < n; i++) {
     const f = makeHealFlower();
@@ -1326,10 +1504,10 @@ function resetHealFlowers() {
     longestPassSeconds = Math.max(longestPassSeconds, distance / (f.speed * speedScale));
     cats.push(f);
   }
-  // elapsed 从正式倒计时开始计算，开场 spawnDelay 不计入这条时间轴。
-  // 第一只在约 1.5 秒入场；最后一只根据当前画布宽度和最慢猫的横穿耗时自动提前投放。
-  const firstSpawn = Math.min(1.5, Math.max(0.25, params.gameDuration * 0.04));
-  const latestSpawn = Math.max(firstSpawn, Math.min(params.gameDuration, params.catDeadline) - longestPassSeconds);
+  // 正常预留横穿时间。短关或宽屏下优先分散投放，避免所有猫挤在开场。
+  const duration = params.gameDuration;
+  const firstSpawn = Math.min(1.5, Math.max(0.25, duration * 0.04));
+  const latestSpawn = Math.max(duration * 0.75, duration - 0.5 - longestPassSeconds);
   const window = latestSpawn - firstSpawn;
   for (let i = 0; i < n; i++) {
     const t = n === 1 ? firstSpawn : firstSpawn + window * i / (n - 1);
@@ -1348,29 +1526,31 @@ function resetHealFlowers() {
   }
 }
 
-// 大 boss：鲨鱼逐帧动画从右侧逼近，体型明显大于普通小鱼
+// 鲨鱼逐帧动画。除开场首条外，常规鲨鱼和迁徙鲨鱼都从右侧逼近。
 // rush=true 为冲刺期末条：速度更快、帧动画更快，压迫感更强
-function makeBoss(rush = false) {
+function makeBoss(rush = false, opening = null) {
   const w = asciiCanvas.width;
   const h = asciiCanvas.height;
   const pixelScale = Math.min(w * 0.34, 210) * params.bossSize / 500;
   const drawW = bossWidth * pixelScale;
   const drawH = bossHeight * pixelScale;
   const { lo, hi } = safeYRange(h, drawH);
-  const phase = Math.random() * Math.PI * 2;
+  const phase = opening ? (opening.sharkDown ? 0 : Math.PI) + Math.PI / 5 : Math.random() * Math.PI * 2;
   const baseY = (lo + hi + (hi - lo) * Math.sin(phase)) / 2;
-  const baseSpeed = 38 + Math.random() * 18;
+  // 用屏宽换算速度，避免宽屏下鲨鱼在同一区域徘徊太久。
+  const baseSpeed = w / (params.bossCrossSeconds * (0.9 + Math.random() * 0.2));
   return {
-    x: w + drawW / 2,
+    x: opening?.x ?? w + drawW / 2,
     y: baseY,
     drawW,
     drawH,
     contactResolved: false,
-    speed: (rush ? baseSpeed * 1.6 : baseSpeed) * params.bossSpeed,   // 冲刺期鲨鱼更快；难度倍率可再提速
+    // 首关末段另有全场 ×2，额外加速限制为 ×1.2，给玩家留出反应时间。
+    speed: baseSpeed * (rush ? 1.2 : 1) * params.bossSpeed,
     rush,                                        // 是否为末尾加速登场的那条
     frameMs: rush ? Math.max(70, params.bossFrameMs * 0.6) : params.bossFrameMs,  // 帧动画更快
     phase,
-    swimPeriod: 4.5 + Math.random() * 0.6
+    swimPeriod: 3.8 + Math.random() * 0.6
   };
 }
 
@@ -1401,8 +1581,8 @@ function makeController() {
 }
 
 // 吃到猫：在碰撞点爆出一组粒子 + 一条上浮飘字。
-// 未满血 → 粉色爱心 + AP+ 飘字；满血（AP 已达上限）→ 爆珍珠 icon + 白色加粗 +1 PEARL 飘字（由 pearlGain 传入）
-function spawnHealEffects(x, y, pearlGain = 0) {
+// 未满血 → 粉色爱心 + AP+ 飘字；满血（AP 已达上限）→ 爆珍珠 icon + 白色加粗珍珠飘字（由 pearlGain 传入）
+function spawnHealEffects(x, y, pearlGain, extraLife = false, restored = 0, golden = false) {
   const nowMs = performance.now();
   if (pearlGain > 0) {
     // 满血吃猫：爆出珍珠 icon（与 HUD 像素珍珠同款），向外迸射后缓缓上浮
@@ -1436,21 +1616,20 @@ function spawnHealEffects(x, y, pearlGain = 0) {
     }
   }
   game.healEffects.push({
-    kind: pearlGain > 0 ? 'pearlText' : 'text',
+    kind: golden || pearlGain > 0 ? 'pearlText' : 'text', golden,
     x, y: y - 22,
     vy: -0.055,
     born: nowMs,
     life: 1100,
     label: pearlGain > 0
-      ? '+' + Math.round(pearlGain) + ' PEARL'
-      : 'AP+' + Number(params.flowerBonus.toFixed(1))
+      ? '+' + Math.round(pearlGain) + (pearlGain === 1 ? ' PEARL' : ' PEARLS') + (extraLife ? '  +1 AP' : '')
+      : 'AP+' + Number(restored.toFixed(1))
   });
 }
 
-// 被鱼撞到：骷髅头 + AP 掉点飘字；举盾时飘字显示折后数值并标注减伤比例
-function spawnDamageEffects(x, y, amount = params.hitPenalty, opts = {}) {
+// 未举盾撞鱼时显示骷髅头和扣血数字。
+function spawnDamageEffects(x, y, amount = params.hitPenalty) {
   const nowMs = performance.now();
-  const defended = !!opts.defended;
   game.healEffects.push({
     kind: 'skull',
     x, y: y - 8,
@@ -1463,24 +1642,13 @@ function spawnDamageEffects(x, y, amount = params.hitPenalty, opts = {}) {
     vy: -0.05,
     born: nowMs,
     life: 1000,
-    label: `AP-${Math.round(amount)}`,
-    defended,
-    base: opts.base ?? amount
+    label: `AP-${Math.round(amount)}`
   });
-  if (defended) {
-    game.healEffects.push({
-      kind: 'shieldHit',
-      x, y,
-      born: nowMs,
-      life: 460
-    });
-  }
 }
 
-// 撞上大 boss：红色血滴 + KILLING！飘字；举盾时同样按减伤后的 AP 显示
-function spawnBossHitEffects(x, y, amount = params.bossPenalty, opts = {}) {
+// 未举盾撞鲨鱼时显示红色血滴和 KILLING！飘字。
+function spawnBossHitEffects(x, y, amount = params.bossPenalty) {
   const nowMs = performance.now();
-  const defended = !!opts.defended;
   game.healEffects.push({
     kind: 'bloodDrop',
     x: x - 34,
@@ -1496,47 +1664,7 @@ function spawnBossHitEffects(x, y, amount = params.bossPenalty, opts = {}) {
     vy: -0.035,
     born: nowMs,
     life: 1400,
-    label: `KILLING！AP-${Math.round(amount)}`,
-    defended,
-    base: opts.base ?? amount
-  });
-  if (defended) {
-    game.healEffects.push({
-      kind: 'shieldHit',
-      x, y,
-      born: nowMs,
-      life: 460
-    });
-  }
-}
-
-// 举盾瞬间：护盾碎片向外迸开 + 顶部 SHIELD ON 提示
-function spawnDefenseOnEffects() {
-  const nowMs = performance.now();
-  const c = jellyScreenCenter(params.jellyScale);
-  const shards = 12;
-  for (let i = 0; i < shards; i++) {
-    const a = (i / shards) * Math.PI * 2;
-    const speed = 0.14 + (i % 3) * 0.03;
-    game.healEffects.push({
-      kind: 'defenseShard',
-      x: c.x + Math.cos(a) * c.rVisual * 0.95,
-      y: c.y + Math.sin(a) * c.rVisual * 0.95,
-      vx: Math.cos(a) * speed,
-      vy: Math.sin(a) * speed,
-      born: nowMs,
-      life: 560,
-      glyph: i % 2 ? '✦' : '◇'
-    });
-  }
-  game.healEffects.push({
-    kind: 'defenseText',
-    x: c.x,
-    y: c.y - c.rVisual * 1.55,
-    vy: -0.02,
-    born: nowMs,
-    life: 900,
-    label: 'SHIELD ON'
+    label: `KILLING！AP-${Math.round(amount)}`
   });
 }
 
@@ -1549,14 +1677,6 @@ function spawnControlEffects(x, y) {
     x, y,
     born: nowMs,
     life: 1000
-  });
-  game.healEffects.push({
-    kind: 'controlText',
-    x, y: y - 34,
-    vy: -0.045,
-    born: nowMs,
-    life: 1200,
-    label: `FREEZE ${Math.round(params.controlSeconds)}s`
   });
 }
 
@@ -1620,46 +1740,253 @@ function spawnVictoryBurst() {
   }
 }
 
-// 统一结算：won=true 胜利（时间到且还有点数），false 失败（点数归零）
-// 逐字母荧光上色：粉/绿/黄/蓝/紫循环，热闹可爱（胜利结算专用）
-const NEON_PALETTE = ['#ff40a0', '#39ff14', '#fff200', '#00d4ff', '#b026ff'];
-function setRainbowText(el, text) {
-  el.textContent = '';
-  let i = 0;
-  for (const ch of text) {
-    if (ch === ' ') { el.appendChild(document.createTextNode(' ')); continue; }
-    const span = document.createElement('span');
-    const c = NEON_PALETTE[i % NEON_PALETTE.length];
-    span.textContent = ch;
-    span.style.color = c;
-    span.style.textShadow = `0 0 8px ${c}, 0 0 18px ${c}`;
-    el.appendChild(span);
-    i++;
+// All event times follow the same elapsed seconds as the level clock.
+const SEA_EVENT_SECONDS = 15;
+const TIDE_LIFETIME = 5;
+const TIDE_PEARL_SIZE = 39;
+const SEA_EVENTS = {
+  current: { name: '深海暗流', hint: e => e.dir > 0 ? '水流向右 → 向左移动抵消推力' : '水流向左 ← 向右移动抵消推力' },
+  migration: { name: '鲨鱼迁徙', hint: '两条额外鲨鱼将先后从右侧游入' },
+  lucky: { name: '幸运商店', hint: '吃海星暂停选卡 · 免费一张，下关生效' },
+  tide: { name: '珍珠潮汐', hint: '收集上浮的珍珠，每颗 +1' },
+  party: { name: '猫咪派对', hint: () => '5 只猫 · 每只 +' + params.flowerBonus + ' AP · 满血 +' + catPearls(game.difficulty) + ' 珍珠' },
+  calm: { name: '静谧海域', hint: '水母减速 ' + params.calmSlowPercent + '% · 敌人速度不变' }
+};
+const eventNotice = document.getElementById('sea-notice');
+const eventTitle = document.getElementById('sea-title');
+const eventTimer = document.getElementById('sea-time');
+const eventHint = document.getElementById('sea-hint');
+const drawnSeaEvents = new Set();
+let lastSeaEvent = '';
+function luckyShopAvailable() {
+  const level = game.difficulty + 1;
+  return level >= 6 && level <= 8 && level < params.difficultyMax &&
+    params.rewardEnabled && RELIC_POOL.some(canOfferRelic);
+}
+function scheduleSeaEvent() {
+  // 每轮首关不抽取事件，也不消耗事件池或沿用上一关的预警。
+  endSeaEvent();
+  game.runPearlTide = 0;
+  if (game.difficulty === 0) return;
+  // 先过滤本关不适用的事件，避免抽取池只剩无法出现的海星。
+  const pool = Object.keys(SEA_EVENTS).filter(key => key !== 'lucky' || luckyShopAvailable());
+  let choices = pool.filter(key => !drawnSeaEvents.has(key));
+  if (!choices.length) {
+    drawnSeaEvents.clear();
+    choices = pool.filter(key => key !== lastSeaEvent);
+  }
+  const key = choices[Math.floor(Math.random() * choices.length)];
+  drawnSeaEvents.add(key);
+  lastSeaEvent = key;
+  // 长关沿用第 15～32 秒开始。短关提前预警，给事件留足 15 秒和结尾缓冲。
+  const first = Math.ceil(params.gameDuration / 4);
+  const last = Math.min(32, params.gameDuration - SEA_EVENT_SECONDS - 1);
+  const start = first + Math.floor(Math.random() * (last - first + 1));
+  game.seaEvent = { key, start, dir: Math.random() < .5 ? -1 : 1,
+    y: .31 + Math.random() * .38, active:false, age:0, sharks:0, drops:[], star:null };
+}
+function endSeaEvent() {
+  game.seaEvent = null;
+  eventNotice.hidden = true;
+}
+function eventActive(key) {
+  return game.seaEvent?.active && game.seaEvent.key === key;
+}
+function currentPull() {
+  if (!eventActive('current')) return 0;
+  const e = game.seaEvent;
+  return e.dir * .32 * Math.sin(Math.PI * e.age / SEA_EVENT_SECONDS);
+}
+function updateSeaEvent(center, nowMs) {
+  const e = game.seaEvent;
+  if (!e) return;
+  if (e.key === 'lucky' && !luckyShopAvailable()) { endSeaEvent(); return; }
+  const def = SEA_EVENTS[e.key];
+  const age = params.gameDuration - game.timeLeft - e.start;
+  if (age < -3) return;
+  if (age >= SEA_EVENT_SECONDS) { endSeaEvent(); return; }
+  if (eventNotice.hidden || (!e.active && age >= 0)) {
+    eventNotice.hidden = false;
+    eventNotice.classList.toggle('warning', age < 0);
+    eventNotice.dataset.event = e.key;
+    eventTitle.textContent = def.name;
+    eventHint.textContent = typeof def.hint === 'function' ? def.hint(e) : def.hint;
+  }
+  const timer = age < 0 ? Math.ceil(-age) + ' 秒后' : '剩余 ' + Math.ceil(SEA_EVENT_SECONDS - age) + ' 秒';
+  if (eventTimer.textContent !== timer) eventTimer.textContent = timer;
+  if (age < 0) return;
+  const w = asciiCanvas.width, h = asciiCanvas.height;
+  if (!e.active && e.key === 'party') spawnCatParty(w, h);
+  if (!e.active && e.key === 'tide') {
+    for (let i = 0; i < 6; i++) e.drops.push({ start:i * (SEA_EVENT_SECONDS - TIDE_LIFETIME) / 5, x0:.19 + Math.random() * .62 });
+  }
+  e.age = age;
+  e.active = true;
+  if (e.key === 'migration' && e.sharks < 2 && age >= e.sharks * SEA_EVENT_SECONDS / 2) {
+    game.bosses.push(makeBoss());
+    e.sharks++;
+  } else if (e.key === 'lucky') {
+    const u = age / SEA_EVENT_SECONDS;
+    const x = w * (.5 + e.dir * (u - .5) * .67);
+    const y = h * (e.y + Math.sin(age * 1.7) * .07);
+    e.star = { x, y };
+    if (Math.hypot(center.x - x, center.y - y) < center.r * .55 + 11) {
+      endSeaEvent();
+      openLuckyShop(nowMs);
+    }
+  } else if (e.key === 'tide') {
+    for (const drop of e.drops) {
+      const t = age - drop.start;
+      if (drop.taken || t < 0 || t >= TIDE_LIFETIME) continue;
+      drop.x = w * drop.x0 + Math.sin(t * 2 + drop.start) * 21;
+      drop.y = h * (.92 - .84 * t / TIDE_LIFETIME);
+      if (Math.hypot(center.x - drop.x, center.y - drop.y) < center.r + TIDE_PEARL_SIZE / 2) {
+        drop.taken = true;
+        game.runPearlTide++;
+        game.stats.earned++;
+        progress.pearls++;
+        saveProgress();
+        window.jellyCue?.play('pearl');
+        spawnHealEffects(drop.x, drop.y, 1);
+      }
+    }
   }
 }
 
-// 开始界面标题：纯荧光粉（样式由 CSS 控制），不再逐字母彩虹上色
-startTitleEl.textContent = 'START GAME';
+// The star and pearl silhouettes are drawn at integer pixel sizes.
+function makeSeaIcon(lines, colors) {
+  const canvas = document.createElement('canvas');
+  canvas.width = lines[0].length;
+  canvas.height = lines.length;
+  const ctx = canvas.getContext('2d');
+  lines.forEach((line, y) => [...line].forEach((ch, x) => {
+    if (colors[ch]) { ctx.fillStyle = colors[ch]; ctx.fillRect(x, y, 1, 1); }
+  }));
+  return canvas;
+}
+const starfishIcon = makeSeaIcon([
+  '........yy.........',
+  '.......ywwy........',
+  '.......ywoy........',
+  '......ywoooy.......',
+  '......ywwooy.......',
+  '.....ywoooooy......',
+  '.yyyyyooooooyyyyyy.',
+  'ywwwwooooooooowwwry',
+  'yoooookooooookooory',
+  '.yroookooooookoory.',
+  '..yrroppooooppory..',
+  '....yroookkoory....',
+  '.....yoooooory.....',
+  '.....yoooowory.....',
+  '....yoooorooory....',
+  '....yooorryoory....',
+  '...ywoory.yroory...',
+  '...yoory...yrory...',
+  '...yry.......yry...',
+  '....y.........y....'
+], { y:'#fff291', w:'#fffada', o:'#ffad38', r:'#ff5e41', p:'#f44d79', k:'#380f33' });
+const tidePearlIcon = makeSeaIcon([
+  '....vvvvv....', '..vvmmmmwvv..', '.vmwwwwwppwv.', '.vwwwwwwwwwv.',
+  'vmwwwppwwwwwv', 'vmwwppwwwwwbv', 'vmwwwwwwwwwbv', 'vbwwwwwwwwbbv',
+  'vbbwwwwwwbbmv', '.vbbwwwbbmmv.', '.vmbbbbbmmwv.', '..vvmmmmwvv..', '....vvvvv....'
+], {v:'#b4b8ff',w:'#fffef6',b:'#9efaff',p:'#ff90c4',m:'#ffd6fc'});
+function drawTidePearl(ctx, p, age) {
+  const t = (age - p.start) * 4.8 + p.x0 * 16;
+  const x = Math.round(p.x), y = Math.round(p.y);
+  const half = Math.floor(TIDE_PEARL_SIZE / 2);
+  ctx.shadowColor = '#66e4ff';
+  ctx.shadowBlur = 14 + 5 * Math.sin(t);
+  ctx.drawImage(tidePearlIcon, x - half, y - half, TIDE_PEARL_SIZE, TIDE_PEARL_SIZE);
+  ctx.shadowBlur = 0;
+  for (let i = 0; i < 3; i++) {
+    const angle = t * .36 + i * Math.PI * 2 / 3;
+    const a = x + Math.round(Math.cos(angle) * (half + 5));
+    const b = y + Math.round(Math.sin(angle) * (half + 5));
+    const r = Math.round(4 + 3 * Math.sin(t * 1.8 + i * 2.1));
+    ctx.fillStyle = i === 1 ? '#ffeb98' : '#a5faff';
+    ctx.fillRect(a-r,b-1,r*2+1,3);
+    ctx.fillRect(a-1,b-r-1,3,r*2+3);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(a-1,b-1,3,3);
+  }
+}
+// 以事件时间为动画时钟。暂停时浪头和字符都留在原地。
+function drawCurrentWaves(ctx, e, w, h) {
+  const t = e.age, dir = e.dir;
+  const center = jellyScreenCenter(params.jellyScale);
+  const lanes = Math.max(3, Math.min(8, Math.round(h / 145)));
+  const cell = w < 900 ? 10 : 12;
+  const pitch = cell * 36;
+  const fade = Math.min(1, .4 + t * 1.8, (SEA_EVENT_SECONDS - t) * 2);
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = cell + 'px "Press Start 2P", monospace';
+  for (let row = 0; row < lanes; row++) {
+    const travel = t * (98 + row % 3 * 16) + row * 187;
+    const y = h * (row + .5) / lanes + 13 * Math.sin(row * 2.1 + t * 1.5);
+    for (let col = Math.floor(-travel/pitch); col * pitch + travel < w + 14*cell; col++) {
+      const head = col * pitch + travel;
+      const x = dir > 0 ? head : w - head;
+      const phase = t * 2.7 + row * 1.8 + col * 2.3;
+      const len = 8 + Math.abs(col * 5 + row) % 4;
+      const near = Math.hypot(center.x - (x - dir * 5 * cell), center.y - y);
+      const opacity = fade * Math.max(.13, Math.min(1, (near - center.r) / 90));
+      // 从浪头向后排字。流向改变时保留字形，仅切换箭头和排列顺序。
+      for (let i = 0; i < len; i++) {
+        const px = Math.round(x - dir * i * cell);
+        const py = Math.round(y + 14 * Math.cos(col * 4 - row) + .6 * cell * Math.sin(phase + i * .81));
+        ctx.fillStyle = i < 2 ? '#87faff' : '#42dbfa';
+        ctx.globalAlpha = opacity * (1 - i * .063);
+        ctx.fillText(i < 2 ? (dir > 0 ? '>' : '<') : i > len - 3 ? '.' : '~', px, py);
+        if (i >= 3 && i < len - 1) {
+          ctx.globalAlpha = opacity * (.36 + .12 * Math.sin(phase + i));
+          ctx.fillText(i === 4 ? '~' : i === 6 ? '+' : '.', px, py + cell);
+        }
+      }
+    }
+  }
+  ctx.restore();
+}
 
-// 给开始框四周的装饰图片填入素材 src
-document.querySelectorAll('#game-start .sd').forEach((img) => {
-  const kind = img.dataset.deco;
-  let src = '';
-  if (kind === 'shark') src = bossFrames[0] ? BOSS_FRAMES[0] : '';
-  else if (kind === 'octopus') src = CONTROL_IMG;
-  else if (kind === 'jelly') src = JELLY_DECO_IMG;
-  else if (kind === 'jellysad') src = JELLY_SAD_IMG;
-  else if (kind === 'cat') src = HEAL_FLOWER_IMG;
-  else if (kind === 'fish1') src = FISH_IMAGES[0] || '';
-  else if (kind === 'fish2') src = FISH_IMAGES[1] || FISH_IMAGES[0] || '';
-  else if (kind === 'fish3') src = FISH_IMAGES[2] || FISH_IMAGES[0] || '';
-  else if (kind === 'fish4') src = FISH_IMAGES[3] || FISH_IMAGES[0] || '';
-  else if (kind === 'fish5') src = FISH_IMAGES[4] || FISH_IMAGES[0] || '';
-  if (src) img.src = src;
-});
+function drawSeaEvent() {
+  const e = game.seaEvent;
+  if (!e?.active) return;
+  const ctx = asciiCtx, w = asciiCanvas.width, h = asciiCanvas.height;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  if (e.star) {
+    const {x,y} = e.star;
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.shadowColor = '#ffbb35';
+    ctx.shadowBlur = 7 + 3 * Math.cos(e.age * 5);
+    ctx.drawImage(starfishIcon, -16, -17, 32, 34);
+    ctx.shadowBlur = 0;
+    for (let i = 0; i < 5; i++) {
+      const angle = i * Math.PI * .4 + e.age * .8;
+      const dx = Math.round(Math.cos(angle)*23), dy = Math.round(Math.sin(angle)*23);
+      const r = 2 + Math.round(Math.sin(i + e.age*5));
+      ctx.fillStyle = '#fff295';
+      ctx.fillRect(dx-r,dy-1,r*2,2);
+      ctx.fillRect(dx-1,dy-r,2,r*2);
+    }
+  } else if (e.key === 'tide') {
+    for (const p of e.drops) {
+      if (p.taken || p.x == null || e.age - p.start >= TIDE_LIFETIME) continue;
+      drawTidePearl(ctx, p, e.age);
+    }
+  }
+  ctx.restore();
+}
 
-// 开局入场：清空所有目标并进入延迟期，期内画面只有水母，之后从右侧陆续飘入
 function beginSpawnDelay() {
+  resetMoveKeys();
+  previousPull = 0;
+  asciiCanvas.classList.toggle('mouse-aim', inputMode === 'mouse');
+  game.timeLeft = params.gameDuration;
+  game.previousBell = null;
+  scheduleSeaEvent();
   game.fish.length = 0;
   game.healFlowers.length = 0;
   game.catSpawnPlan = [];        // 清空上一局的猫投放计划（换关时不能残留）
@@ -1670,9 +1997,15 @@ function beginSpawnDelay() {
   game.targetsSpawned = false;
   game.introStart = performance.now(); window.jellyCue?.start(params.introEnabled ? params.spawnDelay : 0);         // 开场动画计时锚点（与入场延迟同步开始）
   game.bossSpawned = 0;                        // 本局鲨鱼计数清零
-  game.bossTimer = params.spawnDelay + 6;      // 第一条 boss 出场相对入场后再 +6 秒
-  game.controlTimer = params.spawnDelay + 4;   // 章鱼首次出场相对入场后再 +4 秒
+  game.bossTimer = game.controlTimer = 0;
+  // 开场收尾时水母回到中线左侧，清掉选卡时的旧坐标。窄屏和黄框关也留在泳区内。
+  const bounds = jellyFullRange(params.jellyScale);
+  targetFollowX = lastFollowX = Math.max(-2 * params.openingOffsetX / rangeScale(), bounds.capMinX / bounds.spanX + 0.02);
+  targetFollowY = lastFollowY = 0;
+  leftDetected = true;
   game.controlUntil = 0;
+  game.ghostUntil = 0;
+  game.diamondUntil = game.diamondReadyAt = 0;
   showRoundBanner();   // 每局开场弹 ROUND N 街机字幕（LV.1 也弹 ROUND 1）
 }
 
@@ -1698,24 +2031,35 @@ function playFinale() {
   if (!params.finaleEnabled || game.finaleActive) return;
   hideRoundBanner();
   game.finaleActive = true;
+  finConfirmEl.hidden = true;
   game.finaleStart = performance.now();
   finaleEl.classList.add('show');
   finMidEl.textContent = 'ALL CLEAR!';
   finTopEl.textContent = 'STAGE ' + params.difficultyMax + ' CLEARED!';
   finBottomEl.innerHTML = '深海女王诞生 · QUEEN OF THE DEEP';
+  const s = game.stats;
+  const recap = [
+    ['存活', survivalTime(s.seconds)], ['吃猫', s.cats + '（满血 ' + s.fullCats + '）'],
+    ['举盾', s.blocks], ['闪避', s.dodges], ['赚取珍珠', s.earned]
+  ];
+  document.getElementById('fin-stats').replaceChildren(...recap.map(([title, value]) => {
+    const item = shopNode('span', '', title);
+    item.append(shopNode('b', '', String(value)));
+    return item;
+  }));
 }
 function endFinale() {
-  if (!game.finaleActive) return;
+  if (!game.finaleActive || finConfirmEl.hidden) return;
   game.finaleActive = false;
   finaleEl.classList.remove('show');
-  // 通关全部关卡：动画结束后自动全清零并回到最初开始界面，玩家点开始从头玩。
+  // 通关全部关卡：动画播完并点击确认后清零，回到最初开始界面，玩家点开始从头玩。
   // rationale：九局通关是一个完整轮回的终点，此时累计珍珠、全部卡牌与卡牌效果一并清零，
   // 下一轮从 0 开始 —— 保留跨轮积累会让通关失去「重开新篇」的分量。
-  // 与 GAME OVER 的差别：失败保留 20% 珍珠 + 1 张解锁卡作为继续的种子，通关则什么都不留。
+  // 与 GAME OVER 的差别：失败按比例结转珍珠，保留已有继承卡并随机新增至多一张本轮付费解锁卡，通关则什么都不留。
   if (game.runComplete) fullClearAfterRun();
 }
 // ===== 通关后全清零（唯一入口） =====
-// 触发条件：第九关通关、出现通关动画 —— 动画结束或被玩家跳过时调用一次。
+// 触发条件：第九关通关、出现通关动画 —— 动画结束并确认后调用一次。
 // 一次性标记保证只清一次；GAME OVER 路径永远不会走到这里。
 function fullClearAfterRun() {
   if (game.runCleared) return;      // 已经清过就不再重复
@@ -1733,7 +2077,9 @@ function startFreshRun() {
   game.difficulty = 0;
   resetRewardRun();
   game.bonusPoints = 0;
-  game.openingPoints = game.points = params.maxPoints;
+  game.carryDamage = 0;
+  game.runPearlCat = 0;
+  game.points = params.maxPoints;
   game.timeLeft = params.gameDuration;
   game.won = false;
   game.over = false;
@@ -1748,13 +2094,14 @@ function startFreshRun() {
   // 完整轮次结束后重新选择移动方式
   inputMode = null;
   mouseActive = false;
+  mousePoint = null;
+  asciiCanvas.classList.remove('mouse-aim');
   mouseDefenseArmed = true;
   resetMoveKeys();
   leftDetected = false;
   targetFollowX = targetFollowY = lastFollowX = lastFollowY = 0;
   modePromptEl.classList.remove('hidden');
   resetDefense();
-  if (startPearlsEl) startPearlsEl.innerHTML = '<i class="px-pearl"></i>珍珠 ' + progress.pearls + ' · ' + progress.wins + '胜/' + progress.runs;
   updateGameHud();
 }
 // 低分辨率像素画布 + 近邻放大，模拟 DAVE THE DIVER 的复古点阵海底
@@ -1899,7 +2246,7 @@ function drawFinale(nowMs) {
   else { finMidEl.style.opacity = '0'; finBottomEl.style.opacity = '0'; }
 }
 
-// ===== 通关奖励：参数快照 / 道具与难度套用 / 局末三选一 =====
+// ===== 通关奖励：参数快照 / 道具与难度套用 / 局末卡牌商店 =====
 function snapshotRunParams() {
   runParamSnapshot = {};
   for (const k of RUN_PARAM_KEYS) runParamSnapshot[k] = params[k];
@@ -1924,30 +2271,12 @@ function prepareRun() {
   applyDifficulty(game.difficulty);
   if (gui) gui.controllersRecursive().forEach((c) => c.updateDisplay());
 }
-// 结算框「下一步」按钮/提示统一文案：
-// 胜利且非终局 = NEXT ROUND（进入下一关）；GAME OVER = PLAY AGAIN（从 LV.1 重开）；九局通关 = NEW RUN。
-function howToAdvance() {
-  return '点击画面 或 按空格 / CLICK OR PRESS SPACE';
-}
+// 结算页只接受当前按钮的确认，开场和商店使用各自的操作方式。
 function updateGoAction(won) {
-  if (!goHintEl || !goAgainEl) return;
-  const how = howToAdvance();
-  if (game.runComplete) {
-    goHintEl.textContent = '通关庆祝动画结束将自动重置 / RUN COMPLETE';
-    goAgainEl.textContent = 'ALL CLEAR!';
-  } else if (game.rewardOpen) {
-    goHintEl.textContent = '选择一张道具 / SELECT ONE CARD';
-    goAgainEl.textContent = 'NEXT ROUND?';
-  } else if (game.rewardPending) {
-    goHintEl.textContent = how + ' 查看道具 / PICK REWARD';
-    goAgainEl.textContent = 'PICK REWARD?';
-  } else if (won) {
-    goHintEl.textContent = how + ' 进入下一局 / NEXT ROUND';
-    goAgainEl.textContent = 'NEXT ROUND?';
-  } else {
-    goHintEl.textContent = '';
-    goAgainEl.textContent = 'NEXT ROUND?';
-  }
+  goHintEl.textContent = game.runComplete ? '点击下方按钮回到开始页'
+    : game.rewardPending ? '点击下方按钮选购卡牌'
+    : won ? '点击下方按钮查看下关说明' : '';
+  goAgainEl.textContent = game.runComplete ? 'NEW RUN' : game.rewardPending ? 'CARD SHOP' : 'NEXT ROUND';
 }
 function resetRewardRun() {
   game.rewardPending = false;
@@ -1957,10 +2286,13 @@ function resetRewardRun() {
   game.rewardPickSince = 0;
   game.rewardJustUnlockedId = null;
   game.rewardTakingId = null;
-  game.rewardUnlockPaid = 0;
+  game.rewardSold.clear();
+  game.paidRefreshes = 0;
+  game.freeRefreshUsed = false;
   game.rewardIdleSince = 0;
   game.quitPromptOpen = false;
   game.runSummaryOpen = false;
+  showCombos(false);
   rewardOverlayEl.classList.remove('show');
   quitPromptEl.classList.remove('show');
   runSummaryEl.classList.remove('show');
@@ -1968,7 +2300,7 @@ function resetRewardRun() {
 }
 const rewardArtCache = new Map();
 function rewardArtUrl(c, level) {
-  return 'assets/cards/' + c.art + '/' + level + '.webp' + (['time', 'rebound'].includes(c.id) ? '?v=hp90' : c.id === 'boba' ? '?v=boba30' : c.id === 'heal' ? '?v=heal1' : '');
+  return 'assets/cards/' + c.art + '/' + level + '.webp' + (c.id === 'time' ? '?v=hp90' : c.id === 'boba' ? '?v=boba30' : c.id === 'heal' ? '?v=heal1' : '');
 }
 function preloadRewardArt(c, level) {
   const url = rewardArtUrl(c, level);
@@ -1986,7 +2318,7 @@ function rewardArt(c, level) {
   const image = preloadRewardArt(c, level).cloneNode(false);
   image.decoding = 'async';
   image.alt = c.name + ' ' + c.en + ' · 当前 ' + level + '/' + c.max + ' 层 · ' + c.desc;
-  return image;
+  return cardFace(image, c.id, level);
 }
 function ensureRewardNextArt(c, card) {
   if (!card || card.querySelector('.uc-next-art')) return;
@@ -1998,50 +2330,269 @@ function ensureRewardNextArt(c, card) {
   card.appendChild(next);
 }
 function selectRewardCard(i) {
-  if (i < 0 || i >= game.rewardCards.length) return;
+  if (!game.rewardCards[i] || !availableInShop(game.rewardCards[i])) return;
+  if (rewardOverlayEl.contains(document.activeElement)) document.activeElement.blur();
   game.rewardPick = i;
   game.rewardPickSince = performance.now();
   game.rewardIdleSince = game.rewardPickSince;
-  upCardsEl.querySelectorAll('.up-card').forEach((card, index) => {
-    card.classList.toggle('selected', index === i);
+  [...upCardsEl.children].forEach((slot, index) => {
+    slot.querySelector('.up-card')?.classList.toggle('selected', index === i);
   });
   const card = upCardsEl.children[i]?.querySelector('.up-card');
   ensureRewardNextArt(game.rewardCards[i], card);
 }
+// 锁定保留商品本身，不授予层数，也不预扣费用。每轮同时保留一张。
+function pinCard(c) {
+  if (!game.rewardOpen || game.quitPromptOpen || shopBusy() || !availableInShop(c)) return;
+  game.pinnedId = game.pinnedId === c.id ? null : c.id;
+  game.rewardIdleSince = performance.now();
+  syncPins();
+  updateShopControls();
+  upNoticeEl.textContent = !game.pinnedId ? '已取消锁定' : '已锁定「' + c.name + '」 · '
+    + (game.difficulty >= params.difficultyMax - 2 ? '最后一次进店，仅刷新时保留' : '刷新与下关进店时保留');
+}
+function syncPins() {
+  [...upCardsEl.children].forEach((col, i) => {
+    const c = game.rewardCards[i];
+    const button = col.querySelector('.uc-pin');
+    if (!button) return;
+    const pinned = c.id === game.pinnedId;
+    col.classList.toggle('reserved', pinned);
+    button.setAttribute('aria-pressed', String(pinned));
+    button.textContent = pinned ? '已锁定' : '锁定';
+    button.title = pinned ? '取消锁定' : '锁定「' + c.name + '」，同时只能锁定一张';
+    button.setAttribute('aria-label', (pinned ? '取消锁定' : '锁定') + c.name);
+    button.disabled = shopBusy();
+  });
+}
+const shopStatsEl = document.getElementById('shop-stats');
+const activeCombosEl = document.getElementById('active-combos');
+const cardById = id => RELIC_POOL.find(card => card.id === id);
+const cardCombos = id => comboKeys.filter(k => COMBOS[k].pair.includes(id));
+
+function shopNode(tag, cls, label) {
+  const el = document.createElement(tag);
+  el.className = cls;
+  if (label !== undefined) el.textContent = label;
+  return el;
+}
+
+// Use exactly the same progression and relic calculations as the upcoming level.
+function drawShopStats() {
+  const lv = difficultyLevel();
+  const stats = simulateDifficulty(buildLevelBase(lv), lv);
+  const hp = levelHealth(stats.maxPoints, lv);
+  const size = stats.jellyScale / (difficultyBaseline || DIFFICULTY_BASE).jellyScale;
+  const diamond = diamondDuration();
+  const rows = [
+    ['开局血量', hp.start + '/' + hp.base, hp.bonus ? ' +' + hp.bonus : ''],
+    ['举盾减伤', Math.round(stats.defenseReduction * 100) + '%'],
+    ['碰撞闪避', dodgePercent() + '%'],
+    ['水母体型', Math.round(size * 100) + '%'],
+    ['小鱼伤害', stats.hitPenalty + ' AP'],
+    ['鲨鱼伤害', stats.bossPenalty + ' AP'],
+    ['每猫回血', '+' + stats.flowerBonus + ' AP'],
+    ['回血猫', stats.flowerCount + ' 只'],
+    ['章鱼定身', stats.controlSeconds + ' 秒'],
+    ['金刚免伤', diamond ? diamond + ' 秒' : '未获得']
+  ];
+  document.getElementById('shop-level').textContent = '开局预览 · ' + difficultyTitle(lv);
+  shopStatsEl.replaceChildren();
+  for (const [label, value, extra] of rows) {
+    const row = shopNode('div', 'stat-item');
+    const dd = shopNode('dd', '', value);
+    if (extra) {
+      const bonus = shopNode('span', 'stat-egg', extra);
+      bonus.title = '生命彩蛋额外血量';
+      dd.append(bonus);
+    }
+    row.append(shopNode('dt', '', label), dd);
+    shopStatsEl.append(row);
+  }
+}
+
+function linkInfo(c, key) {
+  const {pair, name, text} = COMBOS[key];
+  const partner = cardById(pair.find(id => id !== c.id));
+  const active = hasCombo(key);
+  const ready = !active && relicLevel(partner) > 0;
+  const state = active ? '已激活' : ready ? '购买即激活' : '需搭配';
+  const block = shopNode('div', 'card-link' + (active ? ' active' : ready ? ' ready' : ''));
+  const caption = shopNode('div', 'link-pair');
+  caption.append(shopNode('b', '', name), shopNode('span', '', state));
+  block.append(caption, shopNode('div', 'link-effect', '＋' + partner.name + ' · ' + text));
+  return block;
+}
+
+// Keep the card-specific numbers legible outside the small print in the artwork.
+function cardDetails(c) {
+  const details = shopNode('div', 'card-details');
+  const keys = cardCombos(c.id);
+  for (const key of keys) details.append(linkInfo(c, key));
+  if (!keys.length) {
+    const block = shopNode('div', 'card-link independent');
+    block.append(shopNode('b', '', '独立效果'), shopNode('div', 'link-effect', c.desc));
+    details.append(block);
+  }
+  return details;
+}
+
+function showOwnedCard(c, chip) {
+  if (!game.rewardOpen || shopBusy() || game.quitPromptOpen) return;
+  game.rewardIdleSince = performance.now();
+  const close = chip.getAttribute('aria-expanded') === 'true';
+  if (close) { showCombos(false); return; }
+  const lv = relicLevel(c);
+  const detail = shopNode('div', 'owned-view');
+  const info = shopNode('div', 'owned-info');
+  const art = rewardArt(c, lv);
+  info.append(shopNode('h4', '', c.name), shopNode('b', '', '已持有 ' + lv + ' / ' + c.max + ' 层'),
+    shopNode('p', '', c.desc));
+  if (progress.inherited[c.id]) info.append(shopNode('p', 'owned-inherited', '已继承 · 失败后按最新层数保留'));
+  if (c.id === 'boba') info.append(shopNode('p', '', '奶茶加成剩余 ' + progress.bobaRoundsLeft + ' 关'));
+  if (c.id === 'rebound') {
+    const base = computeLevelStats(difficultyLevel()).hp.base;
+    const restored = reboundHealth(base, lv);
+    info.append(shopNode('p', '', progress.reboundUsed ? '本轮免死已用完'
+      : '本轮可免死 1 次 · 下关恢复 ' + restored + ' / ' + base + ' AP' + (hasCombo('revive') ? '，另加 5 点彩蛋血量' : '')));
+  }
+  if (cardCombos(c.id).length) info.append(cardDetails(c));
+  detail.append(art, info);
+  comboListEl.replaceChildren(detail);
+  setShopView(true, '持有卡牌详情');
+  chip.setAttribute('aria-expanded', 'true');
+}
+
+function drawCollection() {
+  const owned = RELIC_POOL.filter(c => relicLevel(c) > 0);
+  const active = comboKeys.filter(hasCombo);
+  drawShopStats();
+  ownedCountEl.textContent = (owned.length ? '点击查看详情 · ' : '') + owned.length + ' / ' + RELIC_POOL.length;
+  ownedCardsEl.replaceChildren();
+  if (!owned.length) ownedCardsEl.append(shopNode('p', 'build-empty', '购买卡牌后，这里会显示牌面和层数。'));
+  for (const c of owned) {
+    const lv = relicLevel(c);
+    const linked = cardCombos(c.id).some(hasCombo);
+    const chip = shopNode('button', 'owned-card' + (lv === c.max ? ' maxed' : '') + (linked ? ' linked' : ''));
+    chip.type = 'button';
+    const label = c.name + ' · ' + lv + '/' + c.max + ' 层' + (linked ? ' · 已联动' : '')
+      + (progress.inherited[c.id] ? ' · 已继承' : '') + ' · ' + c.desc;
+    chip.title = label;
+    chip.setAttribute('aria-label', label);
+    chip.setAttribute('aria-expanded', 'false');
+    chip.setAttribute('aria-controls', 'combo-list');
+    const art = rewardArt(c, lv);
+    art.alt = '';
+    chip.append(art, shopNode('b', '', lv));
+    chip.addEventListener('click', () => showOwnedCard(c, chip));
+    ownedCardsEl.appendChild(chip);
+  }
+  document.getElementById('active-count').textContent = active.length + ' / ' + comboKeys.length;
+  activeCombosEl.replaceChildren();
+  for (const key of active) {
+    const {name, text, pair} = COMBOS[key];
+    const row = shopNode('div', 'active-link');
+    row.title = pair.map(id => cardById(id).name).join(' ＋ ');
+    row.append(shopNode('b', '', name), shopNode('span', '', text));
+    activeCombosEl.append(row);
+  }
+  if (!active.length) {
+    const partial = comboKeys.find(k => COMBOS[k].pair.some(id => progress.relics[id]));
+    const message = partial ? '再获得「' + cardById(COMBOS[partial].pair.find(id => !progress.relics[id])).name
+      + '」即可激活「' + COMBOS[partial].name + '」' : '搭配两张指定卡牌，各持有一层即可激活。';
+    activeCombosEl.append(shopNode('p','build-empty',message));
+  }
+  drawComboGuide();
+}
+function drawComboGuide() {
+  comboListEl.replaceChildren();
+  for (const key of comboKeys) {
+    const {name, pair, text} = COMBOS[key];
+    const cards = pair.map(cardById);
+    const unlocked = hasCombo(key);
+    const row = shopNode('div', 'combo-row' + (unlocked ? ' active' : ''));
+    for (const c of cards) {
+      const art = rewardArt(c, relicLevel(c));
+      art.className = relicLevel(c) ? 'collected' : 'missing';
+      art.title = c.name;
+      row.append(art);
+    }
+    const info = shopNode('div', 'combo-content');
+    info.append(shopNode('b', '', name), shopNode('span', '', cards.map(c => c.name).join(' ＋ ')),
+      shopNode('small', '', text));
+    row.append(info, shopNode('strong', '', unlocked ? '已激活' : cards.filter(c => relicLevel(c)).length + ' / 2'));
+    comboListEl.append(row);
+  }
+}
+function setShopView(open, title) {
+  comboListEl.hidden = !open;
+  rewardOverlayEl.classList.toggle('show-combos', open);
+  comboToggleEl.setAttribute('aria-expanded', String(open));
+  comboToggleEl.textContent = open ? '返回商店' : '组合图鉴';
+  document.getElementById('market-title').textContent = title;
+  if (!game.rewardOpen) return;
+  if (open) rewardOverlayEl.scrollTop = 0;
+  game.rewardIdleSince = performance.now();
+  ownedCardsEl.querySelectorAll('[aria-expanded="true"]').forEach(chip => chip.setAttribute('aria-expanded','false'));
+  upNoticeEl.textContent = open ? '按 Esc 或点击「返回商店」继续选购' : '';
+}
+function showCombos(open) {
+  if (game.rewardOpen && comboListEl.querySelector('.owned-view')) drawComboGuide();
+  setShopView(open, open ? '组合图鉴' : '可选卡牌');
+}
+comboToggleEl.addEventListener('click', () => {
+  if (!shopBusy() && !game.quitPromptOpen) showCombos(comboListEl.hidden);
+});
 function drawRewardCards() {
   syncPearlBalance();
   upCardsEl.innerHTML = '';
   if (upNoticeEl) upNoticeEl.textContent = '';
   game.rewardCards.forEach((c, i) => {
     const lv = relicLevel(c);
+    // 动画播完移走商品，保留原槽位，避免数字键和锁定位置跳动。
+    if (!availableInShop(c)) {
+      const full = lv >= c.max;
+      const slot = shopNode('div', 'up-col purchased' + (full ? ' maxed' : ''));
+      const receipt = shopNode('div', 'sale-receipt');
+      receipt.append(shopNode('strong', '', full ? '已满层 · 已下架' : '本店已购'),
+        shopNode('span', '', c.name + ' · ' + lv + '/' + c.max + ' 层'));
+      slot.append(receipt);
+      upCardsEl.append(slot);
+      return;
+    }
     const locked = !isCardUnlocked(c);
     const artLevel = Math.max(0, Math.min(c.max, lv));
     const col = document.createElement('div');
     col.className = 'up-col';
+    if (isLuckyShop()) col.addEventListener('pointerenter', () => {
+      if (!shopBusy() && i !== game.rewardPick) selectRewardCard(i);
+    });
     const card = document.createElement('div');
     const justUnlocked = game.rewardJustUnlockedId === c.id;
     card.addEventListener("pointerenter", () => {
       window.jellyCue?.hover();
       ensureRewardNextArt(c, card);
     });
-    card.className = 'up-card' + (locked ? ' locked' : '') + (justUnlocked ? ' just-unlocked' : '') + (i === game.rewardPick ? ' selected' : '');
+    card.className = 'up-card' + (justUnlocked ? ' just-unlocked' : '') + (i === game.rewardPick ? ' selected' : '');
     const art = rewardArt(c, artLevel);
     art.className = 'uc-card-art';
     card.appendChild(art);
-    if (locked) {
-      card.insertAdjacentHTML('beforeend', '<div class="uc-lock"><span class="uc-lock-icon"></span>'
-        + '<span class="uc-lock-cost">◈' + c.need + '</span>'
-        + '<span class="uc-lock-tip">' + (progress.pearls >= c.need ? '点击下方价格框 · 解锁并生效' : '还差 ' + (c.need - progress.pearls) + ' 珍珠') + '</span></div>');
-    }
-    // 点卡面只做「选中」，不再直接开锁/拿卡；付费与生效统一走下方价格框。
+    card.title = c.name + ' · ' + c.desc;
     card.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (game.rewardJustUnlockedId || game.rewardTakingId) return;
+      if (shopBusy() || game.quitPromptOpen) return;
+      if (isLuckyShop()) { payAndTakeCard(c, i); return; }
       window.jellyCue?.play("select");
       selectRewardCard(i);
-      if (upNoticeEl) upNoticeEl.textContent = '已选中「' + c.name + '」· 点击下方价格框付费并生效';
+      upNoticeEl.textContent = cost > progress.pearls ? '珍珠不足，还差 ' + (cost - progress.pearls) + ' 颗' : '已选中「' + c.name + '」 · 点击价格或按回车购买';
     });
-    col.appendChild(card);
+    const line = shopNode('div', 'offer-name');
+    const tier = lv ? lv + ' → ' + (lv + 1) + ' 层' : '共 ' + c.max + ' 层';
+    line.append(shopNode('kbd', '', i + 1), shopNode('b', '', c.name), shopNode('span', '', tier));
+    const frame = shopNode('div', 'offer-art');
+    frame.append(card);
+    if (isLuckyShop()) col.append(frame);
+    else col.append(line, frame, cardDetails(c));
     // 只预载当前选中卡牌的下一层；其余卡牌在悬停或选中时再加载。
     if (i === game.rewardPick) ensureRewardNextArt(c, card);
     // 卡牌下方的珍珠价格框：点击 = 支付对应珍珠 → 卡牌效果立即生效。
@@ -2051,130 +2602,109 @@ function drawRewardCards() {
     priceBtn.className = 'uc-price';
     if (justUnlocked) {
       priceBtn.disabled = true;
-      priceBtn.textContent = '解锁成功 · 正在获得第 1 层';
+      priceBtn.textContent = '解锁成功';
     } else if (cost === null) {
       priceBtn.disabled = true;
       priceBtn.textContent = '已叠满 / MAXED';
     } else if (cost === 0) {
-      priceBtn.innerHTML = '<i class="px-pearl"></i>免费 · 点击生效';
+      priceBtn.innerHTML = isLuckyShop()
+        ? '<kbd>' + (i + 1) + '</kbd>领取' + (lv ? '第 ' + (lv + 1) + ' 层' : '卡牌')
+        : '<i class="px-pearl"></i>免费领取';
+      if (isLuckyShop()) priceBtn.setAttribute('aria-label', '免费领取' + c.name + '第' + (lv + 1) + '层');
     } else if (progress.pearls >= cost) {
-      priceBtn.innerHTML = '<i class="px-pearl"></i>' + (locked ? '解锁并生效' : (relicLevel(c) === 0 ? '首次使用并生效' : '叠层并生效')) + ' ◈' + cost;
+      priceBtn.innerHTML = '<i class="px-pearl"></i>' + cost + ' · ' + (locked ? '解锁' : lv ? '叠层' : '购买');
     } else {
       priceBtn.disabled = true;
-      priceBtn.innerHTML = '<i class="px-pearl"></i>还差 ' + (cost - progress.pearls) + ' 珍珠 / ◈' + cost;
+      priceBtn.innerHTML = '<i class="px-pearl"></i>' + cost + ' · 差 ' + (cost - progress.pearls) + ' 颗';
     }
     priceBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      payAndTakeCard(c, i, performance.now());
+      if (priceBtn.isConnected) payAndTakeCard(c, i);
     });
-    col.appendChild(priceBtn);
+    const actions = shopNode('div', 'offer-actions');
+    actions.appendChild(priceBtn);
+    col.appendChild(actions);
+    if (!isLuckyShop()) {
+      const pin = document.createElement('button');
+      pin.type = 'button';
+      pin.className = 'uc-pin';
+      pin.addEventListener('click', () => pinCard(c));
+      actions.appendChild(pin);
+    }
     upCardsEl.appendChild(col);
   });
-  updateRerollButton();
+  syncPins();
+  if (!isLuckyShop()) drawCollection();
+  updateShopControls();
 }
-// 换一批按钮状态：第 1 局起出现，整局仅一次；换过后出现「卡面切换」按钮（免费、不限次数）。
-function updateRerollButton() {
-  if (!upRerollEl || !rrBtnEl) return;
-  const unlocked = progress.wins >= params.rewardRerollMinWins;
-  upRerollEl.classList.toggle('hidden', !unlocked);
-  if (!unlocked) return;
-  const cost = Math.max(0, Math.round(params.rewardRerollCost));
-  const pool = RELIC_POOL.filter(canOfferRelic);
-  const n = Math.min(params.rewardChoiceCount, pool.length);
+
+function shopBusy() {
+  return !!(game.rewardJustUnlockedId || game.rewardTakingId);
+}
+
+// 只从本店未买、未满层的牌中刷新。没有新牌时，不扣珍珠或赠送次数。
+function refreshQuote() {
+  // 赠送的机会不影响付费价格，即使是在本次进店中途凑齐的联动。
+  const gifted = !game.freeRefreshUsed && hasCombo('fortune');
+  const price = params.rewardRerollCost + game.paidRefreshes * params.rewardRerollStep;
+  const cost = gifted ? 0 : price;
+  const nextCost = gifted ? price : price + params.rewardRerollStep;
+  const pool = RELIC_POOL.filter(c => availableInShop(c) && c.id !== game.pinnedId);
+  const slots = params.rewardChoiceCount - (game.pinnedId ? 1 : 0);
   const fresh = pool.filter(c => !game.rewardCards.includes(c));
-  const hasFresh = n > 0 && fresh.length >= n;
-  const affordable = progress.pearls >= cost;
-  // 整局只换一次：换过后禁用换一批，改为提供两页卡面的来回切换
-  const used = game.rewardRerolled;
-  if (ubBtnEl) ubBtnEl.classList.toggle('hidden', !used);
-  rrBtnEl.disabled = used || !hasFresh || !affordable;
-  if (ubLabelEl) ubLabelEl.textContent = game.rewardPage === 0
-    ? '切换页面 · 去第 2 页（换后卡面）/ SWITCH PAGE'
-    : '切换页面 · 回第 1 页（最初卡面）/ SWITCH PAGE';
-  if (rrLabelEl) rrLabelEl.textContent = used
-    ? '本局已换过一批 / REROLL USED'
-    : '消耗 ' + cost + ' 珍珠 · 换一批 / REROLL';
-  if (rrSubEl) rrSubEl.textContent = used
-    ? '当前第 ' + (game.rewardPage + 1) + ' / 2 页 · 点「切换页面」或按 Z 在两页卡面间来回切换（免费）'
-    : (!hasFresh
-      ? '卡池已无更多可换的卡 · 先选一张吧'
-      : (affordable
-        ? '没有想要的卡？换一批新的三选一 · 每局仅一次 · 按 R 也可换'
-        : '珍珠不足 · 还差 ' + (cost - progress.pearls) + ' 颗 / NEED MORE PEARLS'));
+  const reason = !fresh.length ? '没有其他卡牌可换' :
+    cost > progress.pearls ? '刷新还差 ' + (cost - progress.pearls) + ' 颗珍珠' : '';
+  return { cost, nextCost, gifted, pool, fresh, slots, reason };
 }
-// 花珍珠重抽三张：优先排除当前卡面，避免玩家花钱却看到同一批。
-// 已解锁 / 已叠层的道具不受影响，只换「本次候选」，挂机计时一并重置。
+
+function updateShopControls() {
+  const {cost, nextCost, reason} = refreshQuote();
+  const busy = shopBusy();
+  boughtEl.textContent = isLuckyShop() ? '免费任选一张 · 下关生效' : '本次已购 ' + game.rewardSold.size + ' 张';
+  rrLabelEl.textContent = cost === 0 ? '免费刷新  [R]' : '刷新 · ' + cost + ' 珍珠  [R]';
+  rrBtnEl.disabled = isLuckyShop() || busy || !!reason;
+  skBtnEl.disabled = busy;
+  rrSubEl.textContent = reason || (cost === 0 ? '赠送一次' : '限锁一张')
+    + ' · 下次刷新 ' + nextCost + ' 颗';
+  rrSubEl.classList.toggle('short', !!reason);
+  if (busy) upCardsEl.querySelectorAll('.uc-price, .uc-pin').forEach(btn => { btn.disabled = true; });
+  comboToggleEl.disabled = busy;
+}
+
 function rerollReward() {
-  if (!game.rewardOpen || game.quitPromptOpen) return;
-  if (game.rewardTakingId) return;
-  if (game.rewardJustUnlockedId) {
-    if (upNoticeEl) upNoticeEl.textContent = '卡牌解锁动画播放中 · 即将自动获得第 1 层';
-    return;
-  }
-  if (progress.wins < params.rewardRerollMinWins) return;
-  if (game.rewardRerolled) {                    // 整局仅一次
-    if (upNoticeEl) upNoticeEl.textContent = '本局已换过一批 · 只能换一次 · 按 Z 可在两页卡面间切换';
-    return;
-  }
-  const cost = Math.max(0, Math.round(params.rewardRerollCost));
-  if (progress.pearls < cost) {
-    if (upNoticeEl) upNoticeEl.textContent = '珍珠不足 · 换一批还差 ' + (cost - progress.pearls) + ' 颗';
-    return;
-  }
-  const pool = RELIC_POOL.filter(canOfferRelic);
-  const n = Math.min(params.rewardChoiceCount, pool.length);
-  if (!n) return;
-  const fresh = pool.filter(c => !game.rewardCards.includes(c));
-  if (fresh.length < n) {
-    if (upNoticeEl) upNoticeEl.textContent = '卡池已无更多可换的卡 · 直接选一张吧';
-    return;
-  }
-  const next = rollRewardCards(fresh, false, cost);
+  if (isLuckyShop() || !game.rewardOpen || game.quitPromptOpen || shopBusy()) return;
+  const {cost, nextCost, gifted, pool, fresh, slots, reason} = refreshQuote();
+  if (reason) { upNoticeEl.textContent = reason; return; }
+  const next = rollRewardCards(fresh, game.rewardMode === 'runStart', cost, slots);
   if (!next.length) return;
+  if (next.length < slots) {
+    const others = pool.filter(c => !next.includes(c));
+    next.push(...rollRewardCards(others, false, cost, slots - next.length));
+  }
+  includePinned(next);
+  rrBtnEl.blur();
   progress.pearls -= cost;
-  saveProgress();
-  game.rewardRerolled = true;                   // 整局只换这一次
-  game.rewardRerolledCards = next.slice();      // 存为第 2 页，之后可与第 1 页来回切换
-  game.rewardPage = 1;
+  if (gifted) game.freeRefreshUsed = true;
+  else game.paidRefreshes++;
   game.rewardCards = next;
   game.rewardPick = 0;
-  game.rewardPickSince = 0;
-  game.rewardIdleSince = performance.now();   // 换卡算交互，重置挂机计时
-  drawRewardCards();
-  if (upNoticeEl) upNoticeEl.textContent = '↻ 已换一批 · 扣 ' + cost + ' 珍珠 · 当前珍珠 ' + progress.pearls + ' · 按 Z 可在两页卡面间来回切换';      updateGameHud();
-}
-// 卡面切换：换过一批后，在「第 1 页 最初卡面」与「第 2 页 换后卡面」之间来回切换。
-// 切换免费、不限次数，也不影响已花掉的换一批珍珠 —— 两页的卡都可以随时选。
-function toggleRewardPage() {
-  if (!game.rewardOpen || game.quitPromptOpen) return;
-  if (game.rewardTakingId) return;
-  if (game.rewardJustUnlockedId) {
-    if (upNoticeEl) upNoticeEl.textContent = '卡牌解锁动画播放中 · 即将自动获得第 1 层';
-    return;
-  }
-  if (!game.rewardRerolled || !game.rewardRerolledCards.length || !game.rewardInitialCards.length) {
-    if (upNoticeEl) upNoticeEl.textContent = '还没有换过一批 · 先按 R / 点「换一批」再切换页面';
-    return;
-  }
-  game.rewardPage = game.rewardPage === 0 ? 1 : 0;
-  game.rewardCards = (game.rewardPage === 0 ? game.rewardInitialCards : game.rewardRerolledCards).slice();
-  game.rewardPick = 0;
-  game.rewardPickSince = 0;
   game.rewardIdleSince = performance.now();
+  saveProgress();
   drawRewardCards();
-  if (upNoticeEl) upNoticeEl.textContent = (game.rewardPage === 0
-    ? '◀ 已切换页面 → 第 1 页 · 最初卡面'
-    : '▶ 已切换页面 → 第 2 页 · 换后卡面') + ' · 按 Z 或点「切换页面」可来回切换';
+  upNoticeEl.textContent = gifted ? '已使用赠送刷新 · 下次刷新 ' + nextCost + ' 颗珍珠'
+    : '第 ' + game.paidRefreshes + ' 次付费刷新 · 本次花费 ' + cost + ' 颗珍珠';
 }
-// 付费成功后先播放确认动画；结束时登记卡牌效果并返回结算框。
-function animateRewardTake(c, nowMs, paidCost, wasLocked) {
+
+// 付款后锁定操作，直到解锁和叠层动画结束。
+function animateRewardTake(c) {
   game.rewardTakingId = c.id;
+  updateShopControls();
   const nextLevel = relicLevel(c) + 1;
   const cardEl = upCardsEl.children[game.rewardPick]?.querySelector('.up-card');
   if (cardEl) {
     const column = cardEl.closest('.up-col');
     // 放大到 1.42 倍时，卡面上缘会向上延伸 21%，小窗口也要完整露出珍珠。
-    const peakY = Math.max(-24, 8 + cardEl.offsetHeight * 0.21 - column.getBoundingClientRect().top);
+    const peakY = Math.max(-24, 8 + cardEl.offsetHeight * 0.21 - cardEl.getBoundingClientRect().top);
     cardEl.style.setProperty('--take-y', peakY + 'px');
     upCardsEl.querySelector('.up-card.selected')?.classList.remove('selected');
     cardEl.classList.remove('just-unlocked');
@@ -2184,116 +2714,93 @@ function animateRewardTake(c, nowMs, paidCost, wasLocked) {
     price.disabled = true;
     price.textContent = '第 ' + nextLevel + ' / ' + c.max + ' 层';
     const next = cardEl.querySelector('.uc-next-art');
+    const nextImage = next?.querySelector('img') || next;
     // 卡图左上角珍珠的横向比例固定；以原始 360px 设计坐标换算百分比。
     cardEl.style.setProperty('--pearl-x', ((32 + 31 * (nextLevel - 1)) / 360 * 100) + '%');
     setTimeout(() => {
       if (!game.rewardOpen || game.rewardTakingId !== c.id || !cardEl.isConnected) return;
       cardEl.classList.add('pearl-lit');
       const reveal = () => {
-        if (!next?.naturalWidth || !cardEl.isConnected || game.rewardTakingId !== c.id) return;
+        if (!nextImage?.naturalWidth || !cardEl.isConnected || game.rewardTakingId !== c.id) return;
         cardEl.querySelector('.uc-card-art').replaceWith(next);
         next.className = 'uc-card-art';
         next.hidden = false;
         cardEl.classList.add('art-updated');
       };
-      if (next?.complete) reveal();
-      else next?.addEventListener('load', reveal, { once: true });
+      if (nextImage?.complete) reveal();
+      else nextImage?.addEventListener('load', reveal, { once: true });
     }, 560);
   }
-  if (upNoticeEl) upNoticeEl.textContent = '✓ 已使用「' + c.name + '」· 第 ' + nextLevel + ' 层 · 下局生效';
+  if (upNoticeEl) upNoticeEl.textContent = (isLuckyShop() ? '✓ 已领取「' : '✓ 已使用「') + c.name + '」· 第 ' + nextLevel + ' 层 · 下关生效';
   setTimeout(() => {
     if (!game.rewardOpen || game.rewardTakingId !== c.id) return;
     game.rewardTakingId = null;
-    applyRewardCard(c, performance.now(), paidCost, wasLocked);
+    applyRewardCard(c);
   }, 2150);
 }
 // 价格框 / 键盘确认的统一入口。
-function payAndTakeCard(c, i, nowMs) {
-  if (!game.rewardOpen || game.quitPromptOpen || !c) return;
-  if (game.rewardJustUnlockedId || game.rewardTakingId) return;
+function payAndTakeCard(c, i) {
+  if (!game.rewardOpen || game.quitPromptOpen || shopBusy() || !c || game.rewardCards[i] !== c || !availableInShop(c)) return;
   const cost = nextPickCost(c);
-  if (cost === null) {
-    if (upNoticeEl) upNoticeEl.textContent = '「' + c.name + '」已叠满 ' + c.max + ' 层 · 不能再选 / MAXED';
+  if (cost === null || cost > progress.pearls) {
+    upNoticeEl.textContent = cost === null ? '已叠满' : '珍珠不足，还差 ' + (cost - progress.pearls) + ' 颗';
     return;
   }
-  if (progress.pearls < cost) {
-    if (upNoticeEl) upNoticeEl.textContent = '珍珠不足 · 还差 ' + (cost - progress.pearls) + ' 颗 / NEED MORE PEARLS';
-    return;
-  }
-  window.jellyCue?.play(!isCardUnlocked(c) ? "unlock" : relicLevel(c)>0 ? "stack" : "select");
-  const wasLocked = !isCardUnlocked(c);
-  game.rewardPick = i;
-  if (wasLocked) {
+  const locked = !isCardUnlocked(c);
+  window.jellyCue?.play(locked ? 'unlock' : relicLevel(c) > 0 ? 'stack' : 'select');
+  selectRewardCard(i);
+  if (isLuckyShop()) { animateRewardTake(c); return; }
+  if (game.pinnedId === c.id) game.pinnedId = null;
+  progress.pearls -= cost;
+  progress.used[c.id] = true;
+  if (locked) {
     progress.unlocked[c.id] = true;
     if (cost > 0) progress.paidThisRun[c.id] = true;
-    progress.pearls -= cost;
     game.rewardJustUnlockedId = c.id;
-    game.rewardUnlockPaid = cost;
-    game.rewardPickSince = 0;
-    saveProgress();
-    drawRewardCards();
-    if (upNoticeEl) upNoticeEl.textContent = '✓ 「' + c.name + '」解锁成功 · 正在恢复卡牌原色';
-    updateGameHud();
-    setTimeout(() => {
-      if (!game.rewardOpen || game.rewardJustUnlockedId !== c.id) return;
-      const paid = game.rewardUnlockPaid;
-      game.rewardJustUnlockedId = null;
-      game.rewardUnlockPaid = 0;
-      progress.used[c.id] = true;
-      saveProgress();
-      animateRewardTake(c, performance.now(), paid, true);
-    }, 950);
-    return;
   }
-  progress.used[c.id] = true;                     // 这张卡被选过了（跟存档走，仅记录）
-  progress.pearls -= cost;                        // 已解锁卡：按叠层比例扣费
+  saveProgress();
   syncPearlBalance();
-  saveProgress();
-  animateRewardTake(c, nowMs, cost, wasLocked);
+  if (!locked) { animateRewardTake(c); return; }
+  drawRewardCards();
+  upNoticeEl.textContent = '✓ 已解锁「' + c.name + '」';
+  setTimeout(() => {
+    if (!game.rewardOpen || game.rewardJustUnlockedId !== c.id) return;
+    game.rewardJustUnlockedId = null;
+    animateRewardTake(c);
+  }, 950);
 }
-// 付费完成后登记卡牌效果并收起面板（效果下一局生效，沿用原有结算流程）。
-function applyRewardCard(card, nowMs, paidCost, wasLocked) {
+
+function applyRewardCard(card) {
+  if (isLuckyShop()) { queueLuckyCard(card); return; }
+  const oldCombos = comboKeys.filter(hasCombo);
   progress.relics[card.id] = relicLevel(card) + 1;
-  let bobaNote = '';
-  if (card.id === 'boba') {
-    progress.bobaRoundsLeft = params.bobaBonusRounds;
-    bobaNote = ' · 接下来 ' + progress.bobaRoundsLeft + ' 局通关珍珠 +' + Math.round(params.bobaBonusRatio * 100) + '%';
-  }
+  if (card.id === 'boba') progress.bobaRoundsLeft = params.bobaBonusRounds;
   saveProgress();
-  const isRunStartPick = game.rewardMode === 'runStart';
-  game.rewardOpen = false;
-  game.rewardPending = false;
-  rewardOverlayEl.classList.remove('show');
-  if (isRunStartPick) {
-    // 新一轮开局抽卡：选中的卡是本轮的第一张，选完直接进入新一轮
-    game.rewardMode = 'roundEnd';
-    const after = game.runStartAfterDraw;
-    game.runStartAfterDraw = null;
-    goRewardEl.style.display = 'none';
-    goUnlockEl.style.display = 'none';
-    // 新一轮开始 → 轮次 +1（与 finishRunStartDraw 共用 bumpRunNo 闸门，两条路径只加一次）
-    if (after !== 'startPage') bumpRunNo();
-    if (after === 'startPage') showStartPageAfterDraw();
-    else restartGame();
-    updateGameHud();
-    return;
+  game.rewardSold.add(card.id);
+  game.rewardIdleSince = performance.now();
+  game.rewardPick = game.rewardCards.findIndex(c => availableInShop(c) && nextPickCost(c) <= progress.pearls);
+  drawRewardCards();
+  upNoticeEl.textContent = '✓ ' + card.name + ' · 第 ' + relicLevel(card) + ' 层 · 下关生效';
+  const gained = comboKeys.filter(k => hasCombo(k) && !oldCombos.includes(k));
+  if (gained.length) {
+    upNoticeEl.textContent = '★ 激活 ' + gained.map(k => COMBOS[k].name + ' · ' + COMBOS[k].text).join(' / ');
+    comboToggleEl.animate([{background:'#ff40a0',color:'#fff'}, {background:'#143533',color:'#92f5ea'}], {duration:1200});
   }
-  updateGoAction(game.won);
-  game.rewardPickSince = 0;
-  game.rewardPick = 0;
-  game.rewardCards = [];
-  const lv = difficultyLevel();
-  const payNote = paidCost > 0 ? ' · 本次支付 ◈' + paidCost + (wasLocked ? '（解锁）' : '（叠层）') : ' · 本次免费';
-  goRewardEl.style.display = 'block';
-  goRewardEl.textContent = '★ 已获得道具：' + card.name + ' · 第 ' + relicLevel(card) + '/' + card.max + ' 层 · 下局生效 · 下局 ' + difficultyTitle(lv) + payNote + bobaNote;
-  spawnRewardEffect(card, nowMs);
+  spawnRewardEffect(card, performance.now());
   updateGameHud();
 }
-// 换一批时按扣除换卡费后的余额判断，第二页仍只从未展示的牌中抽取。
-function rollRewardCards(pool, isRunStart, rerollCost = 0) {
-  const n = Math.min(params.rewardChoiceCount, pool.length);
+
+// 刷新时按扣除刷新费之后的余额判断可购买性。
+function includePinned(cards) {
+  const pinned = RELIC_POOL.find(c => c.id === game.pinnedId && availableInShop(c));
+  if (!pinned) { game.pinnedId = null; return; }
+  const index = Math.max(0, game.rewardCards.indexOf(pinned));
+  cards.splice(index, 0, pinned);
+}
+function rollRewardCards(pool, isRunStart, rerollCost = 0, slots = params.rewardChoiceCount) {
+  const n = Math.min(slots, pool.length);
   if (!n) return [];
-  // Fisher-Yates：sort(() => Math.random()-0.5) 的分布不均匀，三选一必须等概率
+  // 先洗牌，再根据前期关卡的可负担性调整。
   const shuffled = pool.slice();
   for (let i = shuffled.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -2306,7 +2813,7 @@ function rollRewardCards(pool, isRunStart, rerollCost = 0) {
     return cost !== null && cost <= budget;
   };
   if (!isRunStart && game.difficulty < 3) {
-    // 每轮前三关保留一个免费位。其余优先给买得起的特殊卡，同档先选上次没出现的。
+    // 每轮前三关优先保留未满层的免费防御卡。其余优先给买得起的特殊卡，同档先选上次没出现的。
     const recent = c => game.lastEarlyOffers.includes(c.id);
     const rotate = list => list.sort((a, b) => Number(recent(a)) - Number(recent(b)));
     const free = rotate(shuffled.filter(c => c.need === 0));
@@ -2324,89 +2831,117 @@ function rollRewardCards(pool, isRunStart, rerollCost = 0) {
   }
   return cards;
 }
-// 打开三选一面板。
-// mode='roundEnd'：局末常规三选一（前三关轮换可负担的特殊卡）。
+// 打开卡牌商店面板。
+// mode='roundEnd'：局末常规卡牌商店（前三关轮换可负担的特殊卡）。
 // mode='runStart'：新一轮开局前的抽卡 —— 此时卡牌效果已清零、珍珠带结转余额进来，
 //   目的是让玩家用结转到的珍珠先解锁/拿一张卡，作为新一轮的第一张牌。
+function isLuckyShop() {
+  return game.rewardOpen && game.rewardMode === 'lucky';
+}
+function openLuckyShop(nowMs) {
+  if (game.over || game.paused || game.rewardOpen || !luckyShopAvailable()) return;
+  openPause(nowMs);
+  if (!game.paused) return;
+  pauseModalEl.classList.remove('show');
+  window.jellyCue?.play('pearl');
+  updateGameHud();
+  openReward('lucky');
+  if (!isLuckyShop()) closePause(nowMs);
+}
+// Activate the gift after this level's payouts, before drawing the next shop.
+function queueLuckyCard(card) {
+  game.pendingLuckyId = card.id;
+  finishShopping(performance.now());
+  const center = jellyScreenCenter(params.jellyScale);
+  game.healEffects.push({ kind:'text', x:center.x, y:center.y - 40, vy:-.035,
+    born:performance.now(), life:1450, label:card.name + ' · 下关生效' });
+}
+function grantLuckyCard() {
+  const c = cardById(game.pendingLuckyId);
+  game.pendingLuckyId = null;
+  if (!c || !canOfferRelic(c)) return;
+  progress.used[c.id] = true;
+  progress.unlocked[c.id] = true;
+  progress.relics[c.id] = relicLevel(c) + 1;
+  if (c.id === 'boba') progress.bobaRoundsLeft = params.bobaBonusRounds;
+  if (game.pinnedId === c.id) game.pinnedId = null;
+}
+function setShopBrand(lucky) {
+  rewardOverlayEl.classList.toggle('lucky-shop', lucky);
+  if (lucky) {
+    starfishIcon.setAttribute('aria-hidden', 'true');
+    rewardOverlayEl.querySelector('.shop-brand').prepend(starfishIcon);
+  } else starfishIcon.remove();
+  document.getElementById('up-title').textContent = lucky ? 'LUCKY SHOP' : 'CARD SHOP';
+  document.querySelector('.shop-brand > span').textContent = lucky ? '幸运商店' : '卡牌商店';
+}
 function openReward(mode) {
+  const lucky = mode === 'lucky';
   const isRunStart = mode === 'runStart';
   if (!params.rewardEnabled || game.rewardOpen) return;
-  if (!isRunStart && (!game.over || !game.won)) return;   // 常规局末三选一只在胜利结算后
+  if (!isRunStart && !lucky && (!game.over || !game.won)) return;   // 常规局末卡牌商店只在胜利结算后
+  game.rewardSold.clear();
   const pool = RELIC_POOL.filter(canOfferRelic);
+  if (game.pinnedId && !pool.some(c => c.id === game.pinnedId)) game.pinnedId = null;
   if (!pool.length) return;
-  game.rewardCards = rollRewardCards(pool, isRunStart);
-  if (!game.rewardCards.length) return;
-  game.rewardInitialCards = game.rewardCards.slice();  // 记住最初三张（第 1 页）
-  game.rewardRerolledCards = [];                       // 第 2 页：换一批后才有
-  game.rewardPage = 0;                                 // 每次打开面板都从第 1 页开始
-  game.rewardRerolled = false;                         // 每局换一次的重置
-  game.rewardMode = isRunStart ? 'runStart' : 'roundEnd';
+  game.rewardMode = lucky ? 'lucky' : isRunStart ? 'runStart' : 'roundEnd';
+  game.rewardOpen = true;
+  if (lucky) {
+    game.rewardCards = rollRewardCards(pool, true, 0, 3);
+  } else {
+    const offers = pool.filter(c => c.id !== game.pinnedId);
+    game.rewardCards = rollRewardCards(offers, isRunStart, 0, params.rewardChoiceCount - (game.pinnedId ? 1 : 0));
+    includePinned(game.rewardCards);
+  }
+  setShopBrand(lucky);
+  game.paidRefreshes = 0;
+  game.freeRefreshUsed = false;
   game.rewardPick = 0;
   game.rewardTakingId = null;
   game.rewardPickSince = 0;
-  game.rewardOpen = true;
   game.rewardIdleSince = performance.now();   // 挂机计时起点：只选卡不算完成
   game.quitPromptOpen = false;
   const lv = difficultyLevel();
   if (isRunStart) {
-    const keptCards = Object.keys(progress.unlocked)
-      .map((id) => RELIC_POOL.find((c) => c.id === id && c.need > 0))
-      .filter(Boolean);
-    upNextEl.textContent = '新一轮开始 · ' + difficultyTitle(lv) + ' · 保留 ' + progress.pearls
-      + ' 珍珠 · 未保留的卡从零开始重新解锁'
-      + (keptCards.length
-        ? ' · 已保留（层数继续生效）：' + keptCards.map((c) => c.name + ' ' + (progress.relics[c.id] || 0) + '/' + c.max + ' 层').join('、')
-        : '');
+    upNextEl.textContent = '新一轮 · ' + difficultyTitle(lv) + ' · 已保留的卡牌开局生效';
   } else {
-    upNextEl.textContent = '下一局 ' + difficultyTitle(lv) + ' · ' + difficultySummary(lv);
+    upNextEl.textContent = '下一关 ' + difficultyTitle(lv) + ' · ' + computeLevelStats(lv).duration + ' 秒 · ' + LEVEL_BRIEF_TITLES[lv];
   }
-  if (upHintEl) upHintEl.textContent = '点卡面选中 · 点下方价格框付费并生效 · R 换一批（每局一次）· Z 切换页面 / CLICK PRICE · R · Z';
+  upHintEl.textContent = '点击价格或按 1 / 2 / 3 购买 · 每次进店同名卡限购一次';
+  if (game.difficulty >= params.difficultyMax - 2) upHintEl.textContent = '最后一次进店 · 锁定仅在刷新时保留';
+  skBtnEl.textContent = (isRunStart ? '开始新一轮' : '进入下一关') + '  [S]';
+  if (lucky) {
+    upNextEl.textContent = difficultyTitle(game.difficulty) + ' · 已暂停 · 剩余 ' + Math.ceil(game.timeLeft) + ' 秒';
+    upHintEl.textContent = '';
+    skBtnEl.textContent = '跳过并继续  [S]';
+  }
   resetDefense();
   drawRewardCards();
   rewardOverlayEl.classList.add('show');
+  rewardOverlayEl.scrollTop = 0;
 }
 // 键盘确认：与点击价格框走同一条付费路径。
-function confirmReward(nowMs) {
-  if (!game.rewardOpen || game.quitPromptOpen) return;
-  const card = game.rewardCards[game.rewardPick];
-  if (!card) return;
-  payAndTakeCard(card, game.rewardPick, nowMs);
-}
-// 跳过本次选卡（2026-12-08 用户定稿）：三张都买不起 / 都不想要时的唯一出路。
-// 背景：免费卡叠满后从卡池消失 + 珍珠低于池内最便宜卡时，三选一会全部买不起；
-//       「换一批」整局仅一次且换后仍可能全买不起，而面板原本没有跳过出口 → 玩家被卡死，
-//       只能干等 5 分钟挂机提示后退出（= 整局清零）。本函数提供显式出口。
-// 行为：不扣珍珠、不拿卡、不改层数；收起面板后与「确认一张卡」走同一条收尾路径，
-//       保证关卡衔接、轮次与结算状态完全一致（只是本轮少一张卡）。
-function skipReward(nowMs) {
-  if (!game.rewardOpen || game.quitPromptOpen) return;
-  if (game.rewardTakingId) return;
-  if (game.rewardJustUnlockedId) {
-    if (upNoticeEl) upNoticeEl.textContent = '卡牌解锁动画播放中 · 即将自动获得第 1 层';
-    return;
-  }
-  const isRunStartPick = game.rewardMode === 'runStart';
-  game.rewardOpen = false;
-  game.rewardPending = false;
+function finishShopping(nowMs) {
+  if (!game.rewardOpen || game.quitPromptOpen || shopBusy()) return;
+  const lucky = isLuckyShop();
+  const isRunStart = game.rewardMode === 'runStart';
+  game.rewardOpen = game.rewardPending = false;
+  showCombos(false);
+  game.rewardMode = 'roundEnd';
+  game.rewardCards = [];
+  game.rewardSold.clear();
   rewardOverlayEl.classList.remove('show');
-  if (isRunStartPick) {
-    // 历史开局抽卡路径（当前不再调用）：跳过等价于「没抽到卡」，直接进入新一轮
-    game.rewardMode = 'roundEnd';
-    goRewardEl.style.display = 'none';
-    goUnlockEl.style.display = 'none';
-    finishRunStartDraw();
+  if (lucky) {
+    setShopBrand(false);
+    resetMoveKeys();
+    closePause(nowMs);
     updateGameHud();
     return;
   }
-  updateGoAction(game.won);
-  game.rewardPickSince = 0;
-  game.rewardPick = 0;
-  game.rewardCards = [];
-  const lv = difficultyLevel();
-  goRewardEl.style.display = 'block';
-  goRewardEl.textContent = '★ 本次未选道具 · 珍珠未消耗 · 下局 ' + difficultyTitle(lv);
-  updateGameHud();
+  if (isRunStart) finishRunStartDraw();
+  else openLevelIntro(nowMs);
 }
+
 function spawnRewardEffect(card, nowMs) {
   const sc = jellyScreenCenter(params.jellyScale);
   game.healEffects.push({
@@ -2427,7 +2962,7 @@ function spawnRewardEffect(card, nowMs) {
 // 所有挂在 performance.now() 上的保护/特效时间，暂停期间本会白白流逝，
 // 恢复时统一 += 暂停时长，玩家的无敌/定身/举盾剩余时间一秒不少。
 const PAUSE_SHIFT_KEYS = [
-  'invincibleUntil', 'diamondUntil', 'defenseSince', 'defenseUntil', 'flashUntil',
+  'diamondUntil', 'diamondReadyAt', 'ghostUntil', 'defenseUntil', 'flashUntil',
   'jellyFlashUntil', 'healFlashUntil', 'controlUntil', 'introStart',
   'roundBannerUntil', 'lastCelebrate', 'winStart', 'finaleStart'
 ];
@@ -2444,6 +2979,7 @@ function openPause(nowMs) {
 }
 function closePause(nowMs) {
   if (!game.paused) return;
+  game.previousBell = null;
   const delta = Math.max(0, nowMs - game.pauseStart);
   // 后移所有绝对时间锚点（仅 >0 的活跃锚点）
   for (const k of PAUSE_SHIFT_KEYS) if (game[k] > 0) game[k] += delta;
@@ -2458,13 +2994,13 @@ function closePause(nowMs) {
 
 // ===== 暂停窗「退出并重启」（2026-12-06 用户定稿）=====
 // 规则与 quitToStart / 刷新页面完全一致：整局重启 —— 珍珠、已解锁卡、卡牌层数、
-// 是否选过、永久保留池、连胜、胜场、局数全部清零，轮次回到第 1 轮；
+// 是否选过、连胜、胜场、局数全部清零，轮次回到第 1 轮；
 // 不结转珍珠、不保留卡、不轮次 +1。
 // 差异只在入口：这里是从「游戏进行中」退出，所以额外要收暂停窗、清空场上残留目标与特效。
 let pauseQuitArmed = false;
 let pauseQuitTimer = 0;
-const PAUSE_QUIT_LABEL = '退出并重启 / QUIT & RESTART';
-const PAUSE_QUIT_ARMED_LABEL = '再点一次确认重启 / CLICK AGAIN TO CONFIRM';
+const PAUSE_QUIT_LABEL = '退出并重启';
+const PAUSE_QUIT_ARMED_LABEL = '确认重启？';
 function disarmPauseQuit() {
   pauseQuitArmed = false;
   clearTimeout(pauseQuitTimer);
@@ -2506,10 +3042,8 @@ function quitFromPause() {
   game.controllers.length = 0;
   game.healEffects.length = 0;
   game.bossSpawned = 0;
-  game.bossTimer = params.spawnDelay + 6;
-  game.controlTimer = params.spawnDelay + 4;
+  game.bossTimer = game.controlTimer = 0;
   game.controlUntil = 0;
-  game.invincibleUntil = 0;
   game.diamondUntil = 0;
   game.diamondSec = 0.5;
   game.flashUntil = 0;
@@ -2517,11 +3051,11 @@ function quitFromPause() {
   game.healFlashUntil = 0;
   game.spawnDelayLeft = params.spawnDelay;
   game.targetsSpawned = false;
-  game.runPearlRank = 0;
-  game.runPearlCat = 0;
   hideRoundBanner();
   game.bonusPoints = 0;
-  game.openingPoints = game.points = params.maxPoints;
+  game.carryDamage = 0;
+  game.runPearlCat = 0;
+  game.points = params.maxPoints;
   game.timeLeft = params.gameDuration;
   game.won = false;
   game.over = false;
@@ -2545,14 +3079,25 @@ function openLevelIntro(nowMs) {
   const lv = Math.max(0, Math.min(params.difficultyMax - 1, difficultyLevel()));
   const brief = LEVEL_BRIEFS[lv] || LEVEL_BRIEFS[0];
   const s = computeLevelStats(lv);
-  liRoundEl.textContent = 'ROUND ' + (lv + 1) + ' / ' + difficultyTitle(lv);
+  liRoundEl.textContent = difficultyTitle(lv) + '  ·  ' + s.duration + 's';
+  const route = document.getElementById('li-route');
+  route.replaceChildren(...Array.from({length: params.difficultyMax}, (_, i) =>
+    shopNode('span', i < lv ? 'cleared' : i === lv ? 'current' : '', String(i + 1))));
   liTitleEl.textContent = brief.title;
   liChangesEl.innerHTML = brief.changes.map(t => '<div class="li-change">' + t + '</div>').join('');
-  const rushTxt = s.rush > 0 ? '开场 ' + s.rush + 's 冲刺' : '无冲刺';
-  liStatsEl.innerHTML = '开局 ' + s.openingPoints + ' AP · 小鱼 ' + s.fish + ' 条 ×' + s.fishSpd
-    + ' · 章鱼 ' + s.octo + ' 只 · 鲨鱼 ' + s.boss + ' 条 ×' + s.bossSpd
-    + '<br>回血猫 ' + s.cat + ' 只 · 撞鱼 −' + s.hit + ' AP · 撞鲨 −' + s.bossHit + ' AP'
-    + '<br>定身 ' + s.freeze + 's · 活动范围 ' + Math.round(s.range * 100) + '% · 全场 ×' + s.spd + ' · ' + rushTxt;
+  const stats = [
+    ['开局', healthLabel(s.hp)], ['小鱼', s.fish + ' 条 ×' + s.fishSpd], ['鲨鱼', s.boss + ' 条 ×' + s.bossSpd],
+    ['章鱼', s.octo + ' 只 · 定身 ' + s.freeze + 's'],
+    ['回血猫', s.cat + ' 只' + (s.cat ? ' · 满血 +' + catPearls(lv) + ' 珍珠' : '')],
+    ['碰撞', '小鱼 −' + s.hit + ' / 鲨鱼 −' + s.bossHit + ' AP'],
+    ['活动范围', Math.round(s.range * 100) + '%'],
+    ['全场速度', '×' + s.spd + ' · ' + (s.rush > 0 ? '最后 ' + s.rush + 's 冲刺' : '无冲刺')]
+  ];
+  liStatsEl.replaceChildren(...stats.map(([label, value]) => {
+    const line = shopNode('div', 'li-stat', label + ' ');
+    line.append(shopNode('b', '', value));
+    return line;
+  }));
   levelIntroEl.classList.add('show');
 }
 function closeLevelIntro(nowMs) {
@@ -2562,71 +3107,74 @@ function closeLevelIntro(nowMs) {
   restartGame();
 }
 
-// 结算框统一「下一步」：胜利先看结果，再进入三选一；选完确认后先看关卡说明，再重开。
+// 结算框统一「下一步」：胜利先看结果，再进入卡牌商店；选完确认后先看关卡说明，再重开。
 // 硬门禁：选卡面板未确认前、退出询问未处理前，点击或按键都不会开下一局。
 function advanceAfterResult(nowMs) {
-    window.jellyCue?.leave();
-  if (!game.over) return;
-  if (game.finaleActive) { endFinale(); return; }   // 通关过场期间点击 = 跳过，不推进结算
-  if (game.runComplete) { fullClearAfterRun(); return; }  // 九局通关：全清零回开始页（与通关动画结束同一条路径）
-  if (game.quitPromptOpen) return;
-  if (game.runSummaryOpen) return;            // 本轮结算面板已打开：必须先点「确认进入下一轮」
-  if (game.rewardOpen) return;                 // 选卡中：必须先确认一张卡
-  if (game.rewardPending && !game.rewardOpen) {
+  if (!game.over || game.finaleActive || game.levelIntroOpen || game.runSummaryOpen ||
+      game.quitPromptOpen || game.rewardOpen) return;
+  window.jellyCue?.leave();
+  if (game.runComplete) { fullClearAfterRun(); return; }
+  if (game.rewardPending) {
     openReward();
     return;
   }
   // 选卡已确认：进入下一关前先看关卡难度说明（失败重开 PLAY AGAIN 不弹）
   if (game.won) { openLevelIntro(nowMs); return; }
-  // GAME OVER：先弹「本轮结算」——告知本轮累计珍珠与随机保留的卡牌，
-  // 玩家点「确认进入下一轮」才真正进入下一轮 LV.1（2026-12-06 用户定稿，替代原开局抽卡三选一）
+  // GAME OVER：先弹「本轮结算」——告知结转的珍珠、新增卡牌和已继承卡牌，
+  // 玩家点「确认进入下一轮」才真正进入下一轮 LV.1（2026-12-06 用户定稿，替代原开局抽卡）
   if (params.progressEnabled && game.lastRunSummary) { openRunSummary(nowMs); return; }
   bumpRunNo();
   restartGame();
 }
 
 // ===== 本轮结算面板（GAME OVER 后）=====
-// 只做告知：本轮累计珍珠 / 结转下一轮的珍珠 / 本轮随机保留的卡牌 / 永久保留池；
-// 下方按钮「确认进入下一轮」→ 轮次 +1 并从 LV.1 重新开始（不再有开局抽卡三选一）。
+// 只展示结算快照，重复打开面板不会重新抽卡或折算。
+// 下方按钮「确认进入下一轮」→ 轮次 +1 并从 LV.1 重新开始（不再有开局抽卡）。
+function survivalTime(seconds) {
+  const whole = Math.floor(seconds + 1e-6);
+  return String(Math.floor(whole / 60)).padStart(2, '0') + ':' + String(whole % 60).padStart(2, '0');
+}
+function summaryCard(card, added) {
+  const item = shopNode('div', 'rs-card');
+  const art = rewardArt(cardById(card.id), card.level);
+  art.className = 'rs-thumb';
+  art.setAttribute('aria-hidden', 'true');
+  const info = shopNode('div', 'rs-kept-info');
+  const meta = shopNode('div', 'rs-meta');
+  meta.append(shopNode('span', '', added ? '本轮新增' : '继续保留'));
+  meta.append(shopNode('b', 'rs-tier', '第 ' + card.level + ' 层'));
+  info.append(shopNode('strong', 'rs-name', card.name), meta);
+  item.append(art, info);
+  return item;
+}
 function openRunSummary(nowMs) {
   if (game.runSummaryOpen || !game.over || game.won) return;
-  const s = game.lastRunSummary || { roundPearls: 0, carry: 0, newly: [], all: [] };
+  const s = game.lastRunSummary || { roundPearls: 0, carry: 0, kept: null, inherited: [] };
   const curRun = Math.max(1, Math.round(progress.runNo) || 1);
   const nextRun = curRun + 1;
   if (rsRoundEl) rsRoundEl.textContent = 'RUN ' + curRun + ' → RUN ' + nextRun;
-  if (rsPearlsEl) {
-    rsPearlsEl.innerHTML =
-      '<div class="rs-line">本轮累计 <b class="rs-big">' + s.roundPearls + '</b> 颗珍珠</div>'
-      + (s.carry > 0
-        ? '<div class="rs-line">结转下一轮（' + Math.round(params.carryPearlRatio * 100) + '%，向上取整）：<b class="rs-num">' + s.carry + '</b> 颗</div>'
-        : '<div class="rs-line dim">本轮没有剩余珍珠可结转（结转 0 颗）</div>');
+  const t = s.stats || game.stats;
+  const results = [
+    ['最高关卡', 'LV.' + t.stage], ['存活时间', survivalTime(t.seconds)], ['吃到猫咪', t.cats], ['满血吃猫', t.fullCats],
+    ['举盾抵挡', t.blocks], ['卡牌闪避', t.dodges], ['赚取珍珠', t.earned], ['致命伤害', t.fatal || '—']
+  ];
+  document.getElementById('rs-stats').innerHTML = results.map(([title,value]) =>
+    '<div><span>' + title + '</span><b>' + value + '</b></div>').join('');
+  const percent = Math.round(params.carryPearlRatio * 100);
+  rsAmountEl.textContent = s.carry;
+  rsCalcEl.textContent = '剩余 ' + s.roundPearls + ' 颗 × ' + percent + '%（向上取整）';
+  const count = s.inherited.length + (s.kept ? 1 : 0);
+  rsKeptEl.classList.toggle('empty', !s.kept);
+  if (s.kept) {
+    rsKeptEl.replaceChildren(summaryCard(s.kept, true));
+  } else {
+    rsKeptEl.replaceChildren(shopNode('strong', 'rs-name', count ? '本轮未新增卡牌' : '未保留卡牌'),
+      shopNode('div', 'rs-meta', count ? '已继承的卡牌全部保留' : '本轮没有可保留的付费解锁卡'));
   }
-  if (rsKeptEl) {
-    const newlyCards = s.newly.map((id) => RELIC_POOL.find((c) => c.id === id)).filter(Boolean);
-    const maxedCards = (s.maxed || []).map((id) => RELIC_POOL.find((c) => c.id === id)).filter(Boolean);
-    const candCount = (s.candidates || []).length;
-    const ruleLine = '<div class="rs-line dim">随机保留只从本轮花珍珠解锁的卡里抽 · 叠层与免费卡不参与 · 满级卡自动永久保留（不再进卡池）</div>';
-    const lvOf = (c) => progress.relics[c.id] || 0;
-    const maxedLine = maxedCards.length
-      ? '<div class="rs-line">满级永久保留：' + maxedCards.map((c) => c.icon + ' ' + c.name + '（' + lvOf(c) + '/' + c.max + ' 层 · 效果一直生效，不再进卡池）').join('、') + '</div>'
-      : '';
-    rsKeptEl.innerHTML = (newlyCards.length
-      ? '<div class="rs-card">' + newlyCards.map((c) => c.icon + ' ' + c.name + ' · ' + c.en + '（保留 ' + lvOf(c) + '/' + c.max + ' 层）').join('<br>') + '</div>'
-        + '<div class="rs-line dim">下一轮开局即生效，层数跨轮累计；再选到按当前层数的叠层价付费</div>'
-        + ruleLine
-      : (candCount
-          ? '<div class="rs-line">本轮没有新的随机保留卡</div>' + ruleLine
-          : '<div class="rs-line">本轮没有花珍珠解锁的卡 · 无随机保留</div>' + ruleLine)) + maxedLine;
-  }
-  if (rsPoolEl) {
-    const allCards = (s.all || []).map((id) => RELIC_POOL.find((c) => c.id === id)).filter(Boolean);
-    rsPoolEl.innerHTML = allCards.length
-      ? '<div class="rs-line">' + allCards.map((c) => c.name + ' ' + (progress.relics[c.id] || 0) + '/' + c.max + ' 层').join('、') + '（共 ' + allCards.length + ' 张）</div>'
-      : '<div class="rs-line dim">空</div>';
-  }
-  if (rsNextEl) {
-    rsNextEl.textContent = '下一轮：第 ' + nextRun + ' 轮 · 从 LV.1 开始 · 保留卡与满级卡的层数继续生效（满级卡不再进卡池）· 其余卡层数与连胜已清零';
-  }
+  rsInheritedEl.replaceChildren(...s.inherited.map(card => summaryCard(card, false)));
+  rsNextEl.textContent = count ? '共保留 ' + count + ' 张卡牌，下轮从 LV.1 开始，按当前层数生效。'
+    : '下一轮从 LV.1 开始，可在通关后购买新卡。';
+  runSummaryEl.scrollTop = 0;
   game.runSummaryOpen = true;
   runSummaryEl.classList.add('show');
   resetDefense();
@@ -2640,8 +3188,26 @@ function closeRunSummary(nowMs) {
 }
 
 // 挂机超时：弹出「是否退出游戏」询问；继续选卡则重置计时，退出则回开始页并结束本轮
+let shopExitTimer;
+function disarmShopExit() {
+  clearTimeout(shopExitTimer);
+  qpQuitEl.classList.remove('armed');
+  qpQuitEl.textContent = '退出游戏';
+}
+function confirmShopExit() {
+  if (!game.quitPromptOpen) return;
+  if (qpQuitEl.classList.contains('armed')) {
+    disarmShopExit();
+    quitToStart();
+    return;
+  }
+  qpQuitEl.classList.add('armed');
+  qpQuitEl.textContent = '确认退出？';
+  shopExitTimer = setTimeout(disarmShopExit, 4000);
+}
 function openQuitPrompt() {
   if (!game.rewardOpen || game.quitPromptOpen) return;
+  disarmShopExit();
   game.quitPromptOpen = true;
   quitPromptEl.classList.add('show');
 }
@@ -2654,10 +3220,10 @@ function stayForReward() {
 function quitToStart() {
   if (!game.quitPromptOpen) return;
   // 退出 = 整个游戏重启（2026-12-06 用户定稿）：
-  //   无论在哪个面板退出（某关胜利后的三选一挂机退出 / 开局抽卡面板挂机退出 / 任何其他退出入口），
-  //   一律按「重启规则」全清零 —— 回到第 1 轮、珍珠 0、已解锁卡 / 卡牌层数 / 是否选过 / 永久保留池
+  //   无论在哪个面板退出（某关胜利后的卡牌商店挂机退出 / 开局抽卡面板挂机退出 / 任何其他退出入口），
+  //   一律按「重启规则」全清零 —— 回到第 1 轮、珍珠 0、已解锁卡 / 卡牌层数 / 是否选过
   //   全部清空，与「刷新页面」「九关通关」同一套规则。
-  //   不再按 20% 结转珍珠、不再随机保留解锁卡、不再轮次 +1。
+  //   不结转珍珠、不再随机保留解锁卡、不再轮次 +1。
   if (params.progressEnabled) resetProgress();
   restoreRunParams();   // 撤掉道具加成，数值回到 CONFIG 初始设置
   if (gui) gui.controllersRecursive().forEach((c) => c.updateDisplay());
@@ -2668,7 +3234,9 @@ function quitToStart() {
   runSummaryEl.classList.remove('show');
   resetRewardRun();
   game.bonusPoints = 0;
-  game.openingPoints = game.points = params.maxPoints;
+  game.carryDamage = 0;
+  game.runPearlCat = 0;
+  game.points = params.maxPoints;
   game.timeLeft = params.gameDuration;
   game.won = false;
   game.over = false;
@@ -2679,7 +3247,7 @@ function quitToStart() {
   updateGameHud();
 }
 function checkRewardIdle(nowMs) {
-  if (!game.rewardOpen || game.quitPromptOpen || game.rewardJustUnlockedId || game.rewardTakingId || params.rewardIdleQuitMs <= 0) return;
+  if (!game.rewardOpen || isLuckyShop() || game.quitPromptOpen || game.rewardJustUnlockedId || game.rewardTakingId || params.rewardIdleQuitMs <= 0) return;
   if (nowMs - game.rewardIdleSince >= params.rewardIdleQuitMs) openQuitPrompt();
 }
 
@@ -2728,13 +3296,14 @@ function showStartPageAfterDraw() {
   gameStartEl.classList.remove('hidden');
   inputMode = null;
   mouseActive = false;
+  mousePoint = null;
+  asciiCanvas.classList.remove('mouse-aim');
   mouseDefenseArmed = true;
   resetMoveKeys();
   leftDetected = false;
   targetFollowX = targetFollowY = lastFollowX = lastFollowY = 0;
   modePromptEl.classList.remove('hidden');
   resetDefense();
-  if (startPearlsEl) startPearlsEl.innerHTML = '<i class="px-pearl"></i>珍珠 ' + progress.pearls + ' · ' + progress.wins + '胜/' + progress.runs;
   updateGameHud();
 }
 
@@ -2748,44 +3317,25 @@ function takeBobaBonus(won, earned) {
 function settleGame() {
   if (game.over || (game.points > 0 && game.timeLeft > 0)) return;
   const won = game.points > 0;
-  if(!won) window.jellyCue?.finish("fail");
   game.over = true;
+  asciiCanvas.classList.remove('mouse-aim');
+  endSeaEvent();
+  if (!won) game.pendingLuckyId = null;
   resetMoveKeys();
   game.won = won;
   resetDefense();   // 结算时撤掉护盾
   resetRewardRun(); // 结算先只显示结果，奖励面板等玩家确认后再出现
   goRewardEl.style.display = 'none';   // 清掉上一局选到的道具提示
-  // 第 9 局通关不发评级珍珠，不再选卡，庆祝结束后重置。
   game.runComplete = won && game.difficulty >= params.difficultyMax - 1;
-  // 评级直接比较未取整的血量，显示百分比向下保留一位，避免未达标却显示 90%。
-  const scaledAP = game.points * 100;
-  const percent = Math.floor(scaledAP * 10 / game.openingPoints) / 10;
-  const title = game.runComplete ? 'RUN COMPLETE' : (won ? 'YOU WIN' : 'GAME OVER');
-  const sub = game.runComplete
-    ? '九局通关 / ALL 9 ROUNDS CLEARED'
-    : (won ? `生存成功 · 剩余 ${game.points}/${game.openingPoints} AP · ${percent}%` : '');
-  // 胜利隐藏 YOU WIN 行（CSS 控制），失败保留 GAME OVER
-  goTitleEl.textContent = title;
-  goSubEl.textContent = sub;
-  // 开局额外血量计入分母，受伤后不降低评级门槛。
-  let grade = 'B';
-  if (won) {
-    let titleCn, titleEn;
-    if (scaledAP >= game.openingPoints * params.rankSPercent) { grade = 'S'; titleCn = '深海女王'; titleEn = 'QUEEN OF THE DEEP'; }
-    else if (scaledAP >= game.openingPoints * params.rankAPercent) { grade = 'A'; titleCn = '灵动水母'; titleEn = 'NIMBLE JELLYFISH'; }
-    else { grade = 'B'; titleCn = '幸存者'; titleEn = 'SURVIVOR'; }
-    window.jellyCue?.finish(game.runComplete ? "clear" : "rank"+grade);
-    goRankEl.dataset.grade = grade;
-    rankLetterEl.textContent = grade;
-    rankTitleCnEl.textContent = titleCn;
-    rankTitleEnEl.textContent = titleEn;
-    goRankEl.classList.add('show');
-  } else {
-    goRankEl.classList.remove('show');
-  }
-  // ===== 肉鸽式局内成长 =====
-  // 胜利：连胜 +1、难度提升、按评级发珍珠；GAME OVER：珍珠 / 解锁 / 道具 / 连胜全部清零，回到初始设置。
-  // 珍珠与增益均为本轮资产，失败重开即裸装 LV.1。
+  if (!won || game.runComplete) resetGoldCat();
+  window.jellyCue?.finish(!won ? 'fail' : game.runComplete ? 'clear' : 'victory');
+  goTitleEl.textContent = game.runComplete ? 'ALL CLEAR' : won ? 'LEVEL CLEAR' : 'GAME OVER';
+  goSubEl.textContent = won ? `第 ${game.difficulty + 1} 关通过 · 剩余 `
+    + healthLabel({ start: game.points - game.bonusPoints - game.catPoints, base: params.maxPoints, bonus: game.bonusPoints }) + (game.catPoints ? ' · 猫咪 +' + game.catPoints : '') : '';
+
+  const missing = effectiveMaxPoints() - game.points;
+  game.carryDamage = won && !game.runComplete ? missing - Math.round(missing * params.clearHealRatio) : 0;
+
   if (params.progressEnabled) {
     progress.runs += 1;
     if (won) {
@@ -2794,71 +3344,51 @@ function settleGame() {
     } else {
       progress.streak = 0;   // 肉鸽式：本轮结束，下一局从 LV.1 重新开始
     }
-    // 满血吃猫的珍珠已在局内入账。这里只补评级和奶茶，历史余额不参与计算。
-    const rankPearl = grade === 'S' ? params.pearlsRankS
-      : grade === 'A' ? params.pearlsRankA : params.pearlsRankB;
-    const earn = won && !game.runComplete ? Math.max(1, Math.round(rankPearl)) : 0;
+    // 吃猫已即时入账，结算只补通关奖励和奶茶。第九关直接进入终章。
+    const earn = won && !game.runComplete ? levelClearPearls(game.difficulty) : 0;
     const catPart = game.runPearlCat;
     const bonus = takeBobaBonus(won, earn + catPart);
-    game.runPearlRank = earn;
     progress.pearls += earn + bonus;
+    game.stats.earned += earn + bonus;
     if (game.runComplete) {
       // 九关全通关：珍珠、卡牌、卡牌效果、已解锁卡、连胜全部清零 → 从 0 开始玩全新的游戏。
-      // 此路径不做 20% 折算（与 GAME OVER 不同）：通关是完整轮回的终点，
-      // 结算成绩照常展示，通关动画结束后由 endFinale 自动回到开始页。
+      // 此路径不折算余额（与 GAME OVER 不同）：通关是完整轮回的终点，
+      // 结算成绩照常展示，由玩家确认后回到开始页。
       progress.streak = 0;
-      progress.relics = {};            // 卡牌效果层数清零
-      progress.unlocked = {};          // 已解锁卡清零
-      progress.paidThisRun = {};       // 本轮解锁付费记录清零
-      progress.carryPool = 0;          // 结转池一并清零（通关是完整轮回的终点）
-      progress.reboundUsed = false;
-      progress.bobaRoundsLeft = 0;
+      clearRunCards();
+      progress.carryPool = 0;
+      progress.pearls = 0;
       persistProgress();
       goEarnEl.style.display = 'none';
       goUnlockEl.style.display = 'block';
-      goUnlockEl.textContent = '本轮完成 · 全部累积清零（珍珠 / 卡牌 / 卡牌效果）· 庆祝动画结束后自动回到开始页，从 LV.1 全新开始' + (bonus ? ' · 珍珠奶茶 +' + bonus : '');
+      goUnlockEl.textContent = '本轮完成 · 全部累积清零（珍珠 / 卡牌 / 卡牌效果）· 点击按钮回到开始页，从 LV.1 全新开始' + (bonus ? ' · 珍珠奶茶 +' + bonus : '');
     } else if (won) {
+      if (game.pendingLuckyId) grantLuckyCard();
       saveProgress();
-      goUnlockEl.style.display = 'block';
-      goUnlockEl.textContent = '★ 点击 NEXT ROUND 进入三选一 · 暗卡花珍珠开锁后可选';
-      const totalEarn = earn + catPart + bonus;
-      const bonusLine = bonus ? '<div class="dim">珍珠奶茶 +' + bonus + ' · '
-        + (progress.bobaRoundsLeft ? '剩余 ' + progress.bobaRoundsLeft + ' 局' : '加成结束') + '</div>' : '';
-      const catLine = catPart > 0
-        ? ' · 满血吃猫 +' + catPart
-        : '';
+      goUnlockEl.style.display = 'none';
+      const totalEarn = earn + catPart + game.runPearlShield + game.runPearlTide + bonus;
+      const bonusLine = bonus ? ' · 奶茶 +' + bonus + (progress.bobaRoundsLeft ? '（余 ' + progress.bobaRoundsLeft + ' 关）' : '（结束）') : '';
       goEarnEl.style.display = 'block';
-      goEarnEl.innerHTML = '<i class="px-pearl hero"></i>'
-        + '<div class="go-earn-amount">+' + totalEarn + '<span class="unit"> PEARLS</span></div>'
-        + '<div class="dim">RANK ' + grade + ' 奖励 +' + earn + catLine
-        + ' · 累计 ' + progress.pearls + ' · ' + progress.streak + ' 连胜 · ' + progress.wins + '胜/' + progress.runs + '局</div>' + bonusLine;
+      goEarnEl.classList.toggle('base-only', totalEarn === earn);
+      goEarnEl.innerHTML = '<div class="go-total"><i class="px-pearl hero" role="img" aria-label="本关珍珠"></i>'
+        + '<div class="go-earn-amount">+' + totalEarn + '</div></div>'
+        + '<div class="dim">通关 +' + earn + (catPart ? ' · 满血吃猫 +' + catPart : '') + (game.runPearlShield ? ' · 举盾 +' + game.runPearlShield : '') + (game.runPearlTide ? ' · 潮汐 +' + game.runPearlTide : '') + bonusLine + '</div>'
+        + '<div class="go-wallet">可用珍珠 ' + progress.pearls + '</div>';
     } else {
-      // GAME OVER：卡牌效果/解锁/连胜清零 → 下一轮从 LV.1 裸装；
-      // 但随机保留 1 张卡牌效果到下一轮（可继续叠加层数），珍珠按 20% 折算保留。
-      // 注意：只有 GAME OVER 走这条折算路径；任何「退出」都按整局重启全清零（见 quitToStart）。
-      const roundPearls = Math.max(0, Math.floor(progress.pearls));   // 结转前的「本轮累计珍珠」
-      const carry = carryOverPearls();
-      progress.carryPool = carry;   // 已折算的结转额单独记账，刷新不会重置折算惩罚
-      progress.streak = 0;
-      // 随机保留「解锁资格」：从本轮**真实花过珍珠**的卡里抽 1 张进永久保留池；免费卡不参与
-      const keptRes = settleRunUnlocks();
-      // 记下本轮结算数据 → GAME OVER 后点击时弹「本轮结算」面板（珍珠 + 随机保留卡）
-      game.lastRunSummary = {
-        roundPearls: roundPearls,
-        carry: carry,
-        newly: keptRes.newly.slice(),
-        all: keptRes.all.slice(),
-        maxed: (keptRes.maxed || []).slice(),
-        candidates: (keptRes.candidates || []).slice()
-      };
-      // used 不清零（跟存档走，仅记录）；定价改看层数 —— 保留卡的层数跨轮累计，再选按当前层数取叠层档
+      // 失败关吃猫、拾取和举盾奖励已即时入账，余额只折算一次。
+      const roundPearls = Math.max(0, Math.floor(progress.pearls));
+      const carry = carryOverPearls(roundPearls);
+      const { kept, inherited } = settleRunUnlocks();
+      game.lastRunSummary = { roundPearls, carry, kept, inherited, stats: { ...game.stats } };
+      game.pinnedId = null;
       progress.reboundUsed = false;
+      saveProgress();
       restoreRunParams();   // 已选道具的加成立即撤掉，数值回到 CONFIG 初始设置
       if (gui) gui.controllersRecursive().forEach((c) => c.updateDisplay());
       goEarnEl.style.display = 'none';
       goUnlockEl.style.display = 'none';
       goUnlockEl.textContent = '';
-      updateGameHud();   // HUD 珍珠数立即归零（结转池在下一轮开局注入）
+      updateGameHud();
     }
   } else {
     goEarnEl.style.display = 'none';
@@ -2867,13 +3397,12 @@ function settleGame() {
   // 只比较两关的基础生命值，避免将残血或生命彩蛋算进通关奖励。
   goLifeEl.hidden = !won || game.runComplete;
   if (!goLifeEl.hidden) {
-    const nextBase = computeLevelStats(difficultyLevel()).basePoints;
-    const gain = nextBase - params.maxPoints;
-    goLifeGainEl.textContent = gain > 0 ? '+' + gain + ' AP' : nextBase + ' AP';
-    goLifeRangeEl.textContent = gain > 0 ? params.maxPoints + ' → ' + nextBase
-      : nextBase >= params.pointsCap ? '已达上限' : '';
+    const next = computeLevelStats(difficultyLevel());
+    const gain = next.hp.base - params.maxPoints;
+    goLifeGainEl.textContent = gain > 0 ? '+' + gain + ' AP' : '已满级';
+    goLifeRangeEl.textContent = '下关开局 ' + healthLabel(next.hp);
   }
-  // 胜利时先停留在本结算界面；买卡/跳过后才进入三选一奖励面板
+  // 胜利时先停留在本结算界面；点击商店按钮再进入选卡面板
   game.rewardPending = won && !game.runComplete && params.rewardEnabled && RELIC_POOL.some(canOfferRelic);
   updateGoAction(won);
   updateGameHud();   // 结算后立即同步珍珠
@@ -2882,7 +3411,7 @@ function settleGame() {
   game.winStart = performance.now();   // 结算水母动画起点（胜负都驱动）
   if (won) {
     game.lastCelebrate = 0;
-    spawnVictoryEffects();             // 结算庆祝；三选一由玩家确认后再打开
+    spawnVictoryEffects();             // 结算庆祝；卡牌商店由玩家确认后再打开
     // 通关最后一局（LV.9）：播放像素庆祝过场，覆盖在结算页之上
     if (game.difficulty >= params.difficultyMax - 1) playFinale();
   }
@@ -2897,12 +3426,8 @@ function restartGame() {
   resetRewardRun();
   goRewardEl.style.display = 'none';
   startLevelHealth();
-  game.timeLeft = params.gameDuration;
   game.won = false;
   game.over = false;
-  game.runPearlRank = 0;      // 局内珍珠明细：每局重新记账
-  game.runPearlCat = 0;
-  game.invincibleUntil = 0;
   game.diamondUntil = 0;      // 金刚无敌不跨关卡：下一局从 0 秒开始，避免残余免伤帧带进新一关
   game.diamondSec = 0.5;
   resetDefense();
@@ -2916,7 +3441,7 @@ function restartGame() {
 }
 
 // 轮次和当前关卡分别更新。
-// 第 1 轮 = 0 珍珠、0 卡牌积累；GAME OVER 后重开或主动退出 → +1；九关通关全清零 → 回到第 1 轮。
+// 第 1 轮 = 0 珍珠、0 卡牌积累；GAME OVER 确认换轮 → +1，主动退出回到第 1 轮；九关通关全清零 → 回到第 1 轮。
 // 玩家无法点击或修改。
 function syncRoundHud() {
   const n = Math.max(1, Math.round(progress.runNo) || 1);
@@ -2935,23 +3460,48 @@ function syncPearlBalance() {
 
 function updateGameHud() {
   syncRoundHud();
-  if (defenseRuleEl) defenseRuleEl.textContent = `按住鼠标左键 → 举盾防御，伤害 −${defensePercent()}%（松手再按可再举）`;
-  if (ruleWinEl) ruleWinEl.textContent = `存活 ${params.gameDuration} 秒通关，AP 归零立即结束`;
-  if (diamondRuleEl) diamondRuleEl.textContent = `按鼠标右键 → 金刚模式，完全免伤 0.5~1 秒（需拿到金刚水母卡）`;
+  syncStartPanel();
   syncPearlBalance();
   const hearts = Math.max(1, Math.round(params.heartCount));
-  const fullHearts = Math.max(0, Math.min(hearts, Math.ceil((game.points / Math.max(1, game.openingPoints)) * hearts)));
-  ghLife.textContent = '♥'.repeat(fullHearts) + '♡'.repeat(hearts - fullHearts) + ' ' + game.points + '/' + game.openingPoints;
-  const secs = Math.max(0, Math.ceil(game.timeLeft));
-  ghTime.textContent = secs + 's';
-  ghTime.classList.toggle('urgent', secs <= 10);
-  if (startPearlsEl) {
-    const unlockedCount = RELIC_POOL.filter(isCardUnlocked).length;
-    const relicCount = Object.keys(progress.relics).reduce((s, k) => s + progress.relics[k], 0);
-    startPearlsEl.innerHTML = '<i class="px-pearl"></i>珍珠 ' + progress.pearls + ' · ' + progress.wins + '胜/' + progress.runs
-      + '局 · 道具 ' + relicCount + ' · 解锁 ' + unlockedCount + '/' + RELIC_POOL.length
-      + ' · 下局 ' + difficultyTitle(difficultyLevel());
+  const baseHealth = game.points - game.bonusPoints - game.catPoints;
+  const fullHearts = Math.min(hearts, Math.ceil(baseHealth / params.maxPoints * hearts));
+  const life = baseHealth + '/' + params.maxPoints;
+  if (ghLife.textContent !== life) {
+    ghLife.textContent = life;
+    ghLife.style.minWidth = (2 * String(params.maxPoints).length + 1) + 'em';
   }
+  if (ghHearts.children.length !== hearts) {
+    ghHearts.replaceChildren(...Array.from({ length: hearts }, () => document.createElement('i')));
+  }
+  for (let i = 0; i < hearts; i++) ghHearts.children[i].classList.toggle('full', i < fullHearts);
+  ghEgg.hidden = game.bonusPoints <= 0;
+  ghEggAp.textContent = game.bonusPoints > 0 ? '+' + game.bonusPoints + ' AP' : '';
+  ghCat.hidden = game.catPoints <= 0;
+  ghCatAp.textContent = '+' + game.catPoints + ' AP';
+  ghGift.hidden = !game.started || game.over || !game.pendingLuckyId;
+  if (!ghGift.hidden) {
+    const giftName = cardById(game.pendingLuckyId).name;
+    if (ghGiftCard.textContent !== giftName) ghGiftCard.textContent = giftName;
+  }
+  ghGold.hidden = !game.started || game.over || !hasCombo('goldenCat');
+  if (!ghGold.hidden) {
+    const ready = !game.goldCatSpawned && game.goldCatCharge === GOLD_CAT_TARGET;
+    const status = game.goldCatSpawned ? '本关已出' : ready ? '下只金猫' : game.goldCatCharge + '/' + GOLD_CAT_TARGET;
+    if (ghGoldCount.textContent !== status) ghGoldCount.textContent = status;
+    ghGold.classList.toggle('ready', ready);
+  }
+  ghDiamond.hidden = !diamondStacks() || !game.started || game.over;
+  if (!ghDiamond.hidden) {
+    const t = game.paused ? game.pauseStart : performance.now();
+    const left = game.diamondReadyAt - t;
+    const state = t < game.diamondUntil ? '免伤中' : left > 0 ? '冷却 ' + (Math.ceil(left / 100) / 10).toFixed(1) + 's' : '已就绪';
+    if (ghDiamondTime.textContent !== state) ghDiamondTime.textContent = state;
+    ghDiamond.classList.toggle('charging', t >= game.diamondUntil && left > 0);
+  }
+  const secs = Math.max(0, Math.ceil(game.timeLeft));
+  if (ghTime.textContent !== secs + 's') ghTime.textContent = secs + 's';
+  ghTime.classList.toggle('urgent', secs <= 10);
+
 }
 
 // 计算水母伞盖中心与屏幕碰撞半径（把 3D 世界坐标投影到屏幕像素）
@@ -2960,10 +3510,13 @@ function updateGameHud() {
 // 视觉特效（护盾/碎片）用旧的 0.72 基准，避免碰撞圈变化后护盾跟着改变。
 const BELL_R = 1.42;       // 伞帽几何半径（与 bellGeo 的 SphereGeometry(1.42,...) 一致）
 function jellyScreenCenter(scale) {
-  const w = asciiCanvas.width;
-  const h = asciiCanvas.height;
   const c = jellyfishGroup.position.clone();
   c.y += 0.72 * scale;
+  return projectBell(c, scale);
+}
+function projectBell(c, scale) {
+  const w = asciiCanvas.width;
+  const h = asciiCanvas.height;
   const p1 = c.clone().project(camera);
   const p2 = c.clone().add(new THREE.Vector3(BELL_R * scale, 0, 0)).project(camera);
   const bellHalfW = Math.abs(p2.x - p1.x) * 0.5 * w;
@@ -2974,8 +3527,7 @@ function jellyScreenCenter(scale) {
     rVisual: bellHalfW * 0.72          // 视觉特效基准半径（沿用旧值）
   };
 }
-// 受击判定：目标须在球心以上的上半碗内（dy<=0，屏幕坐标 y 向下为正），且距离 < 半碗半径+目标半径。
-// 触须区（dy>0）不产生扣血/定身。cat 等正向拾取不走此函数。
+// 章鱼定身沿用圆心判定。小鱼和鲨鱼按图像主体判定，猫的拾取使用整圈。
 function isInHitBowl(center, tx, ty, fr) {
   const dy = ty - center.y;
   if (dy > 0) return false;            // 球心以下 = 触须区，不判
@@ -2983,20 +3535,65 @@ function isInHitBowl(center, tx, ty, fr) {
   return Math.hypot(dx, dy) < center.r + fr;
 }
 
-// 与绘制共用同一帧和缩放。逐行与上半圆求交，即使鱼鳍中心在伞帽下方也能判定。
+// 逐行求不透明像素与伞帽上半圆的交集。鱼身中心在伞帽下方时，鱼鳍也能命中。
+function bodyTouchesBell(center, left, top, rows, scale) {
+  const cx = (center.x - left) / scale, cy = (center.y - top) / scale;
+  const r = center.r / scale;
+  for (let y = Math.max(0, Math.floor(cy - r)); y < Math.min(cy, rows.length); y++) {
+    const dy = Math.max(0, cy - y - 1);
+    const half = Math.sqrt(Math.max(0, r * r - dy * dy));
+    for (const [start, end] of rows[y]) {
+      if (start < cx + half && end > cx - half) return true;
+    }
+  }
+  return false;
+}
+function fishTouchesBell(center, f) {
+  if (!f.img.complete || !f.img.naturalWidth) return false;
+  const cos = Math.cos(f.pitch), sin = Math.abs(Math.sin(f.pitch));
+  const rx = (f.drawW * cos + f.drawH * sin) / 2, ry = (f.drawH * cos + f.drawW * sin) / 2;
+  if (Math.abs(center.x - f.x) >= center.r + rx || f.y - ry >= center.y || f.y + ry <= center.y - center.r) return false;
+  let mask = fishMasks.get(f);
+  if (!mask || mask.x !== f.x || mask.y !== f.y || mask.pitch !== f.pitch || mask.img !== f.img ||
+      mask.drawW !== f.drawW || mask.drawH !== f.drawH) {
+    const left = Math.floor(f.x - rx), top = Math.floor(f.y - ry);
+    const width = Math.ceil(f.x + rx) - left, height = Math.ceil(f.y + ry) - top;
+    const rows = bodyRows(width, height, ctx => {
+      ctx.translate(-left, -top);
+      drawFish(ctx, f);
+    });
+    mask = { x:f.x, y:f.y, pitch:f.pitch, img:f.img, drawW:f.drawW, drawH:f.drawH, left, top, rows };
+    fishMasks.set(f, mask);
+  }
+  return bodyTouchesBell(center, mask.left, mask.top, mask.rows, 1);
+}
 function bossTouchesBell(center, b, frame) {
   if (!frame) return false;
   const scale = b.drawW / bossWidth;
-  const cx = (center.x - b.x + b.drawW / 2) / scale;
-  const cy = (center.y - b.y + b.drawH / 2) / scale;
-  const r = center.r / scale;
-  if (cx + r <= 0 || cx - r >= frame.width || cy <= 0 || cy - r >= bossHeight) return false;
-  for (let y = Math.max(0, Math.floor(cy - r)); y < Math.min(cy, bossHeight); y++) {
-    const dy = Math.max(0, cy - y - 1);
-    const half = Math.sqrt(r * r - dy * dy);
-    for (const [left, right] of frame.rows[y]) {
-      if (left < cx + half && right > cx - half) return true;
-    }
+  const left = b.x - b.drawW / 2, top = b.y - b.drawH / 2;
+  if (center.x + center.r <= left || center.x - center.r >= left + frame.width * scale ||
+      center.y <= top || center.y - center.r >= top + b.drawH) return false;
+  return bodyTouchesBell(center, left, top, frame.rows, scale);
+}
+
+// 当前帧未命中时，沿水母和目标的相对位移每隔最多 3 像素补查一次。
+// 先排除整条路径都远离目标的情况，正常游动无需遍历远处鱼群的像素。
+function crossesBell(center, prev, target, oldX, oldY, touches, frame) {
+  if (touches(center, target, frame)) return true;
+  if (!prev) return false;
+  const x = center.x - target.x, y = center.y - target.y;
+  const x0 = prev.x - oldX, y0 = prev.y - oldY;
+  const dx = x0 - x, dy = y0 - y;
+  const steps = Math.ceil(Math.hypot(dx, dy) / 3);
+  if (steps < 2) return false;
+  const reach = Math.hypot(target.drawW, target.drawH) / 2 + center.r;
+  if (Math.min(x, x0) >= reach || Math.max(x, x0) <= -reach ||
+      Math.min(y, y0) >= reach || Math.max(y, y0) <= -reach) return false;
+  const sample = { r: center.r };
+  for (let i = 1; i < steps; i++) {
+    sample.x = center.x + dx * i / steps;
+    sample.y = center.y + dy * i / steps;
+    if (touches(sample, target, frame)) return true;
   }
   return false;
 }
@@ -3010,26 +3607,96 @@ function jellyViewCenterY() {
   const t = -camera.position.z / ray.z;
   return camera.position.y + ray.y * t;
 }
-// 画面四边在 z=0 水母平面上的真实世界坐标（相机有俯角，上下并非关于 camera.y 对称）。
-function jellyViewEdges() {
+// 伞帽活动区、黄框和海面海床共用屏幕边距。
+function swimMargin(h, rs) {
+  const { lo, hi } = safeYRange(h, 0);
+  return (h - (hi - lo) * rs) / 2;
+}
+
+// 屏幕射线与水母 z=0 平面求交。偏移量沿相机上方向，供光标瞄准半圆重心。
+function jellyPlanePoint(nx, ny, offset = 0) {
+  const ray = new THREE.Vector3(nx, ny, 0.5).unproject(camera).sub(camera.position);
+  const origin = camera.position.clone().addScaledVector(camera.up.clone().applyQuaternion(camera.quaternion), -offset);
+  return origin.addScaledVector(ray, -origin.z / ray.z);
+}
+// 静谧海域按指针的增量减速，不让水母追逐一个已经停止的远端目标。
+// 事件结束后，只有继续移动鼠标时才逐步消除偏移。
+function updateMouseAim(full, nowMs, unit) {
+  const { x, y } = mousePoint;
+  const scale = playerMoveScale();
+  if (scale < 1 && !lastPointer) {
+    const c = jellyScreenCenter(params.jellyScale);
+    pointerOffsetX = c.x - x;
+    pointerOffsetY = c.y - 4 * c.r / (3 * Math.PI) - y;
+  } else if (lastPointer && mousePoint !== lastPointer) {
+    const dx = x - lastPointer.x, dy = y - lastPointer.y;
+    if (scale < 1) {
+      const slow = 1 - scale * movementBoost(nowMs);
+      pointerOffsetX -= dx * slow;
+      pointerOffsetY -= dy * slow;
+    } else {
+      const offset = Math.hypot(pointerOffsetX, pointerOffsetY);
+      if (offset > 0) {
+        const keep = Math.max(0, 1 - 0.2 * Math.hypot(dx, dy) / offset);
+        pointerOffsetX *= keep;
+        pointerOffsetY *= keep;
+      }
+    }
+  }
+  lastPointer = mousePoint;
+  const nx = 2 * (x + pointerOffsetX) / window.innerWidth - 1;
+  const ny = 1 - 2 * (y + pointerOffsetY) / window.innerHeight;
+  // 命中半圆的重心位于直径上方 4r / (3π)。
+  const p = jellyPlanePoint(nx, ny, BELL_R * params.jellyScale * params.hitboxMul * 4 / (3 * Math.PI));
+  const py = p.y - full.centerCapY;
+  targetFollowX = lastFollowX = THREE.MathUtils.clamp(p.x, full.capMinX, full.capMaxX) / full.spanX;
+  targetFollowY = lastFollowY = normalizeFollowY(full, py);
+  if (scale < 1) {
+    // 碰到活动区边界后立即丢弃越界量，反向时不走空程。
+    pointerOffsetX -= (p.x - targetFollowX * full.spanX) / unit;
+    pointerOffsetY += (py - followYWorld(full, targetFollowY)) / unit;
+  }
+}
+function updatePlayerMovement(dt, nowMs, full) {
+  const unit = 2 * full.spanX / (window.innerWidth * rangeScale());
+  const pull = currentPull(), drift = pull - previousPull;
+  previousPull = pull;
+  if (inputMode === 'keyboard') {
+    updateKeyboardFollow(dt, nowMs, full, unit, drift);
+    return;
+  }
+  if (!mousePoint) {
+    smoothFollowX = THREE.MathUtils.clamp(smoothFollowX + drift,
+      full.capMinX / full.spanX, full.capMaxX / full.spanX);
+    return;
+  }
+  updateMouseAim(full, nowMs, unit);
+  const x = THREE.MathUtils.clamp(targetFollowX + pull,
+    full.capMinX / full.spanX, full.capMaxX / full.spanX);
+  const dx = x - smoothFollowX;
+  const dy = followYWorld(full, targetFollowY) - followYWorld(full, smoothFollowY);
+  const gap = Math.hypot(dx * full.spanX, dy) / unit;
+  // 微调一步到位，甩动时只保留最多 16px 的缓冲，按实际帧间隔衰减。
+  const boost = movementBoost(nowMs);
+  const lag = gap <= params.mouseSnapPx ? 0 :
+    Math.min(Math.pow(0.38, dt * 60 * boost), params.mouseLagPx / (gap * boost));
+  smoothFollowX = x - dx * lag;
+  smoothFollowY = normalizeFollowY(full, followYWorld(full, targetFollowY) - dy * lag);
+}
+
+function jellyViewEdges(rs) {
   camera.updateMatrixWorld();
-  const at = (nx, ny) => {
-    const ray = new THREE.Vector3(nx, ny, 0.5).unproject(camera).sub(camera.position);
-    const t = -camera.position.z / ray.z;
-    return { x: camera.position.x + ray.x * t, y: camera.position.y + ray.y * t };
-  };
-  const top = at(0, 1), bottom = at(0, -1), right = at(1, 0), left = at(-1, 0);
+  const h = asciiCanvas.height;
+  const limitY = 1 - 2 * swimMargin(h, rs) / h;
   return {
-    centerY: (top.y + bottom.y) / 2,
-    topY: top.y,
-    bottomY: bottom.y,
-    halfH: (top.y - bottom.y) / 2,
-    halfW: (right.x - left.x) / 2
+    centerY: jellyPlanePoint(0, 0).y,
+    topY: jellyPlanePoint(0, limitY).y,
+    bottomY: jellyPlanePoint(0, -limitY).y,
+    halfW: (jellyPlanePoint(rs, 0).x - jellyPlanePoint(-rs, 0).x) / 2
   };
 }
 
-// 计算水母在画面内可活动的 y 安全区（世界坐标）。手的位置会映射到整个 [minY, maxY]，
-// 手移到底即可贴画面底部，移到顶即可贴顶部；安全边界只防止水母整体游出画面。
+// 开场展示时大水母的安全区（世界坐标）。
 // 伞盖中心比 position.y 高 0.72*scale，故对 position.y 扣除该偏移。
 function jellySafeY(scale) {
   const dist = camera.position.z;                       // 水母在 z≈0 平面，相机到该平面距离
@@ -3039,42 +3706,25 @@ function jellySafeY(scale) {
   const capOffset = 0.72 * scale;                       // 伞盖中心相对 position.y 的抬高
   return {
     center: centerY - capOffset,                        // smoothFollowY=0 时水母所在的画面正中
-    halfSpan: halfH * ndcLimit,                         // 手从中心移到顶/底对应的位移幅度
+    halfSpan: halfH * ndcLimit,                         // 从中心到边缘的位移幅度
     minY: centerY - halfH * ndcLimit - capOffset,       // 可下沉的最低 position.y
     maxY: centerY + halfH * ndcLimit - capOffset        // 可上浮的最高 position.y
   };
 }
 
-// 当前关卡的活动框比例：这是一张固定表，不是可调系数。
-// 初始关（无 rangeAbs）= 1 → 整幅画面就是活动框；LV7/LV9 = 0.85 → 画面中心 85% 的矩形。
+// LV7～LV9 的黄框在普通活动区基础上收窄到 85%。
 function rangeScale() {
-  const step = DIFFICULTY_STEPS[game.difficulty];
-  return (step && step.rangeAbs != null) ? step.rangeAbs : 1;
+  return DIFFICULTY_STEPS[game.difficulty]?.rangeAbs ?? 1;
 }
 
-// 水母活动范围。伞帽几何是 SphereGeometry(1.42, ..., 0, π*0.55) 的球冠：
-//   顶端 = 球心上方 1.42R；裙边 = 球心下方 |cos(0.55π)|*1.42 ≈ 0.222R（不是一整个半径！）
-// 活动框 = 画面中心按 rangeScale() 等比缩放的矩形（初始=整幅画面）。伞帽相对这个框的规则
-// 与初始范围完全相同：裙边贴框底、顶端最多超框顶 topOverflow（占框高）、身体不越框左右。
-// 范围比例来自难度表固定值，不叠加任何可调系数（followRangeX/Y、jellyEdgePad 均不参与）。
+// 水母与敌人共用泳区。上下限按伞帽顶端和裙边计算，触须仍不参与碰撞。
 function jellyFullRange(scale) {
-  const view = jellyViewEdges();                                    // 画面四边在 z=0 平面的真实世界坐标
-  const centerY = view.centerY;                                     // 屏幕正中对应的世界 y（严格居中）
-  const capOffset = 0.72 * scale;                                   // 球心相对 position.y 的抬高
-  const bellR = BELL_R * scale;                                     // 伞帽几何半径
-  const rimDrop = -BELL_R * Math.cos(Math.PI * 0.55) * scale;       // 球心到裙边的下垂 ≈ 0.222R
-  const rs = rangeScale();                                          // 固定范围比例：1 或 0.9
-
-  // 活动框四边（世界坐标）：围绕画面中心等比缩放
-  const boxTop = centerY + (view.topY - centerY) * rs;
-  const boxBottom = centerY - (centerY - view.bottomY) * rs;
-  const boxHalfW = view.halfW * rs;
-  const boxH = boxTop - boxBottom;
-  const overflow = boxH * params.topOverflow;                       // 伞帽顶端允许超出框顶的量
-
-  // 球心可达边界：裙边贴框底、顶端最多超框顶 2%、左右留透视余量不越框
+  const { centerY, topY: boxTop, bottomY: boxBottom, halfW: boxHalfW } = jellyViewEdges(rangeScale());
+  const capOffset = 0.72 * scale;
+  const bellR = BELL_R * scale;
+  const rimDrop = -bellR * Math.cos(Math.PI * 0.55);
   const capMinY = boxBottom + rimDrop;
-  const capMaxY = boxTop + overflow - bellR;
+  const capMaxY = boxTop - bellR;
   const insetX = Math.min(bellR * 1.19, boxHalfW * 0.9);
   const capMinX = -boxHalfW + insetX;
   const capMaxX = boxHalfW - insetX;
@@ -3094,34 +3744,20 @@ function jellyFullRange(scale) {
   };
 }
 
-function clampJellyWorldY(posY, scale) {
-  const { minY, maxY } = jellyFullRange(scale);
-  return Math.max(minY, Math.min(maxY, posY));
-}
-function clampJellyWorldX(posX, scale) {
-  const { capMinX, capMaxX } = jellyFullRange(scale);
-  return Math.max(capMinX, Math.min(capMaxX, posX));
-}
-
-// 黄色闪动虚线：标出当前水母可移动的矩形边界，仅范围缩小的关卡（LV7/LV9）显示。
-// 世界坐标取伞盖中心的可达边界（position.y + capOffset），投影到画布像素；
-// α 随时间脉动 + 虚线偏移流动，起到「提醒玩家」作用。LV8 范围回 100% 时不画。
-// 是否显示黄色范围框：仅范围缩小的关卡（LV7/LV9），LV8 回 100% 不显示
+// 仅在活动区缩小的关卡显示实际移动边界。
 function rangeBoxEnabled() {
   if (!game.started || game.over) return false;
-  const step = DIFFICULTY_STEPS[game.difficulty];
-  return !!(step && step.rangeAbs != null && step.rangeAbs < 1);
+  return rangeScale() < 1;
 }
 function drawRangeBox(nowMs, scale) {
   if (!rangeBoxEnabled()) return;
-  const step = DIFFICULTY_STEPS[game.difficulty];
   const full = jellyFullRange(scale);
   const w = asciiCanvas.width, h = asciiCanvas.height;
   const proj = (x, y) => {
     const p = new THREE.Vector3(x, y, 0).project(camera);
     return { x: (p.x * 0.5 + 0.5) * w, y: (-p.y * 0.5 + 0.5) * h };
   };
-  // 框线画真实活动框边界（画面中心的 85% 矩形）。伞帽被约束在框内：顶端最多超框顶 2%、裙边贴框底。
+  // 框线和两种操控方式使用相同的活动区。
   const left = full.centerX - full.boxHalfW, right = full.centerX + full.boxHalfW;
   const top = full.boxTop;
   const bottom = full.boxBottom;
@@ -3143,21 +3779,15 @@ function drawRangeBox(nowMs, scale) {
   asciiCtx.stroke();
   asciiCtx.setLineDash([]);
   asciiCtx.shadowBlur = 0;
-  asciiCtx.font = '700 12px "Press Start 2P", "Courier New", monospace';
+  asciiCtx.font = '700 12px "Press Start 2P", "Jelly Pixel", monospace';
   asciiCtx.fillStyle = 'rgba(255,224,64,' + Math.min(1, pulse + 0.2).toFixed(3) + ')';
   asciiCtx.textAlign = 'left'; asciiCtx.textBaseline = 'top';
-  asciiCtx.fillText('MOVE RANGE ' + Math.round(step.rangeAbs * 100) + '%', tl.x + 7, tl.y + 7);
+  asciiCtx.fillText('MOVE RANGE ' + Math.round(rangeScale() * 100) + '%', tl.x + 7, tl.y + 7);
   asciiCtx.restore();
 }
 
 function updateGame(dt, nowMs, scale) {
-  gameOverEl.style.pointerEvents = 'none';
-  if (params.showGameHud) {
-    document.getElementById('game-hud').style.display = 'block';
-    gameOverEl.style.pointerEvents = game.over ? 'auto' : 'none';
-  } else {
-    document.getElementById('game-hud').style.display = 'none';
-  }
+  if (gameHudEl.hidden === params.showGameHud) gameHudEl.hidden = !params.showGameHud;
 
   // 开始框显示期间：暂停所有游戏逻辑（不计时/不计分/不生成目标/不碰撞）
   if (!game.started) return;
@@ -3175,8 +3805,11 @@ function updateGame(dt, nowMs, scale) {
   if (game.points <= 0) { settleGame(); return; }
 
   // 开局入场延迟：期内不生成/更新/碰撞任何目标，画面只有水母（倒计时也不走，见下方）
+  let opening = null;
   if (!game.targetsSpawned) {
-    game.spawnDelayLeft = Math.max(0, game.spawnDelayLeft - dt);
+    const introStep = Math.min(dt, game.spawnDelayLeft);
+    game.spawnDelayLeft -= introStep;
+    dt -= introStep;
     if (game.spawnDelayLeft > 0) {
       // 开场动画：放大水母居中漂浮时，四周不断散发 ASCII 字符气泡。
       // 直接复用移动尾迹的 kind='bubble'，字符/配色/字号/上浮淡出与移动时完全一致。
@@ -3214,14 +3847,21 @@ function updateGame(dt, nowMs, scale) {
       updateGameHud();
       return;
     }
-    resetFish();          // 延迟结束：生成鱼与猫，均从画面右侧外错开飘入
+    // 竖屏再让出一点横向空间，章鱼从伞帽下沿稍下方经过，避免开场立刻定身。
+    const portrait = asciiCanvas.width < asciiCanvas.height;
+    opening = {
+      x: asciiCanvas.width * (0.5 + params.openingOffsetX + (portrait ? 0.04 : 0)),
+      octopusY: asciiCanvas.height * (portrait ? 0.52 : 0.5),
+      sharkDown: portrait || asciiCanvas.width < 960 || Math.random() < 0.5
+    };
+    resetFish(opening);
     resetHealFlowers();
     game.targetsSpawned = true;
   }
 
-  // 倒计时：从「目标开始进场」才走表，开场动画时间不算进 60 秒。
-  // 之前动画期间照常扣时间，等于每局白送 3 秒给动画、玩家实际只有 57 秒。
+  // 从目标进场开始计时，开场动画不消耗本关时间。
   window.jellyCue?.tick(game.timeLeft,game.timeLeft-dt);
+  game.stats.seconds += Math.min(game.timeLeft, dt);
   game.timeLeft = Math.max(0, game.timeLeft - dt);
   if (game.timeLeft <= 0) {
     settleGame();
@@ -3231,9 +3871,14 @@ function updateGame(dt, nowMs, scale) {
   const w = asciiCanvas.width;
   const h = asciiCanvas.height;
   const center = jellyScreenCenter(scale);
-  // 金刚模式并入无敌判定：小鱼/鲨鱼直接不结算（章鱼定身、回血猫沿用原逻辑，不检查无敌）
-  // 用 let：命中后当场刷新，避免同一帧内后续目标沿用旧快照连续扣血
-  let invincible = nowMs < game.invincibleUntil || nowMs < game.diamondUntil;
+  updateSeaEvent(center, nowMs);
+  if (game.paused) return;
+  // 每次接触独立结算，包括同一帧的不同目标。受击闪烁只作视觉反馈。
+  const diamondActive = nowMs < game.diamondUntil;
+  // 切关、缩放或刚退出金刚模式时，不回溯免伤期间的移动路径。
+  const last = game.previousBell;
+  const prev = dt > 0 && last && last.w === w && last.h === h && last.time >= game.diamondUntil ? last : null;
+  game.previousBell = { x: center.x, y: center.y, w, h, time: nowMs };
   // 冲刺期（仅 LV.1）：最后 rushSeconds 秒所有元素提速 rushSpeedMul 倍；LV.2 起 rushSeconds=0 恒不触发
   const speedMul = (game.timeLeft <= params.rushSeconds ? params.rushSpeedMul : 1) * params.elementSpeed;
 
@@ -3266,37 +3911,51 @@ function updateGame(dt, nowMs, scale) {
   }
 
   for (const f of game.fish) {
+    const oldX = f.x, oldY = f.y;
     f.x += f.dir * f.speed * dt * speedMul;
-    // 围绕各自固定泳道上下摆动（不累积漂移），保持整局分散；再夹到画面安全区
-    f.y = clampY(f.baseY + Math.sin(nowMs * 0.001 * f.bobSpeed + f.phase) * f.bobAmp, h, f.drawH);
+    f.phase += dt * f.bobSpeed;
+    f.driftPhase += dt * f.bobSpeed * 0.47;
+    const { lo, hi } = safeYRange(h, f.drawH);
+    const amp = Math.min(f.bobAmp, (hi - lo) / 2);
+    const mid = Math.max(lo + amp, Math.min(hi - amp, f.baseY));
+    f.y = mid + amp * (0.82 * Math.sin(f.phase) + 0.18 * Math.sin(f.driftPhase));
+    const vy = amp * f.bobSpeed * (0.82 * Math.cos(f.phase) + 0.18 * 0.47 * Math.cos(f.driftPhase));
+    f.pitch = -Math.min(0.18, Math.max(-0.18, Math.atan2(vy, f.speed * speedMul) * 0.42));
 
-    // 游出左边界则从右侧重新进入，并重新随机 y（保持难度）
-    if (f.x < -40) Object.assign(f, makeFish());
-
-    // 受击判定：仅球心以上的上半碗（伞帽），触须区不判；半径贴合鱼身
-    const fr = f.drawW * 0.34;
-    window.jellyCue?.contact(f, nowMs < game.diamondUntil && isInHitBowl(center, f.x, f.y, fr));
-    if (!invincible && isInHitBowl(center, f.x, f.y, fr)) {
-      if (tryDodge(nowMs)) { f.x = w + f.drawW; continue; }   // 水母之舞：闪避成功，本次碰撞完全无效
-      window.jellyCue?.play(game.defending ? "shield" : "fish");
-      const dmg = defenseAdjustedDamage(params.hitPenalty);
+    const touching = crossesBell(center, prev, f, oldX, oldY, fishTouchesBell);
+    window.jellyCue?.contact(f, diamondActive && touching);
+    if (!diamondActive && touching) {
+      if (tryDodge(nowMs)) { Object.assign(f, nextFish()); continue; }   // 水母之舞：闪避成功，本次碰撞完全无效
+      const extraBlock = game.defending && hasCombo('flex') ? 1 : 0;
+      const dmg = Math.max(0, defenseAdjustedDamage(params.hitPenalty) - extraBlock);
+      if (game.defending) hitGuard(center, f, nowMs, false, dmg);
+      else window.jellyCue?.play('fish');
+      if (dmg === 0) {
+        game.stats.blocks++;
+        Object.assign(f, nextFish());
+        continue;
+      }
       applyDamage(dmg);
-      game.invincibleUntil = nowMs + params.invincibleTime * 1000;
-      invincible = true;   // 同帧内后续目标立即沿用新无敌帧
-      game.flashUntil = nowMs + 220;
-      game.jellyFlashUntil = nowMs + 700;   // 水母本体受击闪烁 0.7 秒
-      spawnDamageEffects(center.x, center.y, dmg, { defended: game.defending, base: params.hitPenalty });
       checkRebound(center.x, center.y);
+      recordRunHit('小鱼', dmg);
+      if (!game.defending) {
+        game.flashUntil = nowMs + 220;
+        game.jellyFlashUntil = nowMs + 700;
+        spawnDamageEffects(center.x, center.y, dmg);
+      }
       // 撞到的鱼退回右侧重新来
-      f.x = w + f.drawW;
+      Object.assign(f, nextFish());
       if (game.points <= 0) {
         settleGame();   // 点数归零 → GAME OVER
         // GAME OVER 当帧立即收工（与倒计时归零同一条路径）：不再处理本帧剩余的鱼、
-        // 鲨鱼、章鱼与回血猫。否则同帧吃到的猫会在 carryOverPearls() 已按 20% 折算之后
+        // 鲨鱼、章鱼与回血猫。否则同帧吃到的猫会在 结转珍珠之后
         // 仍按 100% 把珍珠加进余额（绕过失败惩罚），回血也会与已生成的结算文案对不上。
         updateGameHud();
         return;
       }
+    } else if (f.x < -f.drawW / 2) {
+      // 移出左边界后再重生，不能把跨屏换位当作游动路径。
+      Object.assign(f, nextFish());
     }
   }
 // 大 boss：按 bossCount 依次登场；LV.1 最后一条留到冲刺期加速登场，LV.2 起无冲刺则按间隔正常登场。
@@ -3310,41 +3969,53 @@ function updateGame(dt, nowMs, scale) {
     game.bossTimer -= dt;
     const isLast = game.bossSpawned === bossTarget - 1;
     // 有冲刺时最后一条留到冲刺期加速登场；LV.2 起无冲刺则按正常间隔登场并取消额外加速
-    if (game.bossTimer <= 0 && (!isLast || inRush || !rushOn)) {
-      game.bosses.push(makeBoss(isLast && rushOn));
+    const due = !opening && isLast && rushOn ? inRush : game.bossTimer <= 0;
+    if (due) {
+      game.bosses.push(makeBoss(isLast && inRush, opening));
       game.bossSpawned++;
-      if (!isLast) game.bossTimer = Math.max(3, (params.gameDuration * 0.6) / Math.max(1, bossTarget - 1));
+      // 首条提前后仍将其余鲨鱼铺到本关后段。首关末条由冲刺时间单独触发。
+      if (!isLast) game.bossTimer = Math.max(3, params.gameDuration * 0.75 / (bossTarget - 1));
     }
   }
   for (let i = game.bosses.length - 1; i >= 0; i--) {
     const b = game.bosses[i];
+    const oldX = b.x, oldY = b.y;
     b.x -= b.speed * dt * speedMul;            // 冲刺期所有鲨鱼再叠加全局提速
     b.phase = (b.phase + dt * 2 * Math.PI / b.swimPeriod) % (2 * Math.PI);
     const { lo, hi } = safeYRange(h, b.drawH);
     b.y = (lo + hi + (hi - lo) * Math.sin(b.phase)) / 2;
     const frame = bossFrameAt(b, nowMs);
-    // 按当前尾浪的可见右缘离场，避免下一帧尾浪变长又在左边缘闪现。
-    if (b.x - b.drawW / 2 + b.drawW * (frame?.width ?? bossWidth) / bossWidth <= 0) {
-      game.bosses.splice(i, 1);                // 离场后不再循环生成，等下一条按规则登场
-      continue;
-    }
-    // 同一次接触只结算一次，分离后可再次命中。
-    const touching = bossTouchesBell(center, b, frame);
+    // 刚闪避过同一条鲨鱼时只看这一帧是否已经分离，不能把离开的路径当作仍在接触。
+    const touching = crossesBell(center, b.contactResolved ? null : prev, b, oldX, oldY, bossTouchesBell, frame);
+    // 先检查游出画面的最后一段，再按当前尾浪的可见右缘离场。
+    const exited = b.x - b.drawW / 2 + b.drawW * (frame?.width ?? bossWidth) / bossWidth <= 0;
+    if (exited) game.bosses.splice(i, 1);
     if (!touching) b.contactResolved = false;
-    window.jellyCue?.contact(b, nowMs < game.diamondUntil && touching);
-    if (touching && !b.contactResolved && !invincible) {
-      b.contactResolved = true;
-      if (tryDodge(nowMs)) continue;
-      window.jellyCue?.play(game.defending ? "shield" : "shark");
+    window.jellyCue?.contact(b, diamondActive && touching);
+    if (touching && !b.contactResolved && !diamondActive) {
+      if (tryDodge(nowMs)) {
+        b.contactResolved = bossTouchesBell(center, b, frame);
+        continue;
+      }
       const dmg = defenseAdjustedDamage(params.bossPenalty);
+      if (game.defending) hitGuard(center, b, nowMs, true, dmg);
+      else window.jellyCue?.play('shark');
       applyDamage(dmg);
-      if (dmg > 0) game.bosses.splice(i, 1);
-      game.invincibleUntil = nowMs + params.invincibleTime * 1000;
-      invincible = true;   // 同帧内后续目标立即沿用新无敌帧
-      game.flashUntil = nowMs + 260;
-      game.jellyFlashUntil = nowMs + 700;   // 撞鲨鱼：水母本体受击闪烁 0.7 秒
-      spawnBossHitEffects(center.x, center.y, dmg, { defended: game.defending, base: params.bossPenalty });
       checkRebound(center.x, center.y);
+      recordRunHit('鲨鱼', dmg);
+      if (game.defending && hasCombo('guard') && params.progressEnabled) {
+        game.runPearlShield += 2;
+        progress.pearls += 2;
+        game.stats.earned += 2;
+        saveProgress();
+        spawnHealEffects(center.x, center.y - 65, 2);
+      }
+      if (!exited && dmg > 0) game.bosses.splice(i, 1);
+      if (!game.defending) {
+        game.flashUntil = nowMs + 260;
+        game.jellyFlashUntil = nowMs + 700;
+        spawnBossHitEffects(center.x, center.y, dmg);
+      }
       if (game.points <= 0) {
         settleGame();
         // 同小鱼分支：GAME OVER 当帧立即收工，剩余鲨鱼/章鱼/回血猫本帧不再结算
@@ -3354,17 +4025,24 @@ function updateGame(dt, nowMs, scale) {
     }
   }
 
-  // 章鱼：碰到后把水母锁在原地 controlSeconds 秒（手暂时失效）
+  // 章鱼碰撞后，水母会停在原地。
   const ctrlTarget = Math.max(0, Math.round(params.controlCount));
   game.controlTimer -= dt;
   if (game.controlTimer <= 0 && game.controllers.length < ctrlTarget) {
-    game.controllers.push(makeController());
+    const c = makeController();
+    if (opening) {
+      c.x = opening.x;
+      c.y = c.baseY = opening.octopusY;
+      c.phase = 0;
+    }
+    game.controllers.push(c);
     game.controlTimer = 2 + Math.random() * 2;   // 下一只的补充间隔，维持同屏数量
   }
   for (let i = game.controllers.length - 1; i >= 0; i--) {
     const c = game.controllers[i];
     c.x -= c.speed * dt * speedMul;
-    c.y = clampY(c.baseY + Math.sin(nowMs * 0.001 * c.bobSpeed + c.phase) * c.bobAmp * 0.35, h, c.drawH);
+    c.phase += dt * c.bobSpeed;
+    c.y = clampY(c.baseY + Math.sin(c.phase) * c.bobAmp * 0.35, h, c.drawH);
     if (c.x < -c.drawW) {
       game.controllers.splice(i, 1);
       game.controlTimer = 2 + Math.random() * 2;
@@ -3372,6 +4050,10 @@ function updateGame(dt, nowMs, scale) {
     }
     const fr = c.drawW * 0.32;
     if (isInHitBowl(center, c.x, c.y, fr)) {
+      if (nowMs < game.controlUntil) {
+        game.controllers.splice(i, 1);
+        continue;
+      }
       if (tryDodge(nowMs)) {   // 闪避成功：不被定身，章鱼掠过
         game.controllers.splice(i, 1);
         game.controlTimer = 2 + Math.random() * 2;
@@ -3379,6 +4061,10 @@ function updateGame(dt, nowMs, scale) {
       }
       game.frozenFollowX = smoothFollowX;
       game.frozenFollowY = smoothFollowY;
+      if (inputMode === 'keyboard') {
+        targetFollowX = game.frozenFollowX;
+        targetFollowY = game.frozenFollowY;
+      }
       game.controlUntil = nowMs + params.controlSeconds * 1000;
       window.jellyCue?.play("freeze");
       spawnControlEffects(center.x, center.y);
@@ -3406,8 +4092,8 @@ function updateGame(dt, nowMs, scale) {
     f.drawW = plan.drawW;
     f.drawH = plan.drawH;
     f.img = plan.img;
-    f.x = asciiCanvas.width + f.drawW;   // 从右侧外入场
-    game.healFlowers.push(f);
+    f.x = asciiCanvas.width + f.drawW;
+    addHealCat(f);
   }
   for (let i = game.healFlowers.length - 1; i >= 0; i--) {
     const fl = game.healFlowers[i];
@@ -3421,19 +4107,27 @@ function updateGame(dt, nowMs, scale) {
     if (Math.hypot(dx, dy) < center.r + fr) {
       // 满血判定必须在回血前：AP 已达当前上限（含生命彩蛋剩余额度）视为满血
       const wasFull = game.points >= effectiveMaxPoints() - 1e-6;
+      game.stats.cats++;
+      if (wasFull) game.stats.fullCats++;
+      if (game.goldCatCharge < GOLD_CAT_TARGET && hasCombo('goldenCat')) game.goldCatCharge++;
+      const multiplier = fl.golden ? 2 : 1;
+      const extraLife = wasFull && game.difficulty === params.difficultyMax - 1;
+      if (extraLife) { game.catPoints++; game.points++; }
       // 回血：AP 同步 +flowerBonus（不超过当前关卡的回血上限）
-      game.points = Math.min(effectiveMaxPoints(), game.points + params.flowerBonus);
+      const restored = wasFull ? 0 : Math.min(effectiveMaxPoints() - game.points, params.flowerBonus * multiplier);
+      game.points += restored;
       game.healFlashUntil = nowMs + 400;
-      // 初始规则：满血吃猫 → 改发珍珠奖励（默认 1 颗），仅在开启成长时到账
+      // 吃之前已满血才给珍珠，补满血的这只只回血。
       let pearlGain = 0;
-      if (wasFull && params.progressEnabled && params.fullHpCatPearl > 0) {
-        pearlGain = Math.max(1, Math.round(params.fullHpCatPearl));   // 珍珠按整数发放
+      if (wasFull && params.progressEnabled) {
+        pearlGain = catPearls(game.difficulty) * multiplier;
         progress.pearls += pearlGain;
         game.runPearlCat += pearlGain;   // 局内吃猫珍珠单独记账，结算框要拆分显示
+        game.stats.earned += pearlGain;
         saveProgress();
       }
       if(pearlGain || !wasFull) window.jellyCue?.play(pearlGain ? "pearl" : "heal");
-      spawnHealEffects(fl.x, fl.y, pearlGain);   // 爱心放大 + AP+/珍珠奖励飘字
+      spawnHealEffects(fl.x, fl.y, pearlGain, extraLife, restored, fl.golden);   // 爱心放大 + AP+/珍珠奖励飘字
       game.healFlowers.splice(i, 1);   // 吃到即消耗：不再补位（单局珍珠产出有上限）
     }
   }
@@ -3444,19 +4138,21 @@ function updateGame(dt, nowMs, scale) {
 // 胜利=粉色开心（星星闪光、上跳狂挥）；失败=蓝色悲伤流泪（下沉、泪滴、雨滴）
 function drawResultJellyfish(nowMs) {
   // 开始框期间画粉色开心水母（won=true）；结算期按胜负；游戏中不画
-  if (!game.over && game.started) return;
-  const won = game.started ? game.won : true;
+  if (!game.over || game.finaleActive || game.levelIntroOpen || game.runSummaryOpen || game.rewardOpen) return;
+  const won = game.won;
   const w = asciiCanvas.width, h = asciiCanvas.height;
   const t = Math.max(0, (nowMs - game.winStart) / 1000);
-  const R = Math.max(60, Math.min(110, Math.min(w, h) * 0.13));
-  const cell = Math.max(4, Math.round(R / 9));      // 像素格边长（对齐成方块，无抗锯齿）
+  // 根据结算框的实际位置给动画留出空间，换行或滚动时也不挡住水母。
+  const panelTop = goTitleEl.parentElement.getBoundingClientRect().top;
+  if (panelTop < 60) return;
+  const cell = Math.max(2, Math.min(7, Math.floor((panelTop - 30) / 21), Math.round(Math.min(w, h) / 118)));
   const px = (n) => Math.round(n * cell);           // 网格坐标 → 像素坐标
 
   // 胜利活泼上跳左右摆；失败缓慢下沉、轻摆
   const cx = w / 2 + Math.sin(t * (won ? 1.1 : 0.7)) * Math.min(won ? 28 : 14, w * 0.03);
-  const cy = h * 0.23 + (won
-    ? Math.sin(t * 1.9) * 12
-    : Math.sin(t * 0.9) * 6 + (1 - Math.exp(-t * 0.4)) * 10);
+  const cy = panelTop - cell * 11 - 14 + (won
+    ? Math.sin(t * 1.9) * 8
+    : Math.sin(t * 0.9) * 4 + (1 - Math.exp(-t * 0.4)) * 5);
   const tilt = won ? Math.sin(t * 1.9) * 0.08 : Math.sin(t * 0.8) * 0.05;
 
   const C = won
@@ -3576,151 +4272,205 @@ function drawResultJellyfish(nowMs) {
   asciiCtx.restore();
 }
 
-// 防御姿态：围绕水母旋转的荧光粉虚线护盾 + 蓝色内环 + 环绕像素符号
-function drawDefenseShield(nowMs) {
-  const c = jellyScreenCenter(params.jellyScale);
-  const pulse = 1 + 0.055 * Math.sin(nowMs * 0.009);
-  const r = Math.max(18, c.rVisual * 1.5 * pulse);
-  asciiCtx.save();
-  asciiCtx.translate(c.x, c.y);
-
-  asciiCtx.setLineDash([7, 5]);
-  asciiCtx.lineDashOffset = -(nowMs * 0.035) % 12;
-  asciiCtx.strokeStyle = 'rgba(255,64,160,0.92)';
-  asciiCtx.lineWidth = 2.5;
-  asciiCtx.shadowColor = 'rgba(255,64,160,0.75)';
-  asciiCtx.shadowBlur = 14;
-  asciiCtx.beginPath();
-  asciiCtx.arc(0, 0, r, 0, Math.PI * 2);
-  asciiCtx.stroke();
-
-  asciiCtx.setLineDash([3, 7]);
-  asciiCtx.lineDashOffset = (nowMs * 0.02) % 10;
-  asciiCtx.strokeStyle = 'rgba(123,224,255,0.55)';
-  asciiCtx.lineWidth = 1.5;
-  asciiCtx.shadowColor = 'rgba(123,224,255,0.6)';
-  asciiCtx.shadowBlur = 8;
-  asciiCtx.beginPath();
-  asciiCtx.arc(0, 0, r * 0.86, 0, Math.PI * 2);
-  asciiCtx.stroke();
-  asciiCtx.setLineDash([]);
-
-  asciiCtx.font = '15px "Courier New", monospace';
-  asciiCtx.textAlign = 'center';
-  asciiCtx.textBaseline = 'middle';
-  asciiCtx.fillStyle = '#ff8ac4';
-  asciiCtx.shadowColor = 'rgba(255,64,160,0.9)';
-  asciiCtx.shadowBlur = 10;
-  const glyphs = ['✦', '◇', '✧', '♡'];
-  for (let i = 0; i < 6; i++) {
-    const a = nowMs * 0.0016 + i * Math.PI / 3;
-    asciiCtx.fillText(glyphs[i % glyphs.length], Math.cos(a) * r, Math.sin(a) * r);
+// Cache only the outline. All cats draw the same unfiltered image over it.
+const CAT_RIM_PAD = 6;
+let goldenCatRim;
+function makeGoldenCatRim(img) {
+  const w = 108, h = Math.round(w * img.naturalHeight / img.naturalWidth);
+  const rim = document.createElement('canvas');
+  rim.width = w;
+  rim.height = h;
+  const mask = rim.getContext('2d');
+  mask.drawImage(img, 0, 0, w, h);
+  mask.globalCompositeOperation = 'source-in';
+  mask.fillStyle = '#ffda46';
+  mask.fillRect(0, 0, w, h);
+  const sprite = document.createElement('canvas');
+  const pad = CAT_RIM_PAD;
+  sprite.width = w + 2 * pad;
+  sprite.height = h + 2 * pad;
+  const ctx = sprite.getContext('2d');
+  function stamp(radius) {
+    for (let i = 0; i < 16; i++) {
+      const a = i * Math.PI / 8;
+      ctx.drawImage(rim, pad + Math.round(radius * Math.cos(a)), pad + Math.round(radius * Math.sin(a)));
+    }
   }
-
-  asciiCtx.font = '700 13px "Press Start 2P", "Courier New", monospace';
-  asciiCtx.fillStyle = '#ffffff';
-  asciiCtx.shadowColor = 'rgba(255,64,160,0.95)';
-  asciiCtx.shadowBlur = 12;
-  asciiCtx.fillText('SHIELD ON', 0, -r - 16);
-  asciiCtx.restore();
+  stamp(pad);
+  // Leave the antialiased fur edge clear too. No colored shadow behind the cat.
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.drawImage(rim, pad, pad);
+  stamp(2);
+  return sprite;
+}
+function drawGoldenCatEffects(cat, nowMs) {
+  if (!goldenCatRim) goldenCatRim = makeGoldenCatRim(cat.img);
+  const ctx = asciiCtx, sprite = goldenCatRim;
+  const w = cat.drawW * sprite.width / (sprite.width - 2 * CAT_RIM_PAD);
+  const h = cat.drawH * sprite.height / (sprite.height - 2 * CAT_RIM_PAD);
+  const t = nowMs * 0.001 + cat.phase;
+  ctx.save();
+  ctx.translate(cat.x, cat.y);
+  ctx.drawImage(sprite, -w / 2, -h / 2, w, h);
+  for (let i = 0; i < 7; i++) {
+    const a = i * Math.PI * 2 / 7 + t * 0.42;
+    const sparkle = (1 + Math.sin(t * 5 + i * 2.4)) * 0.5;
+    const x = Math.round(Math.cos(a) * w * 0.62);
+    const y = Math.round(Math.sin(a) * h * 0.59);
+    const size = 1 + Math.round(4 * sparkle);
+    ctx.globalAlpha = 0.35 + sparkle * 0.65;
+    ctx.fillStyle = '#ffd443';
+    ctx.fillRect(x - size, y - 1, 2 * size, 2);
+    ctx.fillRect(x - 1, y - size, 2, 2 * size);
+    ctx.fillStyle = '#fffde0';
+    ctx.fillRect(x - 1, y - 1, 2, 2);
+  }
+  ctx.restore();
 }
 
-// 金刚模式专属视觉：荧光黄光环 + 中心亮核 + 环绕粒子。
-// 与举盾护盾（粉色虚线环）明确区分：金色=金刚免伤，粉色=举盾减伤。
-function drawDiamondAura(nowMs) {
-  if (nowMs >= game.diamondUntil) return;
-  const c = jellyScreenCenter(params.jellyScale);
-  const left = Math.max(0, game.diamondUntil - nowMs);        // 剩余时长
-  const total = Math.max(0.05, game.diamondSec) * 1000;        // 本次实际时长（层数决定：1 层 0.5s，2 层 1.0s）
-  const t = Math.min(1, left / total);                        // 1 → 0 递减
-  const pulse = 1 + 0.07 * Math.sin(nowMs * 0.016);
-  const r = Math.max(20, c.rVisual * 1.62 * pulse);
-  const fade = 0.35 + 0.65 * t;                              // 临近结束逐渐淡出
-  asciiCtx.save();
-  asciiCtx.translate(c.x, c.y);
-
-  // 外圈：金色粗虚线环（旋转）
-  asciiCtx.setLineDash([10, 6]);
-  asciiCtx.lineDashOffset = -(nowMs * 0.06) % 16;
-  asciiCtx.strokeStyle = `rgba(255,212,94,${(0.95 * fade).toFixed(3)})`;
-  asciiCtx.lineWidth = 3;
-  asciiCtx.shadowColor = `rgba(255,212,94,${(0.85 * fade).toFixed(3)})`;
-  asciiCtx.shadowBlur = 20;
-  asciiCtx.beginPath();
-  asciiCtx.arc(0, 0, r, 0, Math.PI * 2);
-  asciiCtx.stroke();
-
-  // 内圈：细金环（反向旋转）
-  asciiCtx.setLineDash([4, 8]);
-  asciiCtx.lineDashOffset = (nowMs * 0.04) % 12;
-  asciiCtx.strokeStyle = `rgba(255,240,170,${(0.6 * fade).toFixed(3)})`;
-  asciiCtx.lineWidth = 1.5;
-  asciiCtx.shadowBlur = 10;
-  asciiCtx.beginPath();
-  asciiCtx.arc(0, 0, r * 0.84, 0, Math.PI * 2);
-  asciiCtx.stroke();
-  asciiCtx.setLineDash([]);
-
-  // 中心亮核（金刚护体）
-  const coreR = Math.max(3, r * 0.13);
-  asciiCtx.fillStyle = `rgba(255,248,210,${(0.9 * fade).toFixed(3)})`;
-  asciiCtx.shadowColor = `rgba(255,212,94,${(0.95 * fade).toFixed(3)})`;
-  asciiCtx.shadowBlur = 18;
-  asciiCtx.beginPath();
-  asciiCtx.arc(0, 0, coreR, 0, Math.PI * 2);
-  asciiCtx.fill();
-
-  // 环绕金色星芒
-  asciiCtx.font = '14px "Courier New", monospace';
-  asciiCtx.textAlign = 'center';
-  asciiCtx.textBaseline = 'middle';
-  asciiCtx.fillStyle = `rgba(255,224,130,${(0.9 * fade).toFixed(3)})`;
-  asciiCtx.shadowColor = `rgba(255,212,94,${(0.8 * fade).toFixed(3)})`;
-  asciiCtx.shadowBlur = 12;
-  const glyphs = ['✦', '✧', '★', '✶'];
-  for (let i = 0; i < 4; i++) {
-    const a = nowMs * 0.0032 + i * Math.PI / 2;
-    asciiCtx.fillText(glyphs[i % glyphs.length], Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.62);
-  }
-  asciiCtx.restore();
+// 只放大护盾外观，伞帽呼吸和盾线回弹都不改变受击半径。
+function guardRadius(c) {
+  return c.r * 1.24;
 }
 
-// 玩家水母的 HITBOX 轮廓：荧光粉细线勾出真实判定区「封闭半圆」。
-// 半径与 isInHitBowl 同源（jellyScreenCenter().r）；弧线 + 球心水平封口线构成完整半圆，
-// 直观表示只有这条封闭线以内（球心以上）才生效，线以下触须区不判。
-function drawHitboxOutline() {
-  if (!params.showHitboxOutline || !game.started || game.over || introIsActive()) return;
+// 只在技能生效时显示短计时条。金刚优先，结束后仍在举盾就切回粉色。
+function drawAbilityTimers(nowMs) {
+  if (introIsActive()) return;
+  const invulnerable = nowMs < game.diamondUntil;
+  const guarding = game.defending && nowMs < game.defenseUntil;
+  const cooling = !invulnerable && nowMs < game.diamondReadyAt;
+  const frozen = nowMs < game.controlUntil;
+  const thawed = !frozen && game.controlUntil > 0 && nowMs - game.controlUntil < 750;
+  const showNotice = nowMs < diamondNoticeUntil;
+  const notice = showNotice && !diamondStacks() ? '需金刚水母卡'
+    : showNotice && cooling ? '冷却 ' + (Math.ceil((game.diamondReadyAt - nowMs) / 100) / 10).toFixed(1) + 's'
+    : !mouseDefenseArmed && !guarding && !invulnerable ? '松开左键' : '';
+  if (!invulnerable && !guarding && !frozen && !thawed && !notice) return;
+
+  const c = jellyScreenCenter(params.jellyScale);
+  const x = Math.round(c.x);
+  const ctx = asciiCtx;
+  const top = Math.round(c.y - (guarding && !invulnerable ? guardRadius(c) : c.r));
+  const direction = top < (frozen || thawed ? 128 : 106) ? 1 : -1;
+  const edge = direction < 0 ? top : Math.round(c.y);
+  let cy = edge + direction * 20;
+  ctx.save();
+  if (invulnerable || guarding) {
+    const remaining = invulnerable ? (game.diamondUntil - nowMs) / (game.diamondSec * 1000)
+      : (game.defenseUntil - nowMs) / (params.defenseDuration * 1000);
+    const width = Math.min(40, 2 * Math.round(c.r * .4));
+    const y = edge + direction * (invulnerable ? 10 : 16);
+    ctx.fillStyle = '#17263b';
+    ctx.fillRect(x - width / 2, y, width, 3);
+    ctx.fillStyle = invulnerable ? '#f4c75f' : '#ff87bf';
+    ctx.fillRect(x - width / 2, y, Math.ceil(width * Math.min(1, remaining)), 3);
+    cy += direction * 10;
+  }
+  function label(text, color) {
+    ctx.font = 'bold 14px "Jelly Pixel", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const width = Math.ceil(ctx.measureText(text).width) + 16;
+    const cx = Math.max(width / 2, Math.min(x, asciiCanvas.width - width / 2));
+    ctx.fillStyle = '#07112ced';
+    ctx.fillRect(cx - width / 2, cy - 12, width, 23);
+    ctx.fillStyle = color;
+    ctx.fillText(text, cx, cy);
+    cy += direction * 26;
+  }
+  if (notice) label(notice, '#fff4d5');
+  if (frozen || thawed) {
+    label(frozen ? '❄ ' + (Math.ceil((game.controlUntil - nowMs) / 100) / 10).toFixed(1) + 's' : '解冻',
+      frozen ? '#93dfff' : '#88ffdd');
+  }
+  ctx.restore();
+}
+
+const reducedGuardMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+// 三段盾线从左至右。只记录结算过的防御碰撞，闪避和金刚免伤不会触发。
+function hitGuard(c, enemy, nowMs, shark, damage) {
+  const dx = enemy.x - c.x, dy = Math.max(0, c.y - enemy.y);
+  game.guardHitAt = nowMs;
+  game.guardHitSegment = Math.abs(dx) <= dy / Math.sqrt(3) ? 1 : dx < 0 ? 0 : 2;
+  game.guardHitPower = shark ? 1.25 : 1;
+  window.jellyCue?.play('shield', shark ? .83 : 1, shark ? 1 : .88);
+
+  // 盾线负责反馈，扣血数避开盾顶和计时条。靠近水面时改向下飘。
+  const top = c.y - guardRadius(c);
+  const above = top > 140;
+  const y = above ? top - 37 : c.y + 37;
+  const vy = above ? -.065 : .065;
+  for (const e of game.healEffects) {
+    if (e.defended && Math.abs(e.x - c.x) < 65 && Math.abs(e.y + e.vy * (nowMs - e.born) - y) < 20) {
+      e.y += above ? -20 : 20;
+    }
+  }
+  game.healEffects.push({
+    kind: damage ? 'damageText' : 'diamondText', defended: true,
+    x: c.x, y, vy, born: nowMs, life: 620,
+    label: damage ? 'AP-' + Math.round(damage) : '弹性护盾 · 格挡'
+  });
+}
+
+// 举盾向外弹，命中先内凹再反弹。使用战斗时钟计算衰减，不移动水母和真实受击区。
+function drawGuard(c, nowMs) {
+  const hit = game.guardHitAt > 0;
+  const start = hit ? game.guardHitAt : game.defenseUntil - params.defenseDuration * 1000;
+  const age = Math.max(0, nowMs - start);
+  const amplitude = Math.min(9, c.r * .14) * (hit ? -game.guardHitPower : 1);
+  const wave = reducedGuardMotion.matches || age >= 540 ? 0
+    : amplitude * Math.sin(age * Math.PI / 90) * Math.exp(-age / 200) * 1.22;
+  const third = Math.PI / 3;
+  const radius = guardRadius(c);
+  asciiCtx.setLineDash([]);
+  for (let i = 0; i < 3; i++) {
+    const offset = hit && i !== game.guardHitSegment ? wave * .38 : wave;
+    // 受击时只压缩部分间隙，靠墙时让贴边的一段停在画面内。
+    const room = i === 0 ? c.x : i === 2 ? asciiCanvas.width - c.x : Infinity;
+    const segmentRadius = Math.min(radius + (offset < 0 ? offset * .5 : offset), Math.max(1, room - 2.5));
+    const angle = Math.PI + i * third;
+    asciiCtx.strokeStyle = '#ff9bc9';
+    asciiCtx.lineWidth = 3 + Math.abs(offset) * .15;
+    asciiCtx.beginPath();
+    asciiCtx.arc(c.x, c.y, segmentRadius, angle + .07, angle + third - .07);
+    asciiCtx.stroke();
+  }
+}
+
+// 虚线始终标示真实受击半圆，触须不参与碰撞。
+function drawHitboxOutline(nowMs) {
+  if (introIsActive()) return;
+  const golden = nowMs < game.diamondUntil;
+  const guarding = !golden && game.defending && nowMs < game.defenseUntil;
+  if (!params.showHitboxOutline && !guarding) return;
   const c = jellyScreenCenter(params.jellyScale);
   const r = c.r;
   if (!(r > 2)) return;
   asciiCtx.save();
   asciiCtx.setTransform(1, 0, 0, 1, 0, 0);   // 绝对像素坐标，隔离外部变换
-  asciiCtx.shadowColor = 'rgba(255,64,160,0.55)';
-  asciiCtx.shadowBlur = 5;
-  asciiCtx.strokeStyle = 'rgba(255,64,160,0.92)';
-  asciiCtx.lineWidth = 1.2;
-  asciiCtx.setLineDash([5, 4]);   // 虚线，避免实线过于抢眼
-  asciiCtx.beginPath();
-  // 屏幕 y 向下为正：π→2π 为左 → 顶 → 右，closePath 沿球心水平线封口回到左端
-  asciiCtx.arc(c.x, c.y, r, Math.PI, Math.PI * 2);
-  asciiCtx.closePath();
-  asciiCtx.stroke();
+  if (params.showHitboxOutline) {
+    asciiCtx.strokeStyle = golden ? '#ffde83dc' : 'rgba(255,64,160,0.92)';
+    asciiCtx.lineWidth = 1.2;
+    asciiCtx.setLineDash([5, 4]);
+    asciiCtx.beginPath();
+    asciiCtx.arc(c.x, c.y, r, Math.PI, Math.PI * 2);
+    asciiCtx.closePath();
+    asciiCtx.stroke();
+  }
+  if (guarding) drawGuard(c, nowMs);
   asciiCtx.restore();
 }
 
 function drawFishLayer(nowMs) {
   // 结算后鱼/猫冻结不再绘制；开始框期间（尚未开始）也不绘制游戏内目标，避免与四周装饰重复
   if (game.started && !game.over) {
-  drawRangeBox(nowMs, params.jellyScale);   // 黄色闪动虚线范围提示（仅 LV7/LV9）
-  if (game.defending) drawDefenseShield(nowMs);
-  drawDiamondAura(nowMs);          // 金刚模式：荧光黄光环（与粉色举盾护盾区分）
-  drawHitboxOutline();                      // 荧光粉封闭半圆 HITBOX 轮廓（画在水母/护盾之上）
+  if (eventActive('current')) drawCurrentWaves(asciiCtx, game.seaEvent, asciiCanvas.width, asciiCanvas.height);
+  drawRangeBox(nowMs, params.jellyScale);   // 黄色闪动虚线范围提示（仅 LV7～LV9）
+  drawHitboxOutline(nowMs);
   asciiCtx.save();
   for (const f of game.fish) {
-    const yy = f.y;   // y 已在 updateGame 里围绕泳道摆动，绘制与碰撞保持一致
-    if (f.img.complete && f.img.naturalWidth) {
-      asciiCtx.drawImage(f.img, f.x - f.drawW / 2, yy - f.drawH / 2, f.drawW, f.drawH);
-    }
+    if (f.img.complete && f.img.naturalWidth) drawFish(asciiCtx, f);
   }
   for (const b of game.bosses) {
     const frame = bossFrameAt(b, nowMs);
@@ -3739,10 +4489,12 @@ function drawFishLayer(nowMs) {
   for (const fl of game.healFlowers) {
     const yy = fl.y;   // y 已在 updateGame 里围绕专属带摆动
     if (fl.img.complete && fl.img.naturalWidth) {
+      if (fl.golden) drawGoldenCatEffects(fl, nowMs);
       asciiCtx.drawImage(fl.img, fl.x - fl.drawW / 2, yy - fl.drawH / 2, fl.drawW, fl.drawH);
     }
   }
   asciiCtx.restore();
+    drawSeaEvent();
   }
 
   // 爱心 / 骷髅 / 庆祝粒子 / 飘字特效：按存活时间播放、上浮、淡出
@@ -3765,50 +4517,11 @@ function drawFishLayer(nowMs) {
     const py = eff.y + (eff.vy || 0) * age;
 
     asciiCtx.globalAlpha = alpha;
-    if (eff.kind === 'shieldHit') {
-      // 受击盾闪：一圈快速扩张的荧光粉冲击环
-      asciiCtx.save();
-      asciiCtx.translate(px, py);
-      asciiCtx.strokeStyle = '#ff40a0';
-      asciiCtx.lineWidth = Math.max(1, 4 * (1 - t));
-      asciiCtx.shadowColor = 'rgba(255,64,160,0.95)';
-      asciiCtx.shadowBlur = 18;
-      asciiCtx.beginPath();
-      asciiCtx.arc(0, 0, 16 + t * 58, 0, Math.PI * 2);
-      asciiCtx.stroke();
-      asciiCtx.restore();
-    } else if (eff.kind === 'defenseShard') {
-      // 举盾瞬间向外飞散的像素碎片
-      const size = Math.round(15 + t * 6);
-      asciiCtx.font = `${size}px "Courier New", monospace`;
-      asciiCtx.shadowColor = 'rgba(255,64,160,0.95)';
-      asciiCtx.shadowBlur = 12;
-      asciiCtx.lineWidth = 3;
-      asciiCtx.strokeStyle = '#000';
-      asciiCtx.strokeText(eff.glyph || '✦', px, py);
-      asciiCtx.fillStyle = t < 0.5 ? '#ffffff' : '#ff8ac4';
-      asciiCtx.fillText(eff.glyph || '✦', px, py);
-    } else if (eff.kind === 'defenseText') {
-      // 减伤标注：荧光粉 + 白心，弹入后上浮淡出
-      const pop = t < 0.18 ? 0.55 + (t / 0.18) * 0.6 : 1.15 - ((t - 0.18) / 0.82) * 0.2;
-      const size = 15;
-      asciiCtx.save();
-      asciiCtx.translate(px, py);
-      asciiCtx.scale(pop, pop);
-      asciiCtx.font = `700 ${size}px "Press Start 2P", "Courier New", monospace`;
-      asciiCtx.lineWidth = 4;
-      asciiCtx.strokeStyle = '#000';
-      asciiCtx.shadowColor = 'rgba(255,64,160,0.95)';
-      asciiCtx.shadowBlur = 16;
-      asciiCtx.strokeText(eff.label, 0, 0);
-      asciiCtx.fillStyle = '#ff40a0';
-      asciiCtx.fillText(eff.label, 0, 0);
-      asciiCtx.restore();
-    } else if (eff.kind === 'heart') {
+    if (eff.kind === 'heart') {
       // 加血爱心：从小弹到 1.4 倍再回落
       const pop = t < 0.35 ? (t / 0.35) * 1.5 : 1.5 - ((t - 0.35) / 0.65) * 0.6;
       const size = Math.round(20 * pop);
-      asciiCtx.font = `${size}px "Menlo", "Monaco", monospace`;
+      asciiCtx.font = `${size}px "Jelly Pixel", monospace`;
       asciiCtx.fillStyle = eff.hue;
       asciiCtx.shadowColor = eff.hue;
       asciiCtx.shadowBlur = 12;
@@ -3862,10 +4575,10 @@ function drawFishLayer(nowMs) {
       // 加血/掉血飘字：举盾减伤后的掉字用荧光粉，普通掉血灰色
       const isDamage = eff.kind === 'damageText';
       const defended = !!eff.defended;
-      const size = Math.round(20 + t * 8);
-      asciiCtx.font = `700 ${size}px "Courier New", monospace`;
+      const size = defended ? 16 : Math.round(20 + t * 8);
+      asciiCtx.font = `${size}px "Jelly Pixel", monospace`;
       asciiCtx.shadowColor = (isDamage && !defended) ? 'rgba(120,120,120,0.8)' : 'rgba(255,64,160,0.9)';
-      asciiCtx.shadowBlur = 14;
+      asciiCtx.shadowBlur = defended ? 4 : 14;
       asciiCtx.lineWidth = 3;
       asciiCtx.strokeStyle = '#000';
       asciiCtx.strokeText(eff.label, px, py);
@@ -3879,7 +4592,7 @@ function drawFishLayer(nowMs) {
     } else if (eff.kind === 'diamondText') {
       // 金刚模式飘字：荧光黄加粗，与粉色飘字明确区分
       const size = Math.round(20 + t * 8);
-      asciiCtx.font = `700 ${size}px "Courier New", monospace`;
+      asciiCtx.font = `${size}px "Jelly Pixel", monospace`;
       asciiCtx.shadowColor = 'rgba(255,212,94,0.95)';
       asciiCtx.shadowBlur = 16;
       asciiCtx.lineWidth = 3;
@@ -3917,18 +4630,18 @@ function drawFishLayer(nowMs) {
       asciiCtx.fill();
       asciiCtx.restore();
     } else if (eff.kind === 'pearlText') {
-      // 满血吃猫珍珠奖励飘字：白色加粗 + 黑描边 + 放大弹入，文案 +0.5 PEARL
+      // 满血吃猫珍珠奖励飘字：白色加粗 + 黑描边 + 放大弹入
       const pop = t < 0.18 ? 0.6 + (t / 0.18) * 0.55 : 1.15 - ((t - 0.18) / 0.82) * 0.2;
       const size = Math.round(18 * pop);
       asciiCtx.save();
       asciiCtx.translate(px, py);
-      asciiCtx.font = `700 ${size}px "Press Start 2P", "Courier New", monospace`;
+      asciiCtx.font = `700 ${size}px "Press Start 2P", "Jelly Pixel", monospace`;
       asciiCtx.lineWidth = 4;
       asciiCtx.strokeStyle = '#000';
-      asciiCtx.shadowColor = 'rgba(255,255,255,0.85)';
+      asciiCtx.shadowColor = eff.golden ? '#ff9c00' : 'rgba(255,255,255,0.85)';
       asciiCtx.shadowBlur = 18;
       asciiCtx.strokeText(eff.label, 0, 0);
-      asciiCtx.fillStyle = '#ffffff';
+      asciiCtx.fillStyle = eff.golden ? '#ffe572' : '#ffffff';
       asciiCtx.fillText(eff.label, 0, 0);
       asciiCtx.restore();
     } else if (eff.kind === 'bigSnow') {
@@ -4009,26 +4722,15 @@ function drawFishLayer(nowMs) {
       asciiCtx.save();
       asciiCtx.translate(px, py);
       asciiCtx.scale(pop, pop);
-      asciiCtx.font = `700 ${size}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+      asciiCtx.font = `${size}px "Jelly Pixel", monospace`;
       asciiCtx.lineWidth = 5;
       asciiCtx.strokeStyle = '#000';
       asciiCtx.shadowColor = 'rgba(255,40,60,0.95)';
       asciiCtx.shadowBlur = 18;
       asciiCtx.strokeText(eff.label, 0, 0);
-      asciiCtx.fillStyle = eff.defended ? '#ff40a0' : '#ff2b3d';
+      asciiCtx.fillStyle = '#ff2b3d';
       asciiCtx.fillText(eff.label, 0, 0);
       asciiCtx.restore();
-    } else if (eff.kind === 'controlText') {
-      // 定身提示：蓝色飘字
-      const size = Math.round(19 + t * 7);
-      asciiCtx.font = `700 ${size}px "Courier New", monospace`;
-      asciiCtx.shadowColor = 'rgba(60,170,255,0.9)';
-      asciiCtx.shadowBlur = 14;
-      asciiCtx.lineWidth = 3;
-      asciiCtx.strokeStyle = '#000';
-      asciiCtx.strokeText(eff.label, px, py);
-      asciiCtx.fillStyle = '#5bcdf7';
-      asciiCtx.fillText(eff.label, px, py);
     } else if (eff.kind === 'confetti') {
       // 庆祝彩纸：带旋转的小矩形，从上方飘落
       const sz = eff.size || 6;
@@ -4045,7 +4747,7 @@ function drawFishLayer(nowMs) {
       // 庆祝星星：弹入放大后淡出
       const pop = t < 0.3 ? (t / 0.3) * 1.3 : 1.3 - ((t - 0.3) / 0.7) * 0.5;
       const size = Math.max(2, Math.round((eff.size || 14) * pop));
-      asciiCtx.font = `${size}px "Menlo", "Monaco", monospace`;
+      asciiCtx.font = `${size}px "Jelly Pixel", monospace`;
       asciiCtx.fillStyle = eff.color;
       asciiCtx.shadowColor = eff.color;
       asciiCtx.shadowBlur = 12;
@@ -4062,13 +4764,15 @@ function drawFishLayer(nowMs) {
         sizeFactor = grow * followScale;
       }
       const size = Math.max(5, Math.round(eff.r * 3.4 * 1.2 * sizeFactor));
-      asciiCtx.font = `${size}px "Menlo", "Monaco", monospace`;
+      asciiCtx.font = `${size}px "Jelly Pixel", monospace`;
       asciiCtx.shadowBlur = 0;
       asciiCtx.fillStyle = asciiJellyColor(0.82, 0.45);
       asciiCtx.fillText(eff.ch || '♥', px, py);
     }
   }
   asciiCtx.restore();
+
+  if (game.started && !game.over) drawAbilityTimers(nowMs);
 
   // 结算水母：胜利粉色开心 / 失败蓝色流泪，画在框上方（盖在彩纸之上，最醒目）
   drawResultJellyfish(nowMs);
@@ -4099,11 +4803,9 @@ function chooseControl(mode) {
   modePromptEl.classList.add('hidden');
   const keyboard = mode === 'keyboard';
   const cn = keyboard ? '键盘控制' : '鼠标控制';
-  const en = keyboard ? 'WASD CONTROL' : 'MOUSE CONTROL';
-  const moveText = keyboard ? '使用 WASD 上下左右移动' : '移动鼠标控制水母';
-  if (startSubEl) startSubEl.textContent = `字符水母 · ${cn} / ${en}`;
-  if (ruleMoveEl) ruleMoveEl.textContent = `${moveText} → 躲避障碍`;
-  if (startHintEl) startHintEl.textContent = '点击画面 或 按空格 / CLICK OR PRESS SPACE TO START';
+  startSubEl.textContent = cn + (keyboard ? '　/　WASD' : '　/　MOUSE');
+  ruleMoveEl.firstElementChild.textContent = keyboard ? '按住 WASD' : '移动鼠标';
+  if (startHintEl) startHintEl.textContent = '点击画面或按空格开始';
   updateGameHud();
   // 选择操控方式后只进入 START GAME 开启页；由玩家再次点击确认后才进入第一关。
 }
@@ -4128,68 +4830,82 @@ if (window.__neonQueuedControl) {
 
 gameStartEl.addEventListener('click', () => { if (inputMode) startGame(); });
 bindStartReset();          // 开始页「清空存档」按钮（珍珠/解锁是持久资产，需要显式入口）
-gameOverEl.addEventListener('click', () => advanceAfterResult(performance.now()));
+goAgainEl.addEventListener('click', () => advanceAfterResult(performance.now()));
 document.getElementById('li-start').addEventListener('click', (e) => { e.stopPropagation(); closeLevelIntro(performance.now()); });
-finaleEl.addEventListener('click', () => endFinale());   // 点击过场任意处 = 跳过
+finConfirmEl.addEventListener('click', endFinale);
 qpStayEl.addEventListener('click', (e) => { e.stopPropagation(); stayForReward(); });
-qpQuitEl.addEventListener('click', (e) => { e.stopPropagation(); quitToStart(); });
+qpQuitEl.addEventListener('click', (e) => { e.stopPropagation(); confirmShopExit(); });
 if (rsConfirmEl) rsConfirmEl.addEventListener('click', (e) => { e.stopPropagation(); closeRunSummary(performance.now()); });
 rrBtnEl.addEventListener('click', (e) => { e.stopPropagation(); rerollReward(); });
-if (ubBtnEl) ubBtnEl.addEventListener('click', (e) => { e.stopPropagation(); toggleRewardPage(); });
-if (skBtnEl) skBtnEl.addEventListener('click', (e) => { e.stopPropagation(); skipReward(performance.now()); });
+if (skBtnEl) skBtnEl.addEventListener('click', (e) => { e.stopPropagation(); finishShopping(performance.now()); });
 window.addEventListener('keydown', (e) => {
+  if (startHelp.open) return;
+  if (!game.started && e.target.closest?.('.start-tools button')) return;
   if (!inputMode) {
     if (e.code === 'Digit1' || e.code === 'Numpad1') chooseControl('mouse');
     else if (e.code === 'Digit2' || e.code === 'Numpad2') chooseControl('keyboard');
     return;
   }
   // 游戏中暂停：空格/回车/Y 继续，其它按键屏蔽（防止暂停期间误操作）
-  if (game.paused) {
+  if (game.paused && !isLuckyShop()) {
+    if (e.target === pauseQuitEl && (e.code === 'Enter' || e.code === 'Space')) {
+      if (e.repeat) e.preventDefault();
+      return;
+    }
     if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyY') {
       e.preventDefault();
       closePause(performance.now());
     }
     return;
   }
-  // 通关过场：任意按键跳过，且屏蔽其它操作
-  if (game.finaleActive) { endFinale(); return; }
-  // 关卡难度说明：空格/回车关闭并开始本关；此时屏蔽其它操作
-  if (game.levelIntroOpen) {
-    if (e.code === 'Space' || e.code === 'Enter') closeLevelIntro(performance.now());
-    return;
-  }
-  // 本轮结算面板：空格/回车 = 确认进入下一轮；此时屏蔽其它操作
-  if (game.runSummaryOpen) {
-    if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); closeRunSummary(performance.now()); }
+  // 仅允许激活已聚焦的按钮。全局按键和长按重复输入都不能跳过结算。
+  if (game.finaleActive || game.levelIntroOpen || game.runSummaryOpen || (game.over && !game.rewardOpen && !game.quitPromptOpen)) {
+    if (e.repeat && (e.code === 'Space' || e.code === 'Enter')) e.preventDefault();
     return;
   }
   // 挂机退出询问：Esc / 1 = 继续选卡，2 = 退出游戏；此时屏蔽其它所有操作
   if (game.quitPromptOpen) {
+    if (e.repeat) { e.preventDefault(); return; }
     if (e.code === 'Escape' || e.code === 'Digit1' || e.code === 'Numpad1') stayForReward();
-    else if (e.code === 'Digit2' || e.code === 'Numpad2') quitToStart();
+    else if (!e.repeat && (e.code === 'Digit2' || e.code === 'Numpad2')) confirmShopExit();
     return;
   }
-  // 通关奖励面板：数字键 1/2/3 直接选道具确认，左右键切换选中，R 花珍珠换一批
   if (game.rewardOpen) {
-    if (game.rewardJustUnlockedId || game.rewardTakingId) return;
-    const n = game.rewardCards.length;
-    if (e.code === 'KeyR') { rerollReward(); return; }
-    if (e.code === 'KeyZ') { toggleRewardPage(); return; }
-    if (e.code === 'KeyS') { skipReward(performance.now()); return; }   // 跳过本次选卡（不扣珍珠）
-    if (/^Digit[1-9]$/.test(e.code)) {
-      const idx = Number(e.code.slice(5)) - 1;
-      if (idx >= 0 && idx < n) { game.rewardPick = idx; confirmReward(performance.now()); }
-    } else if (e.code === 'ArrowLeft') {
-      selectRewardCard((game.rewardPick - 1 + n) % n);
-    } else if (e.code === 'ArrowRight') {
-      selectRewardCard((game.rewardPick + 1) % n);
-    } else if (e.code === 'Enter' || e.code === 'Space') {
-      confirmReward(performance.now());
+    if (!comboListEl.hidden) {
+      if (e.code === 'Escape') { e.preventDefault(); showCombos(false); comboToggleEl.focus({preventScroll:true}); }
+      return;
     }
+    if (isLuckyShop() && e.code === 'Escape') {
+      e.preventDefault();
+      if (!e.repeat) finishShopping(performance.now());
+      return;
+    }
+    if (!/^(KeyR|KeyS|Digit[1-3]|Numpad[1-3]|ArrowLeft|ArrowRight|Enter|Space)$/.test(e.code)) return;
+    e.preventDefault();
+    if (shopBusy() || e.repeat) return;
+    if (e.code === 'KeyR') { rerollReward(); return; }
+    if (e.code === 'KeyS') { finishShopping(performance.now()); return; }
+    if (e.code === 'Enter' || e.code === 'Space') {
+      if (rewardOverlayEl.contains(e.target) && e.target.matches('button')) { e.target.click(); return; }
+      payAndTakeCard(game.rewardCards[game.rewardPick], game.rewardPick);
+      return;
+    }
+    if (e.code.startsWith('Arrow')) {
+      const n = game.rewardCards.length, dir = e.code === 'ArrowLeft' ? -1 : 1;
+      for (let i = 1; i <= n; i++) {
+        const j = (game.rewardPick + n + dir * i) % n;
+        if (availableInShop(game.rewardCards[j])) { selectRewardCard(j); break; }
+      }
+      return;
+    }
+    const i = Number(e.code.slice(-1)) - 1;
+    payAndTakeCard(game.rewardCards[i], i);
     return;
   }
-  if (!game.started && (e.code === 'Space' || e.code === 'Enter')) startGame();
-  else if (game.started && game.over && (e.code === 'Space' || e.code === 'Enter')) advanceAfterResult(performance.now());
+  if (!game.started && (e.code === 'Space' || e.code === 'Enter')) {
+    e.preventDefault();
+    if (!e.repeat) startGame();
+  }
   else if (game.started && !game.over) {
     // 金刚模式已改用鼠标右键触发（2026-12-04 用户定稿）：空格不再触发金刚，避免与暂停键重合误触
     // 暂停：空格 / P / ESC
@@ -4208,106 +4924,111 @@ if (pauseQuitEl) {
   });
 }
 game.winStart = performance.now();   // 开始框像素水母动画起点
-// 目标不在初始化生成：点击开始后由 beginSpawnDelay + updateGame 延迟入场
-resetFish();
-resetHealFlowers();
+// 目标由 beginSpawnDelay + updateGame 在开场动画结束时统一生成。
 updateGameHud();
 
 // ==================== 6. 主循环 ====================
-// 鼠标举盾：左键触发，持续时间到后自动解除。
-// ===== 游戏中鼠标防御 =====
-let defenseShieldSince = 0;
-
+// 清理所有未完成的按键边沿，避免暂停、切页或换关后误触发。
 function resetDefense() {
+  skillButtons = 0;
+  pendingDiamondAt = 0;
+  diamondNoticeUntil = 0;
+  diamondWasActive = false;
+  keyLeftHeld = keyRightHeld = false;
+  keyLeftDownAt = keyRightDownAt = 0;
+  mouseDefenseArmed = true;
   game.defending = false;
   game.defenseUntil = 0;
-  defenseShieldSince = 0;
+  game.guardHitAt = 0;
 }
 function setDefending(on, nowMs) {
   if (game.defending === on) return;
   game.defending = on;
+  game.guardHitAt = 0;
+  game.defenseUntil = on ? nowMs + params.defenseDuration * 1000 : 0;
   if (on) {
-    defenseShieldSince = nowMs;
-    game.defenseUntil = nowMs + params.defenseDuration * 1000;  // 到时自动收盾
-    spawnDefenseOnEffects();
-  } else {
-    defenseShieldSince = 0;
-    game.defenseUntil = 0;
+    diamondNoticeUntil = 0;
+    if (nowMs >= game.diamondUntil) window.jellyCue?.play('shield', 1.16, .46);
   }
 }
+function updateAbilityInput(nowMs) {
+  if (!canUseAbilities()) return;
+  if (pendingDiamondAt && nowMs >= pendingDiamondAt) {
+    // 只消费冷却前最后 85ms 的一次按下，跨长卡顿也不补放。
+    if ((skillButtons & 2) && nowMs - pendingDiamondAt < 120) triggerDiamond(nowMs);
+    pendingDiamondAt = 0;
+  }
+  const active = nowMs < game.diamondUntil;
+  if (diamondWasActive && !active) window.jellyCue?.play('hover', .7, .32);
+  diamondWasActive = active;
+}
 function defenseAdjustedDamage(base) {
-  // 金刚模式：独立无敌，不依赖举盾，命中直接免伤（diamondUntil 为到期时刻，自动失效）
-  if (performance.now() < game.diamondUntil) return 0;
   if (!game.defending) return base;
   const keep = Math.max(0, 1 - params.defenseReduction);
-  // 按总减伤比例结算（基础 −40% + 大大防御魔法每层 −10%）；最低仍扣 1 AP，完全免伤由金刚水母负责
+  // 按总减伤比例结算（基础 −40% + 大大防御魔法每层 −5%）；弹性护盾在百分比结算后另行抵扣
   return Math.max(1, Math.round(base * keep));
 }
 function defensePercent() { return Math.round(params.defenseReduction * 100); }
 
 // 金刚模式（独立主动技能）：鼠标右键触发，方向键 ← → 同按为备用通道。
 // 无敌时长 = 层数 × diamondSecPerCard（默认 0.5s/层），并以 diamondMaxSec 为上限（默认 1.0s）→ 1 层 0.5s、2 层 1.0s。
-// 到期自动解除，无冷却。
+// 免伤结束后开始冷却。
 // 触发为边沿事件；按住不会续期，想再用需松开重按。
 function diamondStacks() {
   const c = RELIC_POOL.find(x => x.id === 'evade');
   return c ? relicLevel(c) : 0;
 }
+function diamondDuration() {
+  return Math.min(Math.max(0.05, params.diamondMaxSec),
+    Math.max(0.05, params.diamondSecPerCard) * diamondStacks());
+}
 function triggerDiamond(nowMs) {
-  if (game.over || game.paused || !game.started || introIsActive()) return false;
-  if (game.rewardOpen || game.rewardPending || game.quitPromptOpen || game.levelIntroOpen || game.runSummaryOpen) return false;
-  const stacks = diamondStacks();
-  if (stacks <= 0) return false;                          // 未获得金刚卡：右键无效果
-  // 时长随层数增长并封顶：1 层 0.5s，2 层 1.0s（上限 diamondMaxSec）
-  const sec = Math.min(Math.max(0.05, params.diamondMaxSec),
-                       Math.max(0.05, params.diamondSecPerCard) * stacks);
+  if (!canUseAbilities()) return false;
+  const sec = diamondDuration();
+  if (sec <= 0 || nowMs < game.diamondReadyAt) return false;
+  if (nowMs < game.controlUntil && hasCombo('icebreak')) game.controlUntil = nowMs;
   game.diamondSec = sec;
   game.diamondUntil = nowMs + sec * 1000;
-  if (nowMs >= game.lastDiamondNoticeUntil) {             // 只在进入无敌时提示一次，连按不刷屏
-    game.lastDiamondNoticeUntil = nowMs + sec * 1000;
-    const sc = jellyScreenCenter(params.jellyScale);
-    game.healEffects.push({
-      kind: 'diamondText', x: sc.x, y: sc.y - 52, vy: -0.04,
-      born: nowMs, life: 900, label: '✦ 金刚模式 ' + sec.toFixed(1) + 's!' + (stacks > 1 ? ' ×' + stacks : '')
-    });
-  }
+  game.diamondReadyAt = game.diamondUntil + params.diamondCooldown * 1000;
+  pendingDiamondAt = 0;
+  diamondNoticeUntil = 0;
+  diamondWasActive = true;
+  window.jellyCue?.play('click', 1.4, .65);
   return true;
 }
 
-// 水母之舞（被动闪避）：被小鱼/章鱼/鲨鱼命中时按层数实时算概率（第 1 层 10%，每层 +10% → 4 层 40%）。
-// 闪避成功 = 整次碰撞无效：不扣血、不定身、不触发受击无敌帧；失败走原扣血/定身结算。
-// 概率按当前层数实时算，不依赖跨局参数重放；回血猫是正向拾取，不参与闪避。
-function dodgeStacks() {
-  const c = RELIC_POOL.find(x => x.id === 'dance');
-  return c ? relicLevel(c) : 0;
+// 商店预览和实战共用当前层数的闪避率。成功时整次碰撞不扣血、不定身。
+function dodgePercent() {
+  return params.dodgePercent[relicLevel(cardById('dance')) - 1] ?? 0;
 }
 function tryDodge(nowMs) {
-  const stacks = dodgeStacks();
-  if (stacks <= 0) return false;
-  const chance = Math.min(1, stacks * params.dodgeChancePerCard);
-  if (Math.random() >= chance) return false;
+  const chance = dodgePercent() / 100;
+  if (!chance || Math.random() >= chance) return false;
+  game.stats.dodges++;
+  if (hasCombo('ghost')) game.ghostUntil = nowMs + params.ghostSeconds * 1000;
   const sc = jellyScreenCenter(params.jellyScale);
   game.healEffects.push({
     kind: 'text', x: sc.x, y: sc.y - 46, vy: -0.05,
-    born: nowMs, life: 900, label: '≋ 闪避! DODGE'
+    born: nowMs, life: 900, label: nowMs < game.ghostUntil ? '幽灵水母 · 加速!' : '≋ 闪避! DODGE'
   });
   return true;
 }
 
-// 触底反弹：整轮仅一次，仅在扣血后仍存活且血量低于阈值时触发。
-// 标记存在 progress 而非 game —— restartGame 每局都会执行，不能重置；GAME OVER / NEW RUN 才清零。
+// 每轮仅抵挡第一次致命伤。生命彩蛋和终关小猫的额外血量不参与百分比计算。
+function reboundHealth(base, level) {
+  return Math.max(1, Math.round(base * params.reboundPercent[level - 1] / 100));
+}
 function checkRebound(x, y) {
-  if (progress.reboundUsed) return;
-  if ((progress.relics.rebound || 0) <= 0) return;   // 没选到这张卡则不触发
-  if (game.points <= 0 || game.points >= params.reboundThreshold) return;
+  const level = progress.relics.rebound || 0;
+  if (!level || progress.reboundUsed || game.points > 0) return;
   progress.reboundUsed = true;
-  const before = game.points;
-  // 回血目标按当前叠层数实时算：50 + 5×(层数−1)，不依赖跨局参数重放，避免层数与目标脱钩
-  const layers = progress.relics.rebound || 0;
-  const target = params.reboundTarget + params.reboundStackBonus * (layers - 1);
-  game.points = Math.min(effectiveMaxPoints(), target);
+  game.points = reboundHealth(params.maxPoints, level);
+  if (hasCombo('revive')) {
+    game.bonusPoints += 5;
+    game.points += 5;
+  }
   saveProgress();
-  spawnReboundEffects(x, y, Math.max(1, Math.round(game.points - before)));
+  spawnReboundEffects(x, y, game.points);
   updateGameHud();
 }
 
@@ -4335,6 +5056,8 @@ function spawnReboundEffects(x, y, amount) {
 
 const clock = new THREE.Clock();
 let lastElapsed = 0;
+// Tab 切换后从当前帧继续，后台时间不计入本关。
+document.addEventListener('visibilitychange', () => { lastElapsed = clock.getElapsedTime(); });
 
 function animate() {
   requestAnimationFrame(animate);
@@ -4346,9 +5069,12 @@ function animate() {
 
   const nowMs = performance.now();
   const elapsed = clock.getElapsedTime();
-  const dt = Math.min(0.05, Math.max(0, elapsed - lastElapsed));
+  if (document.hidden) return;
+  // 低帧率时按实际耗时推进，长时间挂起后最多补半秒。
+  const dt = Math.min(0.5, Math.max(0, elapsed - lastElapsed));
   lastElapsed = elapsed;
-  updateKeyboardFollow(dt);
+  if (isLuckyShop()) return; // 领取或跳过后再恢复本关的位置、计时和输入。
+  updateAbilityInput(nowMs);
   // 鼠标举盾到时自动解除
   if (game.defending && nowMs >= game.defenseUntil) {
     setDefending(false, nowMs);
@@ -4356,10 +5082,10 @@ function animate() {
   }
   checkRewardIdle(nowMs);   // 选卡挂机超过阈值 → 询问是否退出
   // 过场演出：ROUND 字幕到时收起 + 通关像素动画逐帧绘制
-  if (game.roundBannerUntil && nowMs >= game.roundBannerUntil) hideRoundBanner();
-  if (game.finaleActive) {
-    if (nowMs - game.finaleStart >= params.finaleMs) endFinale();
-    else drawFinale(nowMs);
+  if (!game.paused && game.roundBannerUntil && nowMs >= game.roundBannerUntil) hideRoundBanner();
+  if (game.finaleActive && finConfirmEl.hidden) {
+    drawFinale(nowMs);
+    if (nowMs - game.finaleStart >= params.finaleMs) finConfirmEl.hidden = false;
   }
 
   // 固定小尺寸水母：完整显示；开合不再控制大小
@@ -4367,36 +5093,44 @@ function animate() {
 
   // 鼠标位置控制漂浮跟随；开场动画期间保持居中展示
   const introActiveNow = introIsActive();
-  // 手离开后的漂浮幅度压小：之前 ±0.12/±0.10 会被看成「乱飘」
-  const introIdleX = Math.sin(elapsed * 0.45) * 0.035;
-  const introIdleY = Math.cos(elapsed * 0.65) * 0.03;
-  const idleFollowX = lastFollowX + introIdleX;
-  const idleFollowY = lastFollowY + introIdleY;
+  const full = jellyFullRange(jellyScale);
+  const playing = game.started && !game.over && !introActiveNow;
   const controlled = nowMs < game.controlUntil;
-  const pointerActive = leftDetected && !introActiveNow;
-  const goalFX = controlled ? game.frozenFollowX
-    : (introActiveNow ? introIdleX : (pointerActive ? targetFollowX : idleFollowX));
-  const goalFY = controlled ? game.frozenFollowY
-    : (introActiveNow ? introIdleY : (pointerActive ? targetFollowY : idleFollowY));
-
-  if (controlled) {
-    // 定身：直接锁死位置，鼠标暂时无法带动水母
-    smoothFollowX = game.frozenFollowX;
-    smoothFollowY = game.frozenFollowY;
-  } else {
-    // 按真实帧间隔换算平滑系数：掉帧时不会突然变慢。
-    // 目标离得越远追得越快，避免快速移动时水母落在后面乱飘。
-    const gap = Math.hypot(goalFX - smoothFollowX, goalFY - smoothFollowY);
-    const catchUp = 1 + Math.min(1.6, gap * 1.8);
-    const alpha = 1 - Math.pow(1 - params.smoothness, Math.max(0.2, dt * 60 * catchUp));
-    smoothFollowX += (goalFX - smoothFollowX) * alpha;
-    smoothFollowY += (goalFY - smoothFollowY) * alpha;
+  const introCentered = introActiveNow && game.spawnDelayLeft > params.spawnDelay * 0.5;
+  const pointerActive = leftDetected && !introCentered;
+  if (!game.paused) {
+    if (controlled) {
+      smoothFollowX = game.frozenFollowX;
+      smoothFollowY = game.frozenFollowY;
+      previousPull = currentPull();
+      keyHold = 0;
+      mousePoint = lastPointer = null;
+      pointerOffsetX = pointerOffsetY = 0;
+    } else if (playing) {
+      updatePlayerMovement(Math.min(dt, 0.05), nowMs, full);
+    } else {
+      // 仅开场演出与待机保留原来的漂浮追随。
+      const idleX = Math.sin(elapsed * 0.45) * 0.035;
+      const idleY = Math.cos(elapsed * 0.65) * 0.03;
+      const goalFX = introCentered ? idleX : (pointerActive ? targetFollowX : lastFollowX + idleX);
+      const goalFY = introCentered ? idleY : (pointerActive ? targetFollowY : lastFollowY + idleY);
+      const gap = Math.hypot(goalFX - smoothFollowX, goalFY - smoothFollowY);
+      const catchUp = 1 + Math.min(1.6, gap * 1.8);
+      const follow = 1 - Math.pow(1 - params.smoothness, Math.max(0.2, dt * 60 * catchUp));
+      smoothFollowX += (goalFX - smoothFollowX) * follow;
+      smoothFollowY += (goalFY - smoothFollowY) * follow;
+    }
   }
 
   // 侧倾速度按 60fps 归一，避免高刷屏上倾斜角度被放大
   const frameScale = Math.min(3, (1 / 60) / Math.max(dt, 1 / 240));
   velX = controlled ? 0 : (smoothFollowX - prevFollowX) * frameScale;
   velY = controlled ? 0 : (smoothFollowY - prevFollowY) * frameScale;
+  if (playing) {
+    // 快速甩动只限制视觉倾角和触须拉伸，不用姿态缓动来拖慢移动。
+    velX = THREE.MathUtils.clamp(velX, -.026, .026);
+    velY = THREE.MathUtils.clamp(velY, -.026, .026);
+  }
   prevFollowX = smoothFollowX;
   prevFollowY = smoothFollowY;
 
@@ -4413,22 +5147,21 @@ function animate() {
   } else {
     // —— 正常跟随的目标姿态 ——
     const normalScale = jellyScale;
-    // 玩家已经接管位置时把自漂浮压到 25%，水母才会停在目标位置附近
-    const bobScale = controlled ? 0 : (pointerActive ? 0.25 : 1);
+    // 鼠标停止时只保留呼吸和触须动画，伞帽不在光标周围漂移。
+    const bobScale = controlled || playing ? 0 : (pointerActive ? 0.25 : 1);
     const selfBobY = Math.sin(elapsed * 1.4) * params.bobAmount * bobScale;
     const selfBobX = Math.cos(elapsed * 0.9) * 0.06 * bobScale;
-    const full = jellyFullRange(jellyScale);
-    // 玩家位置映射到完整画面：X 到左右边，Y 按上下各自跨度映射
+    // 鼠标与键盘输入都映射到同一泳区，自身浮动也不能越界。
     const rawX = smoothFollowX * full.spanX + selfBobX;
-    const normalX = clampJellyWorldX(rawX, jellyScale);   // 伞帽完整留在黄色框内
+    const normalX = Math.max(full.capMinX, Math.min(full.capMaxX, rawX));
     const ySpan = smoothFollowY >= 0 ? full.spanYHigh : full.spanYLow;
     const rawPosY = full.centerCapY + smoothFollowY * ySpan - 0.72 * jellyScale + selfBobY;
-    const normalY = clampJellyWorldY(rawPosY, jellyScale);   // 限制在完整画面范围内
+    const normalY = Math.max(full.minY, Math.min(full.maxY, rawPosY));
     const normalRotZ = controlled ? 0 : -velX * 4.5 + Math.sin(elapsed * 1.1) * 0.04;
     const normalRotX = controlled ? 0 : velY * 3.5 + Math.cos(elapsed * 0.9) * 0.03;
 
     // —— 开场动画：放大到 introZoom 倍、占据画面正中漂浮展示，冒 ASCII 字符泡泡，再缩回 ——
-    // 时长与 spawnDelay 对齐：动画结束 = 入场延迟结束 = 元素开始从右侧进场。
+    // 动画结束时，水母已回到左侧起点，右侧的首批生物开始向左游。
     // introW: 0=正常跟随, 1=完全动画姿态。三段：放大进场 → 居中保持 → 缩回交接。
     let introW = 0;
     if (introActiveNow) {
@@ -4495,7 +5228,8 @@ function animate() {
   bellGeo.computeVertexNormals();
   bellMat.uniforms.uTime.value = elapsed;
   // 受击闪烁：伞盖与所有触须同步闪烁（泡泡不参与）
-  const jellyHitFlash = nowMs < game.jellyFlashUntil ? 1 : 0;
+  const playTime = game.paused ? game.pauseStart : nowMs;
+  const jellyHitFlash = playTime < game.jellyFlashUntil && playTime >= game.diamondUntil ? 1 : 0;
   bellMat.uniforms.uHitFlash.value = jellyHitFlash;
   for (const td of tentacleData) td.mesh.material.uniforms.uHitFlash.value = jellyHitFlash;
 
@@ -4578,14 +5312,20 @@ function animate() {
   renderer.render(scene, camera);
   renderer.setRenderTarget(null);
 
-  renderAsciiFrame(params.charCellSize);
+  renderAsciiFrame(params.charCellSize, game.paused ? game.pauseStart : nowMs);
 
   // 小游戏：更新碰撞/计分，再在字符画面之上绘制小鱼
   // 暂停时冻结游戏逻辑，用暂停时刻绘制粒子（停在原地）；渲染与水母呼吸照常，画面不像死机
   if (game.paused) {
     drawFishLayer(game.pauseStart);
   } else {
-    updateGame(dt, nowMs, jellyScale);
+    // 碰撞检测每步不超过 50 ms。进商店或结算后立即停表。
+    const steps = Math.max(1, Math.ceil(dt / 0.05));
+    const step = dt / steps;
+    for (let i = 1; i <= steps; i++) {
+      updateGame(step, nowMs - (steps - i) * step * 1000, jellyScale);
+      if (game.paused || game.over || !game.started) break;
+    }
     drawFishLayer(nowMs);
   }
 }
@@ -4594,7 +5334,7 @@ window.addEventListener('resize', () => {
   resizeAsciiViewport();
 });
 
-// 右下角计分板可以缩小、关闭和恢复。
+// 顶部状态栏可以缩小、关闭和恢复。
 const gameHudEl = document.getElementById('game-hud');
 const uiDock = document.getElementById('ui-dock');
 gameHudEl.querySelector('.ui-min').addEventListener('click', () => {

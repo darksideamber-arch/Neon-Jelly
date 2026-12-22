@@ -5,188 +5,270 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NEON JELLY / 字符水母</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./styles.css?v=20261216-pearl-balance">
+  <link rel="stylesheet" href="./styles.css?v=20261222-v9">
 
-</head>
+<style>#gh-time{display:inline-block}
+@media(prefers-reduced-motion:no-preference){
+@keyframes njDeal{0%{opacity:0;rotate:y 78deg;translate:0 16px}75%{rotate:y -6deg;translate:0 -3px}100%{opacity:1;rotate:y 0deg;translate:0 0}}
+@keyframes njGlint{from{background-position:130% 0}to{background-position:-30% 0}}
+#up-cards .offer-art{position:relative}
+#up-cards.deal-in .offer-art:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(112deg,transparent 42%,#fff4 49%,#fff7 50%,transparent 56%) 130% 0/300% 100% no-repeat;animation:njGlint .85s .63s ease-in-out both}
+#up-cards.deal-in>.up-col{animation:njDeal .44s ease-out backwards}
+#up-cards.deal-in>.up-col:nth-child(2){animation-delay:.09s}#up-cards.deal-in>.up-col:nth-child(3){animation-delay:.18s}
+}</style><style>
+#rim-toggle{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px auto 0;padding:5px 10px;background:#07162c;border:1px solid #365273;color:#dbeaff;font:inherit;font-size:15px;cursor:pointer;line-height:20px}
+#rim-toggle kbd{border:1px solid #6682a7;padding:0 5px;line-height:17px;font-family:monospace}
+#rim-toggle span{color:#a9b8ce}#rim-toggle i{width:26px;padding:3px;background:#405373}
+#rim-toggle i:before{content:"";display:block;width:10px;height:10px;background:white}
+#rim-toggle[aria-checked=true] span{color:#51f5d4}#rim-toggle[aria-checked=true] i{background:#11786c}#rim-toggle[aria-checked=true] i:before{transform:translateX(16px);background:#90ffe6}
+#rim-toggle:hover,#rim-toggle:focus-visible{outline:2px solid #51f5d4}
+@media(max-height:650px){#rim-toggle{margin-top:5px;padding:2px 8px;font-size:13px}}
+</style></head>
 <body>
   <div id="gl-wrap"></div>
   <canvas id="ascii-canvas"></canvas>
 
   <div id="hud">
-  <div id="game-hud">
-    <div class="hud-title"><span>HUD.EXE</span></div>
-    <div class="ui-controls">
-      <span class="ui-mini-label">HUD</span>
-      <button type="button" class="ui-btn ui-min" data-ui-action="min" title="缩小 / MINIMIZE">−</button>
-      <button type="button" class="ui-btn ui-close" data-ui-action="close" title="关闭 / CLOSE">×</button>
+  <div id="game-hud" role="group" aria-label="本关状态">
+      <div class="gh-panel">
+        <div class="gh-stat gh-clock">
+          <svg aria-hidden="true" viewBox="0 0 12 14" shape-rendering="crispEdges">
+            <path fill="#b1fff8" d="M0 0h12v2H0zM0 12h12v2H0z"/>
+            <path fill="#448bba" d="M1 2h10v3H10v1H8v2h2v1h1v3H1V9h1V8h2V6H2V5H1z"/>
+            <path fill="#0a203b" d="M2 2h8v2H9v1H8v1H7v2h1v1h1v1h1v2H2v-2h1V9h1V8h1V6H4V5H3V4H2z"/>
+            <path fill="#72efff" d="M3 3h6v1H8v1H7v1H5V5H4V4H3zM5 7h2v1H5zM5 9h2v1h2v1h1v1H2v-1h1v-1h2z"/>
+            <path fill="white" d="M0 0h5v1H0zM3 3h2v1H3zM4 10h2v1H4z"/>
+          </svg>
+          <span class="gh-label" id="gh-time-label">剩余</span><strong id="gh-time">30s</strong>
+        </div>
+        <div class="gh-stat gh-health">
+          <span id="gh-hearts" aria-hidden="true"></span>
+          <span class="gh-label">血量</span><strong id="gh-life">30/30</strong>
+        </div>
+        <div class="gh-stat gh-wallet">
+          <i class="px-pearl" aria-hidden="true"></i>
+          <span class="gh-label">珍珠</span><strong id="gh-pearls">0</strong>
+        </div>
+        <div class="ui-controls">
+          <span class="ui-mini-label">HUD</span>
+          <button type="button" class="ui-btn ui-min" data-ui-action="min" title="缩小或展开状态栏" aria-label="缩小或展开状态栏">−</button>
+          <button type="button" class="ui-btn ui-close" data-ui-action="close" title="关闭状态栏" aria-label="关闭状态栏">×</button>
+        </div>
+      </div>
+      <div class="gh-effects">
+        <div class="gh-line" id="gh-egg" hidden><span>彩蛋</span><span id="gh-egg-ap"></span></div>
+        <div class="gh-line" id="gh-cat" hidden><span>猫咪</span><span id="gh-cat-ap"></span></div>
+        <div class="gh-line" id="gh-gift" hidden><span>下关</span><span id="gh-gift-card"></span></div>
+        <div class="gh-line" id="gh-gold" hidden><span>金猫</span><span id="gh-gold-count"></span></div>
+        <div class="gh-line" id="gh-diamond" hidden><span>金刚</span><span id="gh-diamond-time"></span></div>
+      </div>
     </div>
-    <div class="gh-line gh-time-line"><span id="gh-time-label">TIME 剩余</span><span id="gh-time">60s</span></div>
-    <div class="gh-line"><span>AP 血量</span><span id="gh-life">♥♥♥</span></div>
-    <div class="gh-line gh-sep"><span><i class="px-pearl"></i>PEARL 珍珠</span><span id="gh-pearls">0</span></div>
-  </div>
 
-  <!-- 左上角轮次与关卡 -->
+    <!-- 左上角轮次与关卡 -->
   <div id="round-hud" aria-live="polite">
     <div class="rh-row"><span class="rh-arrow" aria-hidden="true">▶</span><span class="rh-value" id="round-hud-value">第 1 轮 · RUN 1</span></div>
     <div class="rh-row rh-stage"><span class="rh-arrow" aria-hidden="true">◆</span><span class="rh-value" id="stage-hud-value">第 1 关 · LV.1</span></div>
   </div>
 
-  <div id="game-over">
-    <div class="go-box">
-      <div class="hud-title"><span>RESULT.EXE</span><b class="win-btns" aria-hidden="true"><i>−</i><i>□</i><i>×</i></b></div>
-      <div class="go-rank" id="go-rank">
-        <span class="rank-label">RANK</span>
-        <span class="rank-letter" id="rank-letter">S</span>
-        <span class="rank-title" id="rank-title">
-          <span class="rank-title-cn" id="rank-title-cn">深海女王</span>
-          <span class="rank-title-en" id="rank-title-en">QUEEN OF THE DEEP</span>
-        </span>
-      </div>
+  <div id="game-over" role="dialog" aria-labelledby="go-title">
+    <div class="go-box tide-panel">
+            <h2 class="go-title" id="go-title">GAME OVER</h2>
       <div class="go-earn" id="go-earn" style="display:none"></div>
-      <div class="go-title" id="go-title">GAME OVER</div>
       <div class="go-sub" id="go-sub">游戏结束</div>
       <div class="go-life" id="go-life" hidden>
-        <span>下关基础生命值</span>
+        <span>基础上限</span>
         <strong id="go-life-gain"></strong>
         <span id="go-life-range"></span>
       </div>
       <div class="go-unlock" id="go-unlock" style="display:none"></div>
       <div class="go-unlock" id="go-reward" style="display:none"></div>
-      <div class="go-hint" id="go-hint">点击画面 或 按空格 / CLICK OR PRESS SPACE TO RESTART 重新开始</div>
-      <button type="button" class="go-again" id="go-again">PLAY AGAIN?</button>
+      <div class="go-hint" id="go-hint">点击下方按钮继续</div>
+      <button type="button" class="go-again tide-btn" id="go-again">PLAY AGAIN?</button>
     </div>
   </div>
 
-  <div id="game-start">
-    <div class="go-box start-box">
-      <div class="start-decor" aria-hidden="true">
-        <img class="sd sd-shark" data-deco="shark" alt="">
-        <img class="sd sd-octopus" data-deco="octopus" alt="">
-        <img class="sd sd-jelly" data-deco="jelly" alt="">
-        <img class="sd sd-jelly-sad" data-deco="jellysad" alt="">
-        <img class="sd sd-cat" data-deco="cat" alt="">
-        <img class="sd sd-fish1" data-deco="fish1" alt="">
-        <img class="sd sd-fish2" data-deco="fish2" alt="">
-        <img class="sd sd-fish3" data-deco="fish3" alt="">
-        <img class="sd sd-fish4" data-deco="fish4" alt="">
-        <img class="sd sd-fish5" data-deco="fish5" alt="">
+  <div id="game-start" class="tide-gate">
+    <section class="gate-content">
+      <div class="start-box tide-panel">
+        <h1 class="game-name">NEON <span>JELLY</span></h1>
+        <button type="button" class="tide-btn" id="start-title">START GAME</button>
+        <div id="start-sub">请选择操控方式</div>
+        <div class="go-rules">
+          <div id="rule-move"><span>移动鼠标</span><b>控制水母</b></div>
+          <div id="defense-rule"><span>按住左键</span><b></b></div>
+          <div id="diamond-rule"><span>点击右键</span><b>金刚模式（需卡牌）</b></div>
+          <div id="rule-win"><span></span><b></b></div>
+        </div>
+        <button type="button" id="rim-toggle" role="switch" aria-checked="true" aria-label="碰撞箱提示"><kbd>V</kbd> 碰撞箱提示 <span>开启</span><i aria-hidden="true"></i></button>
+        <div id="start-pearls">
+          <span><i class="px-pearl" aria-hidden="true"></i>珍珠 <b id="start-balance"></b></span>
+          <span class="start-life"><b id="start-hp"></b> AP</span>
+          <span id="start-lv"></span>
+        </div>
       </div>
-      <div class="game-name">NEON <span>JELLY</span></div>
-      <div class="go-title" id="start-title">START GAME</div>
-      <div class="go-sub" id="start-sub">字符水母 · 请选择操控方式</div>
-      <div class="go-rules">
-        <div id="rule-move">选择鼠标或 WASD → 带动水母躲避障碍</div>
-        <div id="defense-rule">按住鼠标左键 → 举盾减伤</div>
-        <div id="rule-win">存活 60 秒通关，AP 归零立即结束</div>
-        <div id="diamond-rule">获得金刚水母卡后，按鼠标右键完全免伤</div>
-        <div class="start-more">首关 30 AP，每过一关 +10，基础上限 100</div>
-        <div id="start-pearls"><i class="px-pearl"></i>珍珠 0 · 累计 0 胜</div>
-        <button type="button" class="start-reset" id="start-reset-btn">清空存档 · 从零开始 / RESET SAVE</button>
+      <div class="gate-fauna" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="start-tools">
+        <span id="start-hint">点击画面或按空格开始</span>
+        <button type="button" id="start-info" aria-haspopup="dialog">玩法说明</button>
+        <button type="button" class="start-reset" id="start-reset-btn">清空存档</button>
       </div>
-      <div class="go-hint" id="start-hint">点击画面 或 按空格 / CLICK OR PRESS SPACE TO START</div>
-    </div>
+    </section>
   </div>
 
-  <div id="mode-prompt">
-    <div class="mp-box">
-      <div class="hud-title"><span>INPUT.EXE</span><b class="win-btns" aria-hidden="true"><i>−</i><i>□</i><i>×</i></b></div>
-      <div class="mp-title">CHOOSE CONTROL</div>
-      <div class="mp-msg">选择本轮的移动方式<br>举盾与金刚模式始终使用鼠标左右键</div>
-      <div class="mp-btns">
-        <button type="button" class="mp-btn mp-mouse" id="mp-mouse">
-          <span class="mp-demo mouse-demo" aria-hidden="true"><svg class="demo-jelly" viewBox="0 0 24 24"><path class="pixel-jelly-body" fill="#ff40a0" d="M8 3h8v2h3v2h2v7H3V7h2V5h3zM3 14h4v3H5v4H3zm7 0h4v7h-2v-4h-2zm7 0h4v7h-2v-4h-2z"/><path class="pixel-jelly-face" fill="#2a2a33" d="M7 9h2v2H7zm8 0h2v2h-2z"/></svg><i class="demo-pointer">➤</i></span>
-          鼠标控制 / MOUSE<small>移动鼠标控制水母 · 左键盾 · 右键金刚</small>
-        </button>
-        <button type="button" class="mp-btn mp-keyboard" id="mp-keyboard">
-          <span class="mp-demo keys-demo" aria-hidden="true"><i>W</i><b><i>A</i><i>S</i><i>D</i></b><svg class="demo-jelly" viewBox="0 0 24 24"><path class="pixel-jelly-body" fill="#ff40a0" d="M8 3h8v2h3v2h2v7H3V7h2V5h3zM3 14h4v3H5v4H3zm7 0h4v7h-2v-4h-2zm7 0h4v7h-2v-4h-2z"/><path class="pixel-jelly-face" fill="#2a2a33" d="M7 9h2v2H7zm8 0h2v2h-2z"/></svg></span>
-          键盘控制 / WASD<small>WASD 上下左右 · 左键盾 · 右键金刚</small>
-        </button>
+  <dialog id="start-help" aria-labelledby="help-label">
+    <section class="tide-panel">
+      <h2 class="tide-title" id="help-label"><i class="tt-record" aria-hidden="true"></i>玩法说明</h2>
+      <dl>
+        <dt>通关</dt><dd>躲开小鱼、鲨鱼和章鱼。倒计时结束时还有血量就能过关，血量归零则本轮结束。</dd>
+        <dt>血量</dt><dd id="rule-life"></dd>
+        <dt>小猫</dt><dd id="rule-cat"></dd>
+        <dt>防御</dt><dd id="rule-shield"></dd>
+        <dt>选卡</dt><dd>通关后用珍珠解锁或叠加卡牌，下关生效。同一次进店，每张卡限购一次。</dd>
+        <dt>换轮</dt><dd>失败后带入剩余珍珠的 25%（向上取整）。已继承的卡按最新层数全部保留，再从本轮首次花珍珠解锁的卡中随机保留 1 张。</dd>
+      </dl>
+      <div id="start-record"></div>
+      <form method="dialog"><button type="submit" class="tide-btn" autofocus>返回开始页</button></form>
+    </section>
+  </dialog>
+
+  <div id="mode-prompt" class="tide-gate" role="dialog" aria-labelledby="mode-name">
+    <section class="gate-content">
+      <div class="mp-box tide-panel">
+        <h2 class="mp-title" id="mode-name"><span>选择操控方式</span></h2>
+        <div class="mp-btns">
+          <button type="button" class="mp-btn mp-mouse" id="mp-mouse" aria-label="1 鼠标控制，移动鼠标控制水母">
+            <span class="mp-demo mouse-demo" aria-hidden="true"><svg class="demo-jelly" viewBox="0 0 24 24"><path class="pixel-jelly-body" fill="#ff40a0" d="M8 3h8v2h3v2h2v7H3V7h2V5h3zM3 14h4v3H5v4H3zm7 0h4v7h-2v-4h-2zm7 0h4v7h-2v-4h-2z"/><path class="pixel-jelly-face" fill="#2a2a33" d="M7 9h2v2H7zm8 0h2v2h-2z"/></svg><i class="demo-pointer"></i></span>
+            <span class="mp-label tide-btn"><kbd>1</kbd>鼠标控制</span>
+          </button>
+          <button type="button" class="mp-btn mp-keyboard" id="mp-keyboard" aria-label="2 键盘控制，使用 WASD 移动水母">
+            <span class="mp-demo keys-demo" aria-hidden="true">
+              <span class="demo-keys"><i>W</i><i>A</i><i>S</i><i>D</i></span><svg class="demo-jelly" viewBox="0 0 24 24"><path class="pixel-jelly-body" fill="#ff40a0" d="M8 3h8v2h3v2h2v7H3V7h2V5h3zM3 14h4v3H5v4H3zm7 0h4v7h-2v-4h-2zm7 0h4v7h-2v-4h-2z"/><path class="pixel-jelly-face" fill="#2a2a33" d="M7 9h2v2H7zm8 0h2v2h-2z"/></svg>
+            </span>
+            <span class="mp-label tide-btn tide-alt"><kbd>2</kbd>键盘控制</span>
+          </button>
+        </div>
+        <div class="mp-msg"><span>左键举盾</span><span>右键金刚模式</span></div>
+        <div class="mp-hint" role="status"></div>
       </div>
-      <div class="mp-hint">按数字键 1 选择鼠标 · 2 选择键盘</div>
-    </div>
+    </section>
   </div>
 
-  <div id="reward-overlay">
+  <div id="sea-notice" hidden role="status">
+    <strong id="sea-title"></strong><span id="sea-time"></span><span id="sea-hint"></span>
+  </div>
+  <div id="reward-overlay" role="dialog" aria-labelledby="up-title">
     <div class="up-box">
-      <div class="hud-title"><span id="up-title">CLEAR BONUS! 通关奖励</span><b class="win-btns" aria-hidden="true"><i>−</i><i>□</i><i>×</i></b></div>
-      <div class="up-balance" role="status" aria-atomic="true">
-        <i class="px-pearl" aria-hidden="true"></i>
-        <span>可用珍珠</span>
-        <strong id="up-pearls">0</strong>
-      </div>
-      <div class="up-cards" id="up-cards"></div>
-      <div class="up-reroll hidden" id="up-reroll">
-        <button type="button" class="rr-btn" id="rr-btn"><i class="px-pearl"></i><span id="rr-label">消耗 2 珍珠 · 换一批 / REROLL</span></button>
-        <button type="button" class="rr-btn ub-btn hidden" id="ub-btn"><span id="ub-label">切换页面 · 去第 2 页（换后卡面）/ SWITCH PAGE</span></button>
-        <div class="rr-sub" id="rr-sub">没有想要的卡？换一批新的三选一 · 已解锁卡保留 · 按 R 也可换</div>
-      </div>
-      <div class="up-notice" id="up-notice"></div>
-      <div class="up-skip" id="up-skip">
-        <button type="button" class="rr-btn sk-btn" id="sk-btn"><span id="sk-label">都不想要 · 跳过本次选卡（不扣珍珠）/ SKIP · 按 S</span></button>
-      </div>
-      <div class="up-next" id="up-next">下一局关卡 LV.2 · 难度提升</div>
-      <div class="up-hint" id="up-hint">点击卡片选择道具 / CLICK A CARD</div>
+      <div class="shop-page" aria-hidden="true"></div>
+      <div class="shop-page verso" aria-hidden="true"></div>
+      <header class="shop-header">
+        <div class="shop-brand">
+          <svg class="shop-jelly" aria-hidden="true" viewBox="0 0 24 24"><path class="pixel-jelly-body" fill="#ff40a0" d="M8 3h8v2h3v2h2v7H3V7h2V5h3zM3 14h4v3H5v4H3zm7 0h4v7h-2v-4h-2zm7 0h4v7h-2v-4h-2z"/><path class="pixel-jelly-face" fill="#2a2a33" d="M7 9h2v2H7zm8 0h2v2h-2z"/></svg>
+          <h2 id="up-title">CARD SHOP</h2><span>卡牌商店</span>
+        </div>
+        <div class="up-balance" role="status" aria-atomic="true">
+          <i class="px-pearl" aria-hidden="true"></i><span>可用珍珠</span><strong id="up-pearls">0</strong>
+        </div>
+      </header>
+      <main class="shop-main">
+        <section class="shop-market">
+          <div class="shop-heading">
+            <h3 id="market-title">可选卡牌</h3><span id="up-bought"></span>
+            <button type="button" class="combo-toggle" id="combo-toggle" aria-expanded="false" aria-controls="combo-list">组合图鉴</button>
+          </div>
+          <div class="up-cards" id="up-cards"></div>
+          <div id="combo-list" hidden></div>
+        </section>
+        <aside class="shop-build">
+          <section class="build-stats">
+            <div class="shop-heading"><h3>水母属性</h3><span id="shop-level"></span></div>
+            <dl id="shop-stats"></dl>
+          </section>
+          <section class="collection">
+            <div class="shop-heading"><h3>我的卡牌</h3><span id="owned-count"></span></div>
+            <div id="owned-cards"></div>
+          </section>
+          <section class="live-combos">
+            <div class="shop-heading"><h3>已激活联动</h3><span id="active-count"></span></div>
+            <div id="active-combos"></div>
+          </section>
+        </aside>
+      </main>
+      <footer class="shop-foot">
+        <div class="shop-status">
+          <div class="up-next" id="up-next"></div>
+          <div class="up-notice" id="up-notice" role="status"></div>
+          <div class="up-hint" id="up-hint"></div>
+        </div>
+        <div class="shop-actions">
+          <div class="shop-refresh">
+            <button type="button" class="rr-btn" id="rr-btn"><i class="px-pearl" aria-hidden="true"></i><span id="rr-label"></span></button>
+            <div class="rr-sub" id="rr-sub"></div>
+          </div>
+          <button type="button" class="rr-btn sk-btn" id="sk-btn">进入下一关  [S]</button>
+        </div>
+      </footer>
     </div>
   </div>
 
-  <div id="pause-modal">
-    <div class="qp-box pz-box">
-      <div class="hud-title"><span>PAUSE.EXE</span><b class="win-btns" aria-hidden="true"><i>−</i><i>□</i><i>×</i></b></div>
-      <div class="qp-title">GAME PAUSED</div>
-      <div class="pz-msg">游戏已暂停，倒计时与障碍已冻结<br>是否继续游戏？ / RESUME GAME?</div>
-      <div class="qp-btns pz-btns">
-        <button type="button" class="qp-btn qp-stay" id="pause-resume">YES / 继续游戏</button>
-        <button type="button" class="qp-btn pz-quit" id="pause-quit">退出并重启 / QUIT &amp; RESTART</button>
-      </div>
-      <div class="pz-hint">游戏中按 空格 / P / ESC 暂停 · 按空格 / 回车 / Y 继续 · 暂停期间保护时间不流逝<br>退出并重启 = 整局清零（珍珠 / 卡牌 / 层数 / 保留池 / 轮次全部归零，回到第 1 轮）· 需点两次确认</div>
+  <div id="pause-modal" role="dialog" aria-labelledby="pause-heading">
+      <section class="qp-box pz-box tide-panel">
+        <div class="tide-title"><i class="tt-jelly" aria-hidden="true"></i><b>PAUSED</b></div>
+        <div class="pz-msg" id="pause-heading">游戏已暂停</div>
+        <div class="qp-btns">
+          <button type="button" class="tide-btn qp-stay" id="pause-resume">继续游戏</button>
+          <button type="button" class="tide-btn tide-alt pz-quit" id="pause-quit">退出并重启</button>
+        </div>
+        <div class="pz-hint">退出并重启会清空本轮进度、卡牌和珍珠</div>
+      </section>
     </div>
-  </div>
 
-  <div id="level-intro">
-    <div class="li-box">
-      <div class="hud-title"><span>LEVEL.EXE / 关卡说明</span><b class="win-btns" aria-hidden="true"><i>−</i><i>□</i><i>×</i></b></div>
-      <div class="li-round" id="li-round">ROUND 2</div>
-      <div class="li-title" id="li-title">小鱼翻倍 · 取消冲刺</div>
-      <div class="li-section">本关变化 / WHAT'S NEW</div>
-      <div class="li-changes" id="li-changes"></div>
-      <div class="li-section">本关数值 / STATS</div>
-      <div class="li-stats" id="li-stats"></div>
-      <button type="button" class="li-btn" id="li-start">开始本关 / START ROUND</button>
-      <div class="li-hint" id="li-hint">点击按钮 · 按空格/回车 均可关闭并开始</div>
+    <div id="level-intro" role="dialog" aria-labelledby="li-title">
+      <section class="li-box tide-panel">
+        <div class="tide-title"><i class="tt-compass" aria-hidden="true"></i><b>NEXT LEVEL</b><span>关卡预览</span></div>
+        <div class="li-route" id="li-route" aria-hidden="true"></div>
+        <div class="li-round" id="li-round"></div>
+        <h2 class="li-title" id="li-title"></h2>
+        <div class="li-grid">
+          <section><h3 class="li-section">本关变化</h3><div class="li-changes" id="li-changes"></div></section>
+          <section><h3 class="li-section">本关数值</h3><div class="li-stats" id="li-stats"></div></section>
+        </div>
+        <button type="button" class="tide-btn" id="li-start">开始本关</button>
+      </section>
     </div>
-  </div>
 
-  <div id="run-summary">
-    <div class="rs-box">
-      <div class="hud-title"><span>RUN SUMMARY / 本轮结算</span><b class="win-btns" aria-hidden="true"><i>−</i><i>□</i><i>×</i></b></div>
+    <div id="run-summary">
+    <div class="rs-box tide-panel">
+        <div class="tide-title"><i class="tt-record" aria-hidden="true"></i><b>RUN LOG</b><span>本轮战绩</span></div>
       <div class="rs-round" id="rs-round">RUN 1 → RUN 2</div>
-      <div class="rs-title">本轮结束 · RUN OVER</div>
-      <div class="rs-section">本轮累计珍珠 / PEARLS THIS RUN</div>
-      <div class="rs-block" id="rs-pearls"></div>
-      <div class="rs-section">本轮随机保留的卡牌 / KEPT CARD</div>
-      <div class="rs-block" id="rs-kept"></div>
-      <div class="rs-section">永久保留池 / PERMANENT POOL</div>
-      <div class="rs-block" id="rs-pool"></div>
-      <div class="rs-next" id="rs-next"></div>
-      <button type="button" class="rs-btn" id="rs-confirm">确认进入下一轮 / CONFIRM &amp; NEXT RUN</button>
-      <div class="rs-hint">点击按钮 · 按空格/回车 均可确认并开始下一轮</div>
-    </div>
-  </div>
 
-  <div id="quit-prompt">
-    <div class="qp-box">
-      <div class="hud-title"><span>AFK.EXE</span><b class="win-btns" aria-hidden="true"><i>−</i><i>□</i><i>×</i></b></div>
-      <div class="qp-title">STILL THERE?</div>
-      <div class="qp-msg">已 5 分钟未选择道具<br>是否继续游戏？ / QUIT GAME?<br><small>退出 = 整个游戏重启：珍珠 / 卡牌 / 累计效果全部清零，回到第 1 轮</small></div>
-      <div class="qp-btns">
-        <button type="button" class="qp-btn qp-stay" id="qp-stay">继续选卡 / STAY</button>
-        <button type="button" class="qp-btn qp-quit" id="qp-quit">退出游戏 / QUIT</button>
+      <div id="rs-stats"></div>
+      <div class="rs-section">带入下轮 <span>NEXT RUN</span></div>
+      <div class="rs-carry">
+        <div id="rs-pearls">
+          <div class="rs-amount"><i class="px-pearl" aria-hidden="true"></i><strong id="rs-amount"></strong>颗珍珠</div>
+          <div id="rs-calc"></div>
+        </div>
+        <div id="rs-kept"></div>
       </div>
-      <div class="qp-hint">不选择道具不会开始下一局 / NO PICK, NO NEXT ROUND</div>
+      <div id="rs-inherited" role="group" aria-label="继续保留的卡牌"></div>
+      <div class="rs-next" id="rs-next"></div>
+      <button type="button" class="tide-btn rs-btn" id="rs-confirm">确认进入下一轮　NEXT RUN</button>
     </div>
   </div>
 
-  <div id="round-banner">
+  <div id="quit-prompt" role="dialog" aria-labelledby="afk-heading">
+      <section class="qp-box tide-panel">
+        <div class="tide-title"><i class="tt-compass" aria-hidden="true"></i><b>STILL THERE?</b><span>暂时离开</span></div>
+        <h2 class="qp-msg" id="afk-heading">已 5 分钟没有操作，继续选卡吗？</h2>
+        <div class="qp-btns">
+          <button type="button" class="tide-btn qp-stay" id="qp-stay">继续选卡</button>
+          <button type="button" class="tide-btn tide-alt qp-quit" id="qp-quit">退出游戏</button>
+        </div>
+        <div class="qp-hint">退出后将清空珍珠和卡牌，回到第 1 轮</div>
+      </section>
+    </div>
+
+    <div id="round-banner">
     <div class="rb-inner">
       <div class="rb-round">ROUND</div>
       <div class="rb-num" id="round-num">2</div>
@@ -199,12 +281,13 @@
     <div class="fin-text fin-top" id="fin-top">STAGE 9 CLEARED!</div>
     <div class="fin-text fin-mid" id="fin-mid">ALL CLEAR!</div>
     <div class="fin-text fin-bottom" id="fin-bottom">深海女王诞生 · QUEEN OF THE DEEP</div>
-    <div class="fin-skip">PRESS ANY KEY TO SKIP</div>
+    <div class="fin-text" id="fin-stats"></div>
+    <button type="button" class="tide-btn" id="fin-confirm" hidden>回到开始页　NEW RUN</button>
   </div>
 
   <div id="ui-dock" hidden>
-    <span class="dock-label">恢复 UI / RESTORE</span>
-    <button type="button" class="dock-btn" data-restore="hud">HUD</button>
+
+    <button type="button" class="dock-btn" data-restore="hud">恢复状态栏</button>
   </div>
 
   <script>
@@ -227,7 +310,7 @@
       }
     }, 15000);
   </script>
-  <script defer src="./ui-sound.js?v=reef-v4"></script>
-  <script defer src="./game.bundle.js?v=20261216-shark-wave"></script>
+  <script defer src="./ui-sound.js?v=20261222-v9"></script>
+  <script defer src="./game.bundle.js?v=20261222-v9"></script>
 </body>
 </html>
