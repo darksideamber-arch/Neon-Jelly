@@ -2036,7 +2036,7 @@ function playFinale() {
   finaleEl.classList.add('show');
   finMidEl.textContent = 'ALL CLEAR!';
   finTopEl.textContent = 'STAGE ' + params.difficultyMax + ' CLEARED!';
-  finBottomEl.innerHTML = '深海女王诞生 · QUEEN OF THE DEEP';
+  finBottomEl.textContent = "深海女王诞生 · 相簿已集齐 20 / 20";
   const s = game.stats;
   const recap = [
     ['存活', survivalTime(s.seconds)], ['吃猫', s.cats + '（满血 ' + s.fullCats + '）'],
@@ -2057,6 +2057,7 @@ function endFinale() {
   // 下一轮从 0 开始 —— 保留跨轮积累会让通关失去「重开新篇」的分量。
   // 与 GAME OVER 的差别：失败按比例结转珍珠，保留已有继承卡并随机新增至多一张本轮付费解锁卡，通关则什么都不留。
   if (game.runComplete) fullClearAfterRun();
+    window.jellyAlbum?.finale();
 }
 // ===== 通关后全清零（唯一入口） =====
 // 触发条件：第九关通关、出现通关动画 —— 动画结束并确认后调用一次。
@@ -3112,7 +3113,8 @@ function closeLevelIntro(nowMs) {
 function advanceAfterResult(nowMs) {
   if (!game.over || game.finaleActive || game.levelIntroOpen || game.runSummaryOpen ||
       game.quitPromptOpen || game.rewardOpen) return;
-  window.jellyCue?.leave();
+  window.jellyAlbum?.stopReward();
+    window.jellyCue?.leave();
   if (game.runComplete) { fullClearAfterRun(); return; }
   if (game.rewardPending) {
     openReward();
@@ -3323,6 +3325,7 @@ function settleGame() {
   if (!won) game.pendingLuckyId = null;
   resetMoveKeys();
   game.won = won;
+    window.jellyAlbum?.settle(won, game.difficulty + 1);
   resetDefense();   // 结算时撤掉护盾
   resetRewardRun(); // 结算先只显示结果，奖励面板等玩家确认后再出现
   goRewardEl.style.display = 'none';   // 清掉上一局选到的道具提示

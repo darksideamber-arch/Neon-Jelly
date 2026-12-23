@@ -6,7 +6,7 @@
 
 ## 在线试玩与下载
 
-**[在线试玩](https://darksideamber-arch.github.io/Neon-Jelly/)**　|　**[下载电脑离线版（ZIP，约 5.9 MB）](https://github.com/darksideamber-arch/Neon-Jelly/releases/latest/download/NeonJelly-Offline.zip)**
+**[在线试玩](https://darksideamber-arch.github.io/Neon-Jelly/)**　|　**[下载电脑离线版（ZIP，约 36.9 MB）](https://github.com/darksideamber-arch/Neon-Jelly/releases/latest/download/NeonJelly-Offline.zip)**
 
 离线版适用于 Windows 和 macOS，无需安装、登录或联网。压缩包内含游戏和中文玩法说明。
 
@@ -15,6 +15,16 @@
 3. 选择鼠标或 WASD 操控，再点击 **START GAME** 或按空格开始。
 
 也可以在 [GitHub Releases](https://github.com/darksideamber-arch/Neon-Jelly/releases/latest) 查看版本说明。分享给朋友时，直接发送上面的下载链接即可。
+
+## 2026 年 12 月 23 日更新 · V13
+
+正常游玩时播放 136 BPM 的 Midnight Reef V9。Game Over 画面切换到 106 BPM 的《末班车的雨》，离开结算页后恢复原曲进度。两段音乐共用 BGM 开关。
+
+## UMI 的相簿
+
+在选择操控方式或开始游戏时可打开相簿。第 3、6 关胜利后各获得 1 至 2 张不重复的相片，最后一张「水镜之约」留到第 9 关。第 9 关胜利时立即补齐所有相片。相簿进度独立保存在当前浏览器的本地存储中，换轮和清空游戏存档都会保留照片。
+
+在 album/stories.js 编辑地点与旁白，原图位于 album/images，页签按两张一组排列。界面和翻页逻辑位于 album/album.css 与 album/album.js，奖励规则位于 album/collection.js。游戏通过 album/game/album-bridge.js 打开阅读器。飞翼爱心和相片提示的样式位于 album/game/album-bridge.css。拍立得显影在 album/game/album-bridge.js 的 showReward 中播放，开启减少动态效果时只显示静态提示。维护游戏逻辑时同步更新 game.js 和实际加载的 game.bundle.js。
 
 ## 2026 年 12 月 22 日更新
 

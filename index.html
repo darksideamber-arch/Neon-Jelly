@@ -23,7 +23,7 @@
 #rim-toggle[aria-checked=true] span{color:#51f5d4}#rim-toggle[aria-checked=true] i{background:#11786c}#rim-toggle[aria-checked=true] i:before{transform:translateX(16px);background:#90ffe6}
 #rim-toggle:hover,#rim-toggle:focus-visible{outline:2px solid #51f5d4}
 @media(max-height:650px){#rim-toggle{margin-top:5px;padding:2px 8px;font-size:13px}}
-</style></head>
+</style><link rel="stylesheet" href="./album/game/album-bridge.css?v=11"></head>
 <body>
   <div id="gl-wrap"></div>
   <canvas id="ascii-canvas"></canvas>
@@ -76,13 +76,14 @@
       <div class="go-earn" id="go-earn" style="display:none"></div>
       <div class="go-sub" id="go-sub">游戏结束</div>
       <div class="go-life" id="go-life" hidden>
-        <span>基础上限</span>
-        <strong id="go-life-gain"></strong>
-        <span id="go-life-range"></span>
+        <span class="ap-wing" aria-hidden="true"><svg width="28" height="32" viewBox="0 0 14 16" shape-rendering="crispEdges"><path fill="#788dcc" d="M0 2h5v1h3v1h3v2h3v9H8v-2H5v-2H3V8H1V6H0Z"/><path fill="#c1d6ff" d="M0 0h4v1h3v1h3v1h2v2h2v8H8v-2H6v-1h4V9H5V8H3V6h5V5H3V4H1V3H0Z"/><path fill="#fff6ea" d="M0 0h5v1h3v1h3v2H7V3H3V2H0ZM3 6h5v1H3Z"/></svg><i></i><svg width="28" height="32" viewBox="0 0 14 16" shape-rendering="crispEdges"><path fill="#788dcc" d="M0 2h5v1h3v1h3v2h3v9H8v-2H5v-2H3V8H1V6H0Z"/><path fill="#c1d6ff" d="M0 0h4v1h3v1h3v1h2v2h2v8H8v-2H6v-1h4V9H5V8H3V6h5V5H3V4H1V3H0Z"/><path fill="#fff6ea" d="M0 0h5v1h3v1h3v2H7V3H3V2H0ZM3 6h5v1H3Z"/></svg></span>
+        <span class="ap-info"><span>基础上限 <strong id="go-life-gain"></strong></span>
+          <span id="go-life-range"></span></span>
       </div>
       <div class="go-unlock" id="go-unlock" style="display:none"></div>
       <div class="go-unlock" id="go-reward" style="display:none"></div>
       <div class="go-hint" id="go-hint">点击下方按钮继续</div>
+      <button type="button" id="album-result" aria-haspopup="dialog" hidden></button>
       <button type="button" class="go-again tide-btn" id="go-again">PLAY AGAIN?</button>
     </div>
   </div>
@@ -109,6 +110,7 @@
       <div class="gate-fauna" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div class="start-tools">
         <span id="start-hint">点击画面或按空格开始</span>
+        <button type="button" id="album-start" aria-haspopup="dialog">相簿</button>
         <button type="button" id="start-info" aria-haspopup="dialog">玩法说明</button>
         <button type="button" class="start-reset" id="start-reset-btn">清空存档</button>
       </div>
@@ -124,6 +126,7 @@
         <dt>小猫</dt><dd id="rule-cat"></dd>
         <dt>防御</dt><dd id="rule-shield"></dd>
         <dt>选卡</dt><dd>通关后用珍珠解锁或叠加卡牌，下关生效。同一次进店，每张卡限购一次。</dd>
+        <dt>相簿</dt><dd>通过第 3、6 关，各随机获得 1 至 2 张新照片。通过第 9 关，集齐全部 20 张。换轮或清空游戏存档都会保留相片。</dd>
         <dt>换轮</dt><dd>失败后带入剩余珍珠的 25%（向上取整）。已继承的卡按最新层数全部保留，再从本轮首次花珍珠解锁的卡中随机保留 1 张。</dd>
       </dl>
       <div id="start-record"></div>
@@ -148,6 +151,7 @@
           </button>
         </div>
         <div class="mp-msg"><span>左键举盾</span><span>右键金刚模式</span></div>
+        <button type="button" id="album-home" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 25 22" shape-rendering="crispEdges"><path d="M1 4h3V2h7v1h3V2h7v2h3v16H14v1h-3v-1H1z" fill="#e477a5"/><path fill="#ffe6cb" d="M3 3h7v1h2v14h-2v-1H3zM14 4h2V3h6v14h-6v1h-2z"/><path fill="#6082ad" d="M4 6h6v6H4zM16 6h5v1h-5zM16 9h4v1h-4z"/><path fill="#d68791" d="M4 14h6v1H4zM17 12h1v1h1v-1h1v2h-1v1h-1v-1h-1z"/></svg>UMI 的相簿 <span id="album-progress"></span></button>
         <div class="mp-hint" role="status"></div>
       </div>
     </section>
@@ -282,7 +286,7 @@
     <div class="fin-text fin-mid" id="fin-mid">ALL CLEAR!</div>
     <div class="fin-text fin-bottom" id="fin-bottom">深海女王诞生 · QUEEN OF THE DEEP</div>
     <div class="fin-text" id="fin-stats"></div>
-    <button type="button" class="tide-btn" id="fin-confirm" hidden>回到开始页　NEW RUN</button>
+    <button type="button" class="tide-btn" id="fin-confirm" hidden>翻开相簿　ALBUM</button>
   </div>
 
   <div id="ui-dock" hidden>
@@ -310,7 +314,7 @@
       }
     }, 15000);
   </script>
-  <script defer src="./ui-sound.js?v=20261222-v9"></script>
-  <script defer src="./game.bundle.js?v=20261222-v9"></script>
-</body>
+  <script defer src="./ui-sound.js?v=20261223-v13"></script>
+  <script defer src="./game.bundle.js?v=20261223-v13"></script>
+<dialog id="album-reader" aria-label="UMI 的相簿"><iframe title="UMI 的相簿" id="album-frame"></iframe></dialog><script src="./album/collection.js"></script><script src="./album/game/album-bridge.js?v=11"></script></body>
 </html>

@@ -23021,7 +23021,7 @@ const f=(j*.618+t*.19)%1;ctx.globalAlpha=.42*Math.sin(f*Math.PI);ctx.fillText(j%
     finaleEl.classList.add("show");
     finMidEl.textContent = "ALL CLEAR!";
     finTopEl.textContent = "STAGE " + params.difficultyMax + " CLEARED!";
-    finBottomEl.innerHTML = "\u6DF1\u6D77\u5973\u738B\u8BDE\u751F \xB7 QUEEN OF THE DEEP";
+    finBottomEl.textContent = "深海女王诞生 · 相簿已集齐 20 / 20";
     const s = game.stats;
     const recap = [
       ["\u5B58\u6D3B", survivalTime(s.seconds)],
@@ -23041,6 +23041,7 @@ const f=(j*.618+t*.19)%1;ctx.globalAlpha=.42*Math.sin(f*Math.PI);ctx.fillText(j%
     game.finaleActive = false;
     finaleEl.classList.remove("show");
     if (game.runComplete) fullClearAfterRun();
+    window.jellyAlbum?.finale();
   }
   function fullClearAfterRun() {
     if (game.runCleared) return;
@@ -24109,6 +24110,7 @@ const f=(j*.618+t*.19)%1;ctx.globalAlpha=.42*Math.sin(f*Math.PI);ctx.fillText(j%
   }
   function advanceAfterResult(nowMs) {
     if (!game.over || game.finaleActive || game.levelIntroOpen || game.runSummaryOpen || game.quitPromptOpen || game.rewardOpen) return;
+    window.jellyAlbum?.stopReward();
     window.jellyCue?.leave();
     if (game.runComplete) {
       fullClearAfterRun();
@@ -24300,12 +24302,13 @@ const f=(j*.618+t*.19)%1;ctx.globalAlpha=.42*Math.sin(f*Math.PI);ctx.fillText(j%
     if (!won) game.pendingLuckyId = null;
     resetMoveKeys();
     game.won = won;
+    window.jellyAlbum?.settle(won, game.difficulty + 1);
     resetDefense();
     resetRewardRun();
     goRewardEl.style.display = "none";
     game.runComplete = won && game.difficulty >= params.difficultyMax - 1;
     if (!won || game.runComplete) resetGoldCat();
-    if(won||!deathDone)window.jellyCue?.finish(!won ? "fail" : game.runComplete ? "clear" : "victory");
+    window.jellyCue?.finish(!won ? "fail" : game.runComplete ? "clear" : "victory");
     goTitleEl.textContent = game.runComplete ? "ALL CLEAR" : won ? "LEVEL CLEAR" : "GAME OVER";
     goSubEl.textContent = won ? `\u7B2C ${game.difficulty + 1} \u5173\u901A\u8FC7 \xB7 \u5269\u4F59 ` + healthLabel({ start: game.points - game.bonusPoints - game.catPoints, base: params.maxPoints, bonus: game.bonusPoints }) + (game.catPoints ? " \xB7 \u732B\u54AA +" + game.catPoints : "") : "";
     const missing = effectiveMaxPoints() - game.points;

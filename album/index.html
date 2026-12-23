@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>UMI 的相簿 · NEON JELLY</title><link rel="stylesheet" href="album.css">
+<script defer src="stories.js"></script><script defer src="album.js"></script></head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="jelly" viewBox="0 0 32 32"><path fill="#9b547a" d="M10 2h12v2h4v4h3v4h2v10h-4v6h-4v-6h-4v8h-6v-8H9v6H5v-6H1V12h2V8h3V4h4z"/><path fill="#ffacc1" d="M10 4h12v2h4v4h2v4h1v5H3v-5h1v-4h2V6h4zM5 19h3v6H5zm9 0h4v9h-4zm10 0h3v6h-3z"/><path fill="#ffdae0" d="M10 6h8v2h-8zM7 8h3v3H7z"/><path fill="#653650" d="M9 13h3v4H9zm11 0h3v4h-3z"/></symbol>
+<symbol id="star" viewBox="0 0 24 24"><path d="M12 0v6h2v3h4v2h5v2h-5v2h-4v3h-2v6h-1v-6H9v-3H5v-2H0v-2h5V9h4V6h2V0z" fill="currentColor"/></symbol>
+<symbol id="heart" viewBox="0 0 24 24"><path fill="currentColor" d="M3 4h6v2h2v2h2V6h2V4h6v2h2v8h-2v2h-3v2h-2v2h-2v2h-4v-2H8v-2H6v-2H3v-2H1V6h2z"/></symbol>
+<symbol id="arrow" viewBox="0 0 14 16"><path fill="currentColor" d="M2 1h4v2h2v2h2v2h2v2h-2v2H8v2H6v2H2v-2h2v-2h2V9h2V7H6V5H4V3H2z"/></symbol>
+<symbol id="film" viewBox="0 0 20 16"><path fill="currentColor" fill-rule="evenodd" d="M0 0h20v16H0zm2 2v2h2V2zm0 5v2h2V7zm0 5v2h2v-2zM16 2v2h2V2zm0 5v2h2V7zm0 5v2h2v-2zM6 3v10h8V3z"/></symbol>
+</defs></svg>
+<canvas id="sea" aria-hidden="true"></canvas>
+<main>
+<header>
+<div class="brand"><svg><use href="#jelly"/></svg><div><b>NEON JELLY</b><h1>UMI 的相簿</h1></div></div>
+<div class="tools">
+<span class="count" aria-label="收集进度"><svg><use href="#film"/></svg><span id="count"></span></span>
+<button id="leave">返回游戏</button>
+</div>
+</header>
+
+<div id="status" role="status" hidden></div>
+<section id="book" aria-label="相簿">
+<div id="cover"><canvas id="binding" aria-hidden="true"></canvas>
+<canvas id="rings" aria-hidden="true"></canvas><div id="paper"><div id="pages"></div></div>
+
+</div>
+<nav id="tabs" aria-label="页签"></nav>
+</section>
+<footer><button class="back" id="prev" aria-label="上一页"><svg><use href="#arrow"/></svg></button>
+<div id="page" aria-live="polite"></div>
+<button id="next" aria-label="下一页"><svg><use href="#arrow"/></svg></button></footer>
+</main>
+<dialog id="detail" aria-labelledby="heading">
+<div class="bar"><button id="return">返回相簿</button><span id="serial"></span></div>
+<article><button id="photo" aria-label="放大照片"><img id="shot" alt=""></button>
+<div class="note"><h2 id="heading"></h2><div id="words"></div></div></article>
+<div class="detailNav"><button class="back" id="older" aria-label="上一张已收集的照片"><svg><use href="#arrow"/></svg></button><span id="title"></span><button id="newer" aria-label="下一张已收集的照片"><svg><use href="#arrow"/></svg></button></div>
+</dialog>
+<dialog id="zoom" aria-label="放大照片"><button id="full" aria-label="关闭大图"><img id="large" alt=""></button>
+<button id="dismiss" aria-label="关闭大图"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M1 3 3 1 8 6 13 1 15 3 10 8 15 13 13 15 8 10 3 15 1 13 6 8Z"/></svg></button>
+<button id="zoomPrev" class="back" aria-label="上一张"><svg><use href="#arrow"/></svg></button><button id="zoomNext" aria-label="下一张"><svg><use href="#arrow"/></svg></button></dialog>
+</body></html>
