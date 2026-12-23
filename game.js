@@ -1160,7 +1160,7 @@ function buildBriefChanges(lv) {
   if (cur.bossSize !== prev.bossSize) out.push('鲨鱼尺寸 ' + Math.round(prev.bossSize * 100) + '% → ' + Math.round(cur.bossSize * 100) + '%');
   // 回血猫（LV.6 只清掉关卡自带的猫，猫咪热线带来的猫保留）
   if (cur.cat !== prev.cat) {
-    if (cur.cat === 0) out.push('本关没有自带回血猫 · 猫咪派对仍有机会出现');
+    if (cur.cat === 0) out.push(catPartyAvailable(lv) ? '本关没有自带回血猫 · 猫咪派对仍有机会出现' : '本关没有自带回血猫');
     else if (DIFFICULTY_STEPS[lv] && DIFFICULTY_STEPS[lv].catMul === 0) out.push('关卡自带回血猫清零 · 猫咪热线保留 ' + cur.cat + ' 只');
     else out.push('回血小猫 ' + prev.cat + ' → ' + cur.cat + ' 只');
   }
@@ -1758,6 +1758,10 @@ const eventTimer = document.getElementById('sea-time');
 const eventHint = document.getElementById('sea-hint');
 const drawnSeaEvents = new Set();
 let lastSeaEvent = '';
+function catPartyAvailable(lv) {
+  const level = lv + 1;
+  return progress.runNo >= 2 && level >= 4 && level <= 9;
+}
 function luckyShopAvailable() {
   const level = game.difficulty + 1;
   return level >= 6 && level <= 8 && level < params.difficultyMax &&
@@ -1768,8 +1772,12 @@ function scheduleSeaEvent() {
   endSeaEvent();
   game.runPearlTide = 0;
   if (game.difficulty === 0) return;
-  // 先过滤本关不适用的事件，避免抽取池只剩无法出现的海星。
-  const pool = Object.keys(SEA_EVENTS).filter(key => key !== 'lucky' || luckyShopAvailable());
+  // 先按当前轮次和关卡筛选，事件池重置时也只从可用事件中抽取。
+  const pool = Object.keys(SEA_EVENTS).filter(key => {
+    if (key === 'party') return catPartyAvailable(game.difficulty);
+    if (key === 'lucky') return luckyShopAvailable();
+    return true;
+  });
   let choices = pool.filter(key => !drawnSeaEvents.has(key));
   if (!choices.length) {
     drawnSeaEvents.clear();

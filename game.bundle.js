@@ -22122,7 +22122,7 @@ asciiCtx.globalAlpha=1;asciiCtx.shadowBlur=0;asciiCtx.shadowColor='transparent';
     if (cur.bossHit !== prev.bossHit) out.push("\u649E\u9CA8\u9C7C \u2212" + prev.bossHit + " \u2192 \u2212" + cur.bossHit + " AP");
     if (cur.bossSize !== prev.bossSize) out.push("\u9CA8\u9C7C\u5C3A\u5BF8 " + Math.round(prev.bossSize * 100) + "% \u2192 " + Math.round(cur.bossSize * 100) + "%");
     if (cur.cat !== prev.cat) {
-      if (cur.cat === 0) out.push("\u672C\u5173\u6CA1\u6709\u81EA\u5E26\u56DE\u8840\u732B \xB7 \u732B\u54AA\u6D3E\u5BF9\u4ECD\u6709\u673A\u4F1A\u51FA\u73B0");
+      if (cur.cat === 0) out.push(catPartyAvailable(lv) ? "\u672C\u5173\u6CA1\u6709\u81EA\u5E26\u56DE\u8840\u732B \xB7 \u732B\u54AA\u6D3E\u5BF9\u4ECD\u6709\u673A\u4F1A\u51FA\u73B0" : "\u672C\u5173\u6CA1\u6709\u81EA\u5E26\u56DE\u8840\u732B");
       else if (DIFFICULTY_STEPS[lv] && DIFFICULTY_STEPS[lv].catMul === 0) out.push("\u5173\u5361\u81EA\u5E26\u56DE\u8840\u732B\u6E05\u96F6 \xB7 \u732B\u54AA\u70ED\u7EBF\u4FDD\u7559 " + cur.cat + " \u53EA");
       else out.push("\u56DE\u8840\u5C0F\u732B " + prev.cat + " \u2192 " + cur.cat + " \u53EA");
     }
@@ -22727,6 +22727,10 @@ asciiCtx.globalAlpha=1;asciiCtx.shadowBlur=0;asciiCtx.shadowColor='transparent';
   var eventHint = document.getElementById("sea-hint");
   var drawnSeaEvents = /* @__PURE__ */ new Set();
   var lastSeaEvent = "";
+  function catPartyAvailable(lv) {
+    const level = lv + 1;
+    return progress.runNo >= 2 && level >= 4 && level <= 9;
+  }
   function luckyShopAvailable() {
     const level = game.difficulty + 1;
     return level >= 6 && level <= 8 && level < params.difficultyMax && params.rewardEnabled && RELIC_POOL.some(canOfferRelic);
@@ -22735,7 +22739,11 @@ asciiCtx.globalAlpha=1;asciiCtx.shadowBlur=0;asciiCtx.shadowColor='transparent';
     endSeaEvent();
     game.runPearlTide = 0;
     if (game.difficulty === 0) return;
-    const pool = Object.keys(SEA_EVENTS).filter((key2) => key2 !== "lucky" || luckyShopAvailable());
+    const pool = Object.keys(SEA_EVENTS).filter((key2) => {
+      if (key2 === "party") return catPartyAvailable(game.difficulty);
+      if (key2 === "lucky") return luckyShopAvailable();
+      return true;
+    });
     let choices = pool.filter((key2) => !drawnSeaEvents.has(key2));
     if (!choices.length) {
       drawnSeaEvents.clear();
@@ -23021,7 +23029,7 @@ const f=(j*.618+t*.19)%1;ctx.globalAlpha=.42*Math.sin(f*Math.PI);ctx.fillText(j%
     finaleEl.classList.add("show");
     finMidEl.textContent = "ALL CLEAR!";
     finTopEl.textContent = "STAGE " + params.difficultyMax + " CLEARED!";
-    finBottomEl.textContent = "深海女王诞生 · 相簿已集齐 20 / 20";
+    finBottomEl.textContent = "\u6DF1\u6D77\u5973\u738B\u8BDE\u751F \xB7 \u76F8\u7C3F\u5DF2\u96C6\u9F50 20 / 20";
     const s = game.stats;
     const recap = [
       ["\u5B58\u6D3B", survivalTime(s.seconds)],
